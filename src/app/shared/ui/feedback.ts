@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, Injectable, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { SessionScope } from '../../core/services/session-scope.service';
 
 // ---- Toasts ---------------------------------------------------------------------------------
 
@@ -13,6 +14,11 @@ export class ToastService {
   private next = 1;
   private readonly _toasts = signal<readonly Toast[]>([]);
   readonly toasts = this._toasts.asReadonly();
+
+  constructor() {
+    // A message about the last person's work (it often names an item or a role) is not shown to the next person who signs in on the same page.
+    inject(SessionScope).register('ToastService', () => this._toasts.set([]));
+  }
 
   success(text: string): void { this.push('success', text); }
   error(text: string): void { this.push('error', text, 8000); }
@@ -63,6 +69,11 @@ export class ConfirmService {
   private resolver: ((ok: boolean) => void) | null = null;
   private readonly _request = signal<ConfirmRequest | null>(null);
   readonly request = this._request.asReadonly();
+
+  constructor() {
+    // A question about the last person's data, left open, is answered "no" and removed: the next person must not be able to say yes to it.
+    inject(SessionScope).register('ConfirmService', () => this.answer(false));
+  }
 
   ask(request: ConfirmRequest): Promise<boolean> {
     this.resolver?.(false);

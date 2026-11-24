@@ -13,6 +13,7 @@ import { toApiError, unwrap } from './api.util';
 import { AuthService } from './auth.service';
 import { BranchContextService } from './branch-context.service';
 import { OperationSettingsApi } from './ops.services';
+import { SessionScope } from './session-scope.service';
 
 /** The `screen` query parameter of the ticket lists: `bar` = the stations shown on Bar Orders, `kitchen` = those shown on the Kitchen Display. */
 export type TicketScreen = 'bar' | 'kitchen';
@@ -91,8 +92,8 @@ export class FloorLiveService {
   readonly connected = new Subject<void>();
 
   constructor() {
-    // Signing out ends the connection; nothing is left listening for the next person on this device.
-    effect(() => { if (!this.auth.isAuthenticated()) untracked(() => void this.stop()); });
+    // Another person (or nobody) signing in ends the connection: it was opened with the last person's token, and nothing is left listening for the next one.
+    inject(SessionScope).register('FloorLiveService', () => void this.stop());
   }
 
   /** Starts the connection once; safe to call again. A failed start (no network) is retried quietly. */
@@ -164,6 +165,7 @@ export class BarStore {
   private readonly access = inject(AccessService);
   private readonly branches = inject(BranchContextService);
   private readonly live = inject(FloorLiveService);
+  private readonly scope = inject(SessionScope);
 
   private readonly _enabled = signal(false);
   private readonly _queue = signal<readonly BarOrderDto[]>([]);
@@ -232,8 +234,8 @@ export class BarStore {
       untracked(() => { if (active && branch && branch !== this.loadedBranch) void this.refresh(); });
     }, { allowSignalWrites: true });
 
-    // Signed out: nothing of the previous person stays on screen.
-    effect(() => { if (!this.auth.isAuthenticated()) untracked(() => this.reset()); }, { allowSignalWrites: true });
+    // Another person signs in, or nobody: nothing of the previous person stays on screen (the orders they sent and the queue they saw are theirs).
+    this.scope.register('BarStore', () => this.reset());
   }
 
   /** Called by the shell once the person is signed in: finds out whether the company uses the method and, if so, starts listening. */
@@ -241,8 +243,10 @@ export class BarStore {
     const tenant = this.auth.tenantId();
     if (!tenant || this.startedFor === tenant) return;
     this.startedFor = tenant;
+    const generation = this.scope.generation;
     try {
-      this.setEnabled((await firstValueFrom(this.settingsApi.get())).barManMethodEnabled);
+      const enabled = (await firstValueFrom(this.settingsApi.get())).barManMethodEnabled;
+      if (this.scope.isCurrent(generation)) this.setEnabled(enabled);
     } catch {
       this.startedFor = null; // offline at sign-in: try again when the shell is next shown
     }
@@ -254,7 +258,11 @@ export class BarStore {
   async recheck(): Promise<void> {
     if (!this.auth.isAuthenticated() || this.auth.locked() || Date.now() - this.lastCheck < 20_000) return;
     this.lastCheck = Date.now();
-    try { this.follow((await firstValueFrom(this.settingsApi.get())).barManMethodEnabled); } catch { /* offline: the next look will do */ }
+    const generation = this.scope.generation;
+    try {
+      const enabled = (await firstValueFrom(this.settingsApi.get())).barManMethodEnabled;
+      if (this.scope.isCurrent(generation)) this.follow(enabled);
+    } catch { /* offline: the next look will do */ }
   }
 
   /** Something that has just read the company's settings (the till) passes on what it saw. */
@@ -316,6 +324,7 @@ export class BarStore {
   private async load(): Promise<void> {
     const branch = this.branches.activeId();
     if (!branch || !this.active()) return;
+    const generation = this.scope.generation;
     if (branch !== this.loadedBranch) {
       this.seenQueue.clear();
       this.seenAttention.clear();
@@ -331,7 +340,7 @@ export class BarStore {
         this.isBarMan() ? firstValueFrom(this.api.list(branch, false, 'bar')).then((l) => l.filter(onBarScreen)) : Promise.resolve<BarOrderDto[]>([]),
         this.isAttendant() ? firstValueFrom(this.api.mine(branch)) : Promise.resolve<BarOrderDto[]>([])
       ]);
-      if (branch !== this.branches.activeId()) return; // the branch changed while this was loading
+      if (branch !== this.branches.activeId() || !this.scope.isCurrent(generation)) return; // the branch, or the person, changed while this was loading
       this.loadedBranch = branch;
       this._error.set(null);
 
@@ -348,6 +357,7 @@ export class BarStore {
       this._changes.update((n) => n + 1);
       if (!first && (arrived.length > 0 || calling.length > 0) && !this._muted()) chime(calling.length > 0 && arrived.length === 0);
     } catch (err) {
+      if (!this.scope.isCurrent(generation)) return;
       const e = toApiError(err);
       if (e.code === 'not_entitled') this.access.noteRefusal();
       this._error.set(e.status === 0 ? 'Offline: bar orders are not up to date. They refresh when the connection returns.' : e.message);
@@ -367,6 +377,7 @@ export class BarStore {
   private reset(): void {
     this._enabled.set(false);
     this.startedFor = null;
+    this.lastCheck = 0;
     this.clearLists();
   }
 }

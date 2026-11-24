@@ -1,12 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { FEATURES, SCREEN_PERMISSIONS } from '../models/rbac.model';
+import { FEATURES, ORDER_TAKING_PERMISSIONS, SCREEN_PERMISSIONS } from '../models/rbac.model';
 import { APP_NAV } from '../navigation/app-nav';
 import { NavService } from '../navigation/nav.service';
 import { AccessService } from './access.service';
 import { AuthService } from './auth.service';
 import { BranchContextService } from './branch-context.service';
 import { ShiftApi } from './nav-ops.services';
+import { SessionScope } from './session-scope.service';
 import { ShiftStore } from './shift-store.service';
 
 /** A shift this long gets a reminder to end it, and again every hour after "Still working". */
@@ -57,11 +58,20 @@ export class ShiftPromptService {
 
   private readonly dayScreen = APP_NAV.find((n) => n.key === 'pos.day')!;
 
+  constructor() {
+    // The last look was at somebody's shift: for anyone else nothing is known until they are looked at, and the answer to a look in flight is ignored.
+    // Where the application frame is already standing (it was started once) and is not built again for the next person, the look is made here.
+    inject(SessionScope).register('ShiftPromptService', () => {
+      this.lookNumber++;
+      this.look.set('pending');
+      if (this.timer) queueMicrotask(() => void this.check(true));
+    });
+  }
+
   private readonly shift = computed(() => { const s = this.store.current(); return s && s.status === 'Open' ? s : null; });
 
   /** The session holds the right to put an order on a bill or to take a payment: that is what "sells or takes orders" means. */
-  readonly sellsOrTakesOrders = computed(() =>
-    this.auth.hasPermission(SCREEN_PERMISSIONS.POS_ORDER_CREATE) || this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
+  readonly sellsOrTakesOrders = computed(() => this.auth.hasAnyPermission(ORDER_TAKING_PERMISSIONS));
 
   /** The person may read their shift and start one. */
   private readonly canStart = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_DAY_VIEW) && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_DAY_OPEN));

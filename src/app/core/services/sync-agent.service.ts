@@ -5,6 +5,7 @@ import { toApiError } from './api.util';
 import { AuthService } from './auth.service';
 import { OfflineDbService, QueuedOperation } from './offline-db.service';
 import { SyncApi } from './ops.services';
+import { SessionScope } from './session-scope.service';
 
 const BATCH = 50;
 const MAX_ATTEMPTS = 5;
@@ -20,18 +21,25 @@ const TRANSIENT = new Set(['conflict', 'failed']);
  *  - Only the signed-in member's own operations are sent: the server authorises them as the sender.
  *  - "Applied" and "duplicate" operations leave the queue; "rejected" ones stay visible as sync issues with the server's reason
  *    and are never silently dropped.
+ *  - The queue itself is in IndexedDB and is never touched by a sign-out (unsynced sales must survive it). What is held here is the COUNT of the
+ *    signed-in person's pending and rejected operations: it is dropped and counted again when anyone else signs in (`SessionScope`), and a run that
+ *    began for one person stops before sending anything once another has signed in, because the server authorises each operation as the token that
+ *    carries it.
  */
 @Injectable({ providedIn: 'root' })
 export class SyncAgentService {
   private readonly db = inject(OfflineDbService);
   private readonly api = inject(SyncApi);
   private readonly auth = inject(AuthService);
+  private readonly scope = inject(SessionScope);
 
   private readonly _online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
   private readonly _pending = signal(0);
   private readonly _issues = signal<readonly QueuedOperation[]>([]);
   private readonly _syncing = signal(false);
   private flushing: Promise<void> | null = null;
+  /** The `SessionScope` generation the run in progress began under. */
+  private flushingFor = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly online = this._online.asReadonly();
@@ -46,6 +54,12 @@ export class SyncAgentService {
   readonly flushed = new Subject<void>();
 
   constructor() {
+    // The counts and the rejected operations on show are the last person's: empty them, then count again for whoever is signed in by then (the queue is untouched).
+    this.scope.register('SyncAgentService', () => {
+      this._pending.set(0);
+      this._issues.set([]);
+      queueMicrotask(() => void this.refreshCounts());
+    });
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
         this._online.set(true);
@@ -82,8 +96,12 @@ export class SyncAgentService {
       this._issues.set([]);
       return;
     }
-    this._pending.set((await this.db.pendingFor(tenantId, membershipId)).length);
-    this._issues.set(await this.db.rejectedFor(tenantId, membershipId));
+    const generation = this.scope.generation;
+    const pending = (await this.db.pendingFor(tenantId, membershipId)).length;
+    const issues = await this.db.rejectedFor(tenantId, membershipId);
+    if (!this.scope.isCurrent(generation)) return;   // counted for somebody who has since signed out
+    this._pending.set(pending);
+    this._issues.set(issues);
   }
 
   /** Removes a rejected operation the user has read and acknowledged. */
@@ -94,19 +112,28 @@ export class SyncAgentService {
 
   /** Sends everything pending. Concurrent callers share the run in progress. */
   flush(): Promise<void> {
-    return (this.flushing ??= this.run().finally(() => (this.flushing = null)));
+    // A run left over from the last person stops by itself; whoever asks now waits for it, then gets a run of their own.
+    if (this.flushing && !this.scope.isCurrent(this.flushingFor)) return this.flushing.then(() => this.flush());
+    if (!this.flushing) {
+      this.flushingFor = this.scope.generation;
+      this.flushing = this.run().finally(() => (this.flushing = null));
+    }
+    return this.flushing;
   }
 
   private async run(): Promise<void> {
     const tenantId = this.auth.tenantId();
     const membershipId = this.auth.membership()?.id;
     if (!tenantId || !membershipId) return;
+    const generation = this.scope.generation;
 
     this._syncing.set(true);
     try {
       for (;;) {
         const batch = (await this.db.pendingFor(tenantId, membershipId)).slice(0, BATCH);
         if (batch.length === 0) break;
+        // These operations are the last person's: sent now they would carry the new person's token and be applied as them. They stay queued for their own person.
+        if (!this.scope.isCurrent(generation)) break;
 
         let results: SyncOperationResultDto[];
         try {

@@ -8,6 +8,7 @@ import { ApiError, toApiError } from './api.util';
 import { AuthService } from './auth.service';
 import { LocalOrderRow, OfflineDbService } from './offline-db.service';
 import { CatalogApi, OperationSettingsApi, OrdersApi } from './ops.services';
+import { SessionScope } from './session-scope.service';
 import { SyncAgentService } from './sync-agent.service';
 
 /** One row of the open-bills list: server bills plus bills that only exist on this device so far. */
@@ -33,6 +34,11 @@ const fromServer = (o: OrderDto): LocalOrder => ({ ...o, issuedGiftCards: null, 
  * void) is applied to the bill on screen immediately AND appended to a durable queue that syncs idempotently. The server then
  * recomputes the totals and its answer replaces the local figures. Card and transfer payments, splits, merges, refunds and
  * receipts need the server and say so.
+ *
+ * Everything held here belongs to the signed-in person and company: the catalogue and settings (a company's), the open-bills list and the bill on
+ * screen (a person's). All of it is dropped the moment anyone else signs in (or out) on the same page (`SessionScope`), and an answer to a read
+ * made for the last person is thrown away, so the next person never sees the last one's till. What is on the device (the queue of unsynced
+ * operations, the stored bills and the cached lookups, all keyed by company and person) is left alone: nothing unsynced is lost by signing out.
  */
 /** Quantities are kept to three decimals, like the server. */
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
@@ -45,6 +51,7 @@ export class PosStore {
   private readonly catalogApi = inject(CatalogApi);
   private readonly ordersApi = inject(OrdersApi);
   private readonly settingsApi = inject(OperationSettingsApi);
+  private readonly scope = inject(SessionScope);
 
   private readonly _products = signal<readonly ProductDto[]>([]);
   private readonly _categories = signal<readonly CategoryDto[]>([]);
@@ -68,6 +75,19 @@ export class PosStore {
     // When the server confirms changes to an order, take its figures.
     this.sync.orderTouched.subscribe((id) => void this.reconcile(id));
     this.sync.flushed.subscribe(() => void this.refreshBills());
+    this.scope.register('PosStore', () => this.forget());
+  }
+
+  /** Back to the state at start-up, for whoever signs in next. */
+  private forget(): void {
+    this._products.set([]);
+    this._categories.set([]);
+    this._settings.set(null);
+    this._bills.set([]);
+    this._current.set(null);
+    this._catalogOffline.set(false);
+    this.branchId = null;
+    this.editing = Promise.resolve();
   }
 
   private get tenantId(): string {
@@ -81,12 +101,14 @@ export class PosStore {
   async loadCatalog(branchId: string): Promise<void> {
     this.branchId = branchId;
     const tenant = this.tenantId;
+    const generation = this.scope.generation;
     try {
       const [products, categories, settings] = await Promise.all([
         firstValueFrom(this.catalogApi.products({ branchId, activeOnly: true, pageSize: 500 })),
         firstValueFrom(this.catalogApi.categories()),
         firstValueFrom(this.settingsApi.get())
       ]);
+      if (!this.scope.isCurrent(generation)) return;   // someone else signed in while this was loading: it is not their catalogue
       this._products.set(products.items);
       this._categories.set(categories.filter((c) => c.isActive));
       this._settings.set(settings);
@@ -98,9 +120,13 @@ export class PosStore {
       ]);
     } catch (err) {
       if (toApiError(err).status === 0) this.sync.markOffline();
-      this._products.set((await this.db.cached<ProductDto[]>(`${tenant}:products`)) ?? []);
-      this._categories.set(((await this.db.cached<CategoryDto[]>(`${tenant}:categories`)) ?? []).filter((c) => c.isActive));
-      this._settings.set(await this.db.cached<CompanySettingsDto>(`${tenant}:settings`));
+      const [products, categories, settings] = await Promise.all([
+        this.db.cached<ProductDto[]>(`${tenant}:products`), this.db.cached<CategoryDto[]>(`${tenant}:categories`), this.db.cached<CompanySettingsDto>(`${tenant}:settings`)
+      ]);
+      if (!this.scope.isCurrent(generation)) return;
+      this._products.set(products ?? []);
+      this._categories.set((categories ?? []).filter((c) => c.isActive));
+      this._settings.set(settings);
       this._catalogOffline.set(true);
     }
   }
@@ -111,6 +137,7 @@ export class PosStore {
     if (!this.auth.tenantId() || !this.branchId) return;
     const branchId = this.branchId;
     const tenant = this.tenantId;
+    const generation = this.scope.generation;
 
     const local = await this.db.orders.where('tenantId').equals(tenant).filter((r) => r.branchId === branchId).toArray();
     const localById = new Map(local.map((r) => [r.id, r]));
@@ -131,6 +158,7 @@ export class PosStore {
       const editable = r.order.status === 'Open' || r.order.status === 'PartiallyPaid';
       if ((r.dirty && editable) || (!rows.has(r.id) && editable && !this.sync.online())) rows.set(r.id, this.billOf(r.order));
     }
+    if (!this.scope.isCurrent(generation)) return;
     this._bills.set([...rows.values()].sort((a, b) => b.number - a.number || a.label?.localeCompare(b.label ?? '') || 0));
   }
 
@@ -142,7 +170,9 @@ export class PosStore {
   }
 
   async open(id: string): Promise<void> {
+    const generation = this.scope.generation;
     const row = await this.db.orders.get(id);
+    if (!this.scope.isCurrent(generation)) return;
     if (row?.dirty) {
       this._current.set(row.order);
       return;
@@ -150,8 +180,9 @@ export class PosStore {
     try {
       const server = fromServer(await firstValueFrom(this.ordersApi.get(id)));
       await this.save(server, false);
-      this._current.set(server);
+      if (this.scope.isCurrent(generation)) this._current.set(server);
     } catch (err) {
+      if (!this.scope.isCurrent(generation)) return;
       if (row) this._current.set(row.order);
       else throw toApiError(err);
     }
@@ -397,8 +428,9 @@ export class PosStore {
   /** Applies a change locally, stores it, and queues the matching operation. */
   private async commit(order: LocalOrder, kind: Parameters<SyncAgentService['enqueue']>[0], payload: unknown, summary: string): Promise<void> {
     const next = { ...order, pendingSync: true };
+    const generation = this.scope.generation;
     await this.save(next, true);
-    this._current.set(next);
+    if (this.scope.isCurrent(generation)) this._current.set(next);   // the change is stored and queued for whoever made it; it is only SHOWN to them
     await this.sync.enqueue(kind, payload, summary, order.id);
     await this.refreshBills();
   }
@@ -430,9 +462,10 @@ export class PosStore {
 
   private async adopt(server: OrderDto): Promise<void> {
     const local = fromServer(server);
+    const generation = this.scope.generation;
     if (await this.hasQueued(server.id)) return; // newer local edits are still waiting; the next sync will bring the server's answer
     await this.save(local, false);
-    if (this._current()?.id === server.id) this._current.set(local);
+    if (this.scope.isCurrent(generation) && this._current()?.id === server.id) this._current.set(local);
     await this.refreshBills();
   }
 }

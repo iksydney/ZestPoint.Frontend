@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { BranchContextService } from './branch-context.service';
 import { ShiftApi } from './nav-ops.services';
 import { OfflineDbService } from './offline-db.service';
+import { SessionScope } from './session-scope.service';
 import { SyncAgentService } from './sync-agent.service';
 
 /**
@@ -13,6 +14,10 @@ import { SyncAgentService } from './sync-agent.service';
  * order is kept) it saves the change in the same durable queue the till uses and shows it at once. Cash sales taken meanwhile attach to
  * the shift when they sync, and the server then works out the real expected cash: until then the screen says so and shows only what
  * this device knows.
+ *
+ * The shift is the signed-in person's own. It is dropped the moment anyone else signs in (or out) on the same page (`SessionScope`), and an answer
+ * to a request made for the last person is thrown away, so a colleague never sees (or acts on) someone else's shift. The copy cached on the device
+ * is keyed by company and person and stays.
  */
 @Injectable({ providedIn: 'root' })
 export class ShiftStore {
@@ -21,6 +26,7 @@ export class ShiftStore {
   private readonly db = inject(OfflineDbService);
   private readonly sync = inject(SyncAgentService);
   private readonly branches = inject(BranchContextService);
+  private readonly scope = inject(SessionScope);
 
   private readonly _current = signal<ShiftDto | null>(null);
   private readonly _waiting = signal(false);
@@ -36,6 +42,7 @@ export class ShiftStore {
 
   constructor() {
     this.sync.flushed.subscribe(() => { if (this._waiting()) void this.load(); });
+    this.scope.register('ShiftStore', () => { this._current.set(null); this._waiting.set(false); this._local.set(false); });
   }
 
   private key(): string | null {
@@ -51,39 +58,45 @@ export class ShiftStore {
     return (await this.db.pendingFor(t, m)).some((q) => q.kind.startsWith('shift.'));
   }
 
-  private async save(shift: ShiftDto | null): Promise<void> {
-    const k = this.key();
+  /** Caches the shift under the key of the person it was made for (`k`, read when the action began), never under whoever is signed in by the time it finishes. */
+  private async save(shift: ShiftDto | null, k: string | null): Promise<void> {
     if (k) await this.db.cache(k, shift);
   }
 
   /** Loads the current shift from the server, or from this device when offline or when shift changes are still queued. */
   async load(): Promise<void> {
     const k = this.key();
+    const generation = this.scope.generation;
     const queued = await this.pendingShiftOps();
     if (!queued) {
       try {
         const s = await firstValueFrom(this.api.current());
+        if (!this.scope.isCurrent(generation)) return;
         this._current.set(s);
         this._waiting.set(false);
         this._local.set(false);
-        await this.save(s);
+        await this.save(s, k);
         return;
       } catch (err) {
         if (toApiError(err).status !== 0) throw err;
       }
     }
     // Offline, or earlier shift changes are not on the server yet: show what this device recorded.
-    this._current.set(k ? await this.db.cached<ShiftDto | null>(k) : null);
+    const recorded = k ? await this.db.cached<ShiftDto | null>(k) : null;
+    if (!this.scope.isCurrent(generation)) return;
+    this._current.set(recorded);
     this._waiting.set(true);
     this._local.set(true);
   }
 
   async open(req: OpenShiftRequest): Promise<ShiftDto> {
+    const k = this.key();
+    const generation = this.scope.generation;
     if (!(await this.pendingShiftOps())) {
       try {
         const s = await firstValueFrom(this.api.open(req));
-        this._current.set(s); this._waiting.set(false); this._local.set(false);
-        await this.save(s);
+        if (this.scope.isCurrent(generation)) { this._current.set(s); this._waiting.set(false); this._local.set(false); }
+        await this.save(s, k);
         return s;
       } catch (err) {
         if (toApiError(err).status !== 0) throw err;
@@ -100,17 +113,19 @@ export class ShiftStore {
       movements: []
     };
     await this.sync.enqueue('shift.open', { ...req, clientAtUtc: now }, `Start shift at ${branch?.name ?? 'this branch'}`);
-    this._current.set(local); this._waiting.set(true); this._local.set(true);
-    await this.save(local);
+    if (this.scope.isCurrent(generation)) { this._current.set(local); this._waiting.set(true); this._local.set(true); }
+    await this.save(local, k);
     return local;
   }
 
   async addMovement(shift: ShiftDto, req: CashMovementRequest): Promise<ShiftDto> {
+    const k = this.key();
+    const generation = this.scope.generation;
     if (!this._waiting() && !(await this.pendingShiftOps())) {
       try {
         const s = await firstValueFrom(this.api.cashMovement(shift.id, req));
-        this._current.set(s);
-        await this.save(s);
+        if (this.scope.isCurrent(generation)) this._current.set(s);
+        await this.save(s, k);
         return s;
       } catch (err) {
         if (toApiError(err).status !== 0) throw err;
@@ -122,28 +137,28 @@ export class ShiftStore {
     cash.expectedCash = Math.round((cash.openingFloat + cash.cashSales - cash.cashRefunds + cash.cashIn - cash.cashOut) * 100) / 100;
     const updated: ShiftDto = { ...shift, cash, movements: [...shift.movements, { id: req.id, kind: req.kind, amount: req.amount, reason: req.reason, staffName: this.auth.membership()?.displayName ?? null, occurredAtUtc: now }] };
     await this.sync.enqueue('shift.cash_movement', { ...req, shiftId: shift.id, clientAtUtc: now }, `${isIn ? 'Add' : 'Remove'} cash: ${req.reason}`);
-    this._current.set(updated); this._waiting.set(true); this._local.set(true);
-    await this.save(updated);
+    if (this.scope.isCurrent(generation)) { this._current.set(updated); this._waiting.set(true); this._local.set(true); }
+    await this.save(updated, k);
     return updated;
   }
 
   /** Returns the closed shift when the server answered, or null when the close was queued (the screen then says it is waiting). */
   async close(shift: ShiftDto, req: CloseShiftRequest): Promise<ShiftDto | null> {
+    const k = this.key();
+    const generation = this.scope.generation;
     if (!this._waiting() && !(await this.pendingShiftOps())) {
       try {
         const s = await firstValueFrom(this.api.close(shift.id, req));
-        this._current.set(s.status === 'Closed' ? null : s);
-        await this.save(s.status === 'Closed' ? null : s);
+        if (this.scope.isCurrent(generation)) this._current.set(s.status === 'Closed' ? null : s);
+        await this.save(s.status === 'Closed' ? null : s, k);
         return s;
       } catch (err) {
         if (toApiError(err).status !== 0) throw err;
       }
     }
     await this.sync.enqueue('shift.close', { ...req, shiftId: shift.id, rowVersion: null, clientAtUtc: new Date().toISOString() }, `Close shift (counted ${req.countedCash.toFixed(2)})`);
-    this._current.set(null);
-    this._waiting.set(true);
-    this._local.set(false);
-    await this.save(null);
+    if (this.scope.isCurrent(generation)) { this._current.set(null); this._waiting.set(true); this._local.set(false); }
+    await this.save(null, k);
     return null;
   }
 }

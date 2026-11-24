@@ -123,6 +123,19 @@ export const SCREEN_PERMISSIONS = {
 
 export type ScreenPermission = (typeof SCREEN_PERMISSIONS)[keyof typeof SCREEN_PERMISSIONS];
 
+/**
+ * The rights that mean a role "sells or takes orders": the Point of Sale asks anyone who holds one to start a shift (owner's rule, 2026-11-24).
+ * Mirrors the backend's `ShiftRightsGrant` (a role that can create orders or take a payment); keep in sync (constitution Article 4).
+ */
+export const ORDER_TAKING_PERMISSIONS: readonly string[] = [SCREEN_PERMISSIONS.POS_ORDER_CREATE, SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS];
+
+/**
+ * A person's own-shift rights: see their shifts, start one, count and close it. A role that takes orders needs all three or its people are stopped at
+ * the Point of Sale. `pos.day.review` (a supervisor looking at everybody's shifts) is not one of them. Mirrors the backend's `SystemRoles.OwnShift`;
+ * keep in sync.
+ */
+export const OWN_SHIFT_PERMISSIONS: readonly string[] = [SCREEN_PERMISSIONS.POS_DAY_VIEW, SCREEN_PERMISSIONS.POS_DAY_OPEN, SCREEN_PERMISSIONS.POS_DAY_CLOSE];
+
 /** Subscription modules (entitlement keys), mirroring the backend Features class. */
 export const FEATURES = {
   CORE_POS: 'core_pos',

@@ -7,8 +7,12 @@ import {
 } from '../models/api.model';
 import { FeatureCode } from '../models/rbac.model';
 import { toApiError, unwrap } from './api.util';
+import { SessionScope } from './session-scope.service';
 
 export const CSRF_HEADERS = { 'X-Requested-With': 'ZestPoint' } as const;
+
+/** Who a session belongs to: the company and the person. Two people of one company, and one person of two companies, are different. */
+const identityOf = (session: AuthSessionDto): string => `${session.tenant.id}:${session.membership?.id ?? ''}`;
 
 /**
  * Session, RBAC and entitlement state held in signals.
@@ -23,6 +27,7 @@ export const CSRF_HEADERS = { 'X-Requested-With': 'ZestPoint' } as const;
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly scope = inject(SessionScope);
 
   private readonly _session = signal<AuthSessionDto | null>(null);
   private readonly _token = signal<string | null>(null);
@@ -58,6 +63,8 @@ export class AuthService {
 
   /** Called after registration, which signs the new owner in. */
   adopt(session: AuthSessionDto): void {
+    // Every store lets go of the last person's data BEFORE this session becomes visible; the same person (a token renewal) changes nothing.
+    this.scope.switchTo(identityOf(session));
     this._session.set(session);
     this._token.set(session.accessToken);
     this.scheduleRefresh(session.accessTokenExpiresAtUtc);
@@ -76,6 +83,7 @@ export class AuthService {
   /** Drops local state without calling the server (the server already considers the session dead). */
   clear(): void {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.scope.switchTo(null);
     this._session.set(null);
     this._token.set(null);
   }

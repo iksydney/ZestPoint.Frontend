@@ -6,6 +6,7 @@ import { ApiEnvelope } from '../models/api.model';
 import { navFor } from '../navigation/app-nav';
 import { unwrap } from '../services/api.util';
 import { AuthService } from '../services/auth.service';
+import { SessionScope } from '../services/session-scope.service';
 import { APP_TOUR, TOURS, TourDefinition, TourStep, stepsSince, tourByKey, tourForNav } from './tours';
 
 interface TourProgressDto { key: string; version: number; skipped: boolean }
@@ -32,6 +33,7 @@ const AUTO_KEY = 'zp.tours.auto';
 export class TourService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly scope = inject(SessionScope);
 
   private readonly seen = signal<ReadonlyMap<string, number> | null>(null);
   private loadedFor: string | null = null;
@@ -44,6 +46,11 @@ export class TourService {
   readonly wantsMenu = computed(() => this.step()?.menu === true);
   /** Steps that should have been on screen and were not, in the tour now running. More than none means a tour is out of date. */
   readonly missing = signal<readonly string[]>([]);
+
+  constructor() {
+    // Which tours a person has seen, and the tour on screen, are theirs: anyone else signing in on the same page starts with neither.
+    this.scope.register('TourService', () => { this.seen.set(null); this.loadedFor = null; this.loading = null; this._active.set(null); this.missing.set([]); });
+  }
 
   /**
    * Tours start by themselves everywhere except the automated browser tests, where one popping up would get in the way of every other
@@ -61,9 +68,10 @@ export class TourService {
     if (this.loadedFor !== who || !this.loading) {
       this.loadedFor = who;
       this.seen.set(null);
+      const generation = this.scope.generation;
       this.loading = firstValueFrom(this.http.get<ApiEnvelope<TourProgressDto[]>>('/api/v1/me/tours').pipe(unwrap()))
-        .then((rows) => { this.seen.set(new Map(rows.map((r) => [r.key, r.version]))); })
-        .catch(() => { this.seen.set(null); });
+        .then((rows) => { if (this.scope.isCurrent(generation)) this.seen.set(new Map(rows.map((r) => [r.key, r.version]))); })
+        .catch(() => { if (this.scope.isCurrent(generation)) this.seen.set(null); });
     }
     return this.loading;
   }

@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom, forkJoin } from 'rxjs';
-import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { OWN_SHIFT_PERMISSIONS, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { PermissionDto, RoleDto } from '../../core/models/staff.model';
+import { afterEdit, missingShiftRights, takesOrders } from '../../core/role-shift-rights';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { RolesApiService } from '../../core/services/staff.services';
@@ -15,6 +16,11 @@ interface RoleDraft { name: string; description: string; permissions: string[]; 
 /**
  * Role and permission editor: grouped toggles with plain-language descriptions. The server decides what the signed-in
  * person may grant, so toggles for permissions they do not hold are disabled here AND rejected by the API if forced.
+ *
+ * A role that takes orders needs the person's own-shift rights as well, or its people are stopped at the Point of Sale (owner's rule, 2026-11-24;
+ * FND-189). Ticking the right that makes a role take orders ticks the shift rights it lacks and says so (`role-shift-added`); the manager can untick
+ * them and that choice is saved. Opening a role never changes it: one that takes orders without them shows a notice with a button that ticks them
+ * (`role-shift-warning`, `role-shift-add`), so nothing changes until the manager clicks. Guidance only; the server decides what a role may hold.
  */
 @Component({
     selector: 'zp-roles-editor',
@@ -65,6 +71,17 @@ interface RoleDraft { name: string; description: string; permissions: string[]; 
                     </li>
                   }
                 </ul>
+                @if (g.holdsShiftRights) {
+                  @if (shiftWarning()) {
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-warning bg-panel p-3 text-ink" role="status" data-testid="role-shift-warning">
+                      <p class="min-w-0 flex-1 text-sm">People with this role can take orders but cannot start a shift, so they will be stopped at the Point of Sale. Add the shift rights.</p>
+                      @if (grantableShift().length > 0) { <button type="button" class="btn-primary" data-testid="role-shift-add" (click)="addShiftRights()">Add the shift rights</button> }
+                    </div>
+                  }
+                  @if (shiftAddedNote()) {
+                    <p class="mt-3 rounded-lg border border-ink/25 bg-panel p-3 text-sm text-ink" role="status" data-testid="role-shift-added">Shift rights were added because this role takes orders. You can untick them.</p>
+                  }
+                }
               </fieldset>
             }
 
@@ -136,8 +153,18 @@ export class RolesEditorComponent {
   protected readonly groups = computed(() => {
     const map = new Map<string, PermissionDto[]>();
     for (const p of this.catalogue()) map.set(p.group, [...(map.get(p.group) ?? []), p]);
-    return [...map].map(([name, items]) => ({ name, items }));
+    return [...map].map(([name, items]) => ({ name, items, holdsShiftRights: items.some((p) => OWN_SHIFT_PERMISSIONS.includes(p.key)) }));
   });
+
+  /** The own-shift rights the role being edited lacks, and which of them the signed-in person may add. */
+  private readonly missingShift = computed(() => missingShiftRights(this.draft()?.permissions ?? []));
+  protected readonly grantableShift = computed(() => this.missingShift().filter((k) => this.holds(k)));
+  /** Shift rights were ticked for the manager by the tick that made this role take orders, and they have not touched a shift right since. */
+  private readonly shiftAdded = signal(false);
+
+  /** The role takes orders and cannot start a shift: its people would be stopped at the Point of Sale. Shown only where the role can be changed. */
+  protected readonly shiftWarning = computed(() => !this.locked() && takesOrders(this.draft()?.permissions ?? []) && this.missingShift().length > 0);
+  protected readonly shiftAddedNote = computed(() => !this.locked() && this.shiftAdded() && takesOrders(this.draft()?.permissions ?? []) && this.missingShift().length === 0);
 
   protected readonly readOnlyReason = computed(() => {
     if (this.creating()) return null;
@@ -178,6 +205,7 @@ export class RolesEditorComponent {
   }
 
   private setDraft(d: RoleDraft): void {
+    this.shiftAdded.set(false);
     this.draft.set(d);
     this.baseline.set(JSON.stringify(d));
   }
@@ -187,7 +215,21 @@ export class RolesEditorComponent {
   }
 
   protected toggle(key: string): void {
-    this.draft.update((d) => d ? { ...d, permissions: d.permissions.includes(key) ? d.permissions.filter((k) => k !== key) : [...d.permissions, key] } : d);
+    const d = this.draft();
+    if (!d) return;
+    const ticked = d.permissions.includes(key) ? d.permissions.filter((k) => k !== key) : [...d.permissions, key];
+    const { permissions, added } = afterEdit(d.permissions, ticked, (k) => this.holds(k));
+    this.draft.set({ ...d, permissions });
+    // The note belongs to the tick that added the rights; touching a shift right by hand ends it (the manager's own choice is not ours to comment on).
+    this.shiftAdded.set(added.length > 0 ? true : OWN_SHIFT_PERMISSIONS.includes(key) ? false : this.shiftAdded());
+  }
+
+  /** The button: ticks the own-shift rights the role lacks (those the person editing may grant), and nothing else. */
+  protected addShiftRights(): void {
+    const d = this.draft();
+    if (!d) return;
+    this.draft.set({ ...d, permissions: [...d.permissions, ...this.grantableShift()] });
+    this.shiftAdded.set(false);
   }
 
   protected toggleStation(id: string): void {

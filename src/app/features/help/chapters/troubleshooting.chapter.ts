@@ -43,7 +43,7 @@ export const TROUBLESHOOTING: Chapter = {
       table(['What you see', 'Why', 'What to do'], [
         ['**Start your shift** where the till should be', 'Everyone who sells or takes orders starts a shift the moment they open the till: cashiers, waiters, supervisors, managers and the owner', 'Count the drawer, type the float, tick **I have counted the drawer and this amount is right.** and press **Start shift**. The till opens'],
         ['The box says your shift is running at another branch', 'A person can have only one shift at a time', 'Change the branch at the top to the one where it runs, or end that shift first on **Start / End of Day**'],
-        ['You need the right to start a shift before you can sell. Ask a manager to give it to you.', 'Your role does not allow starting a shift', 'Ask a manager to give your role the shift rights'],
+        ['You need the right to start a shift before you can sell. Ask a manager to give it to you.', 'Your role does not allow starting a shift', 'Ask a manager to give your role the shift rights: on **Staff**, **Roles & permissions**, open the role and press **Add the shift rights**'],
         ['The till opens with no box', 'You have a shift running at this branch, or your role neither sells nor takes orders (kitchen staff, for one), or your plan does not include **Start / End of Day**, or ZestPoint could not read your shift just now', 'Nothing to do. If the plan lacks **Start / End of Day**, nobody can start a shift'],
         ['A box on any screen: **Remember to end your shift**', 'Your shift has run six hours', 'Press **End my shift now** to count the drawer, or **Still working**: it asks again in an hour']
       ])

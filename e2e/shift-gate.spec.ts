@@ -174,6 +174,11 @@ test.describe('The shift is asked for when the Point of Sale is opened', () => {
     await page.getByTestId('new-role').click();
     await page.getByTestId('role-name').fill('Order taker');
     for (const key of ['pos.view', 'pos.order.create', 'pos.order.edit', 'pos.sales.view_own']) await page.getByTestId(`perm-${key}`).check();
+    // The role form ticks the three shift rights when the order right is ticked (FND-189, e2e/role-shift-rights.spec.ts); this role is meant to lack them, so they are taken off again.
+    for (const key of ['pos.day.view', 'pos.day.open', 'pos.day.close']) {
+      await expect(page.getByTestId(`perm-${key}`)).toBeChecked();
+      await page.getByTestId(`perm-${key}`).uncheck();
+    }
     await page.getByTestId('save-role').click();
     await expect(page.getByTestId('role-Order taker')).toBeVisible();
     const orderCode = await addPinStaff(page, 'Olu Orders', 'Order taker', '5927');
