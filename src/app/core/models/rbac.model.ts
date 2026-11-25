@@ -85,6 +85,7 @@ export const SCREEN_PERMISSIONS = {
 
   LEDGER_VIEW: 'ledger.view',
   LEDGER_ACCOUNTS_MANAGE: 'ledger.accounts.manage',
+  LEDGER_POST: 'ledger.post',
 
   REPORTS_SALES_VIEW: 'reports.sales.view',
   REPORTS_FINANCIAL_VIEW: 'reports.financial.view',
