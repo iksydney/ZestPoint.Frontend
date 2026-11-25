@@ -668,6 +668,11 @@ export interface InventoryItemDto {
   purchaseAccountId?: string | null;
   /** Where this item is prepared, overriding its stock group's station; null = as the group says. */
   stationId?: string | null;
+  /** The station the item really goes to: its own, else its stock group's (a group with none follows its nearest parent), else null. The company's default station is not applied here. */
+  effectiveStationId?: string | null;
+  effectiveStationName?: string | null;
+  /** The item names no station of its own and the effective one comes from its stock group. */
+  stationInherited?: boolean;
   /** Days the item keeps once it arrives or is made: receiving fills its expiry date from this. Setting it makes the item keep batches. */
   shelfLifeDays?: number | null;
   /** Warn this many days before a batch expires; null = a day for an item with a shelf life, else the company's own warning days. */

@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { BarOrderDto } from '../../core/models/ops.model';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
-import { BarOrdersApi, BarStore, chime, placeOf } from '../../core/services/bar.services';
+import { BarOrdersApi, BarStore, CantMakeRequest, chime, placeOf } from '../../core/services/bar.services';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
@@ -66,7 +66,7 @@ const STATION_KEY = 'zp.kds.station';
             @for (o of tickets(); track o.id) {
               <zp-kitchen-ticket [order]="o" [me]="bar.myId()" [now]="bar.now()" [amber]="minutesOf(o).amber" [red]="minutesOf(o).red" [busy]="busy()" [showStation]="!shown()"
                                  (take)="run(bar.take($event))" (release)="run(bar.release($event))" (bump)="bump($event)" (tick)="tickItems($event)"
-                                 (cantMake)="run(bar.cantMake($event.id, $event.itemIds, $event.reason, $event.parts))" />
+                                 (cantMake)="refuse($event)" />
             } @empty {
               @if (noStationHere()) {
                 <section class="app-card col-span-full" data-testid="kitchen-no-station">
@@ -179,6 +179,16 @@ export class KitchenDisplayComponent implements OnInit {
   }
 
   protected bump(id: string): Promise<void> { return this.run(this.bar.ready(id)); }
+
+  /** "Can't make": the sentence the server refuses with goes into the box (which stays open with the numbers typed). */
+  protected async refuse(e: CantMakeRequest): Promise<void> {
+    this.busy.set(true);
+    try {
+      const problem = await this.bar.cantMake(e.id, e.itemIds, e.reason, e.parts);
+      e.settle(problem);
+      if (!problem) this.error.set(null);
+    } finally { this.busy.set(false); }
+  }
 
   /** Ticks (or unticks) every item behind a line, one after another, then reads the tickets again. */
   protected async tickItems(e: { id: string; itemIds: string[]; prepared: boolean }): Promise<void> {

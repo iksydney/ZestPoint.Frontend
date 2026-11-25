@@ -15,8 +15,8 @@
     },
     {
       "name": "barcode-reader",
-      "installMode": "lazy",
-      "updateMode": "lazy",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
       "resources": { "files": ["/zxing/*.wasm"] }
     },
     {

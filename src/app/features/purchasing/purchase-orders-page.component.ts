@@ -29,11 +29,12 @@ import { ZpIconComponent } from '../../shared/ui/zp-icon.component';
         <div class="flex flex-wrap items-center gap-4"><zp-branch-picker /><zp-sync-status /></div>
       </div>
       @if (readOnly()) { <p class="sys-alert sys-alert-warning" role="status">Read-only: your subscription limits this screen. You can look, but not change anything.</p> }
+      @if (approverOnly()) { <p class="sys-alert sys-alert-info" role="status" data-testid="po-approver-note">You can read the orders that are waiting for your approval and the ones you approved, and approve or send back the ones that wait. Raising and changing orders is for the people who manage purchasing.</p> }
 
       <div class="flex flex-wrap items-end gap-3">
-        <div><label class="app-label" for="pl-search">Search</label><input id="pl-search" type="search" class="app-input w-64" placeholder="Number, supplier or invoice" data-testid="po-search" [ngModel]="search()" (ngModelChange)="search.set($event)" (keydown.enter)="load()" /></div>
+        @if (!approverOnly()) { <div><label class="app-label" for="pl-search">Search</label><input id="pl-search" type="search" class="app-input w-64" placeholder="Number, supplier or invoice" data-testid="po-search" [ngModel]="search()" (ngModelChange)="search.set($event)" (keydown.enter)="load()" /></div> }
         <div><label class="app-label" for="pl-status">Stage</label><select id="pl-status" class="app-input" data-testid="po-filter-status" [ngModel]="status()" (ngModelChange)="status.set($event); load()"><option value="">Any</option>@for (s of statuses; track s) { <option [value]="s">{{ text(s) }}</option> }</select></div>
-        <div><label class="app-label" for="pl-type">Kind</label><select id="pl-type" class="app-input" data-testid="po-filter-type" [ngModel]="kind()" (ngModelChange)="kind.set($event); load()"><option value="">All</option>@for (t of types; track t.value) { <option [value]="t.value">{{ t.short }}</option> }</select></div>
+        @if (!approverOnly()) { <div><label class="app-label" for="pl-type">Kind</label><select id="pl-type" class="app-input" data-testid="po-filter-type" [ngModel]="kind()" (ngModelChange)="kind.set($event); load()"><option value="">All</option>@for (t of types; track t.value) { <option [value]="t.value">{{ t.short }}</option> }</select></div> }
         <button type="button" class="btn-outline" data-testid="po-find" (click)="load()">Find</button>
         @if (canManage() && !readOnly()) {
           <div class="ml-auto flex flex-wrap gap-2">
@@ -73,6 +74,8 @@ export class PurchaseOrdersPageComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly canManage = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_PURCHASE_MANAGE));
+  /** Someone who may approve orders but not manage them reads the server's approver list (FND-065): the orders that wait for them and the ones they approved. UX only: the server decides what they see. */
+  protected readonly approverOnly = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_PURCHASE_APPROVE) && !this.canManage());
   protected readonly canReceive = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.PURCHASING_RECEIVE));
 
   constructor() {
@@ -89,7 +92,10 @@ export class PurchaseOrdersPageComponent implements OnInit {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const page = await firstValueFrom(this.api.list({ branchId: this.branches.activeId() ?? undefined, status: this.status(), type: this.kind(), search: this.search().trim() || undefined, pageSize: 100 }));
+      const branchId = this.branches.activeId() ?? undefined;
+      const page = await firstValueFrom(this.approverOnly()
+        ? this.api.listForApproval({ branchId, status: this.status(), pageSize: 100 })
+        : this.api.list({ branchId, status: this.status(), type: this.kind(), search: this.search().trim() || undefined, pageSize: 100 }));
       this.items.set(page.items);
       this.total.set(page.total);
     } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }

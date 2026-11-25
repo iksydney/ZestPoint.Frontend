@@ -21,6 +21,10 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 import { badgeTone, downloadBlob, formatCell, formatDateOnly, isNumeric } from './report-format';
 
 const PAGE_SIZES = [25, 50, 100, 200] as const;
+/** How many items the item box lists at once: the first of them when nothing is typed, the best matches when something is. */
+const ITEM_MATCHES = 50;
+/** How long the box waits after the last key before it asks the server, so a word is asked once and not letter by letter. */
+const ITEM_SEARCH_WAIT_MS = 250;
 
 /**
  * The shared report screen: filters (only the ones that report supports), summary figures, a server-sorted and server-paged table,
@@ -71,8 +75,9 @@ const PAGE_SIZES = [25, 50, 100, 200] as const;
           <zp-search-select inputId="rf-staff" testId="filter-staff" emptyLabel="Everyone" noun="person" placeholder="Search people"
                             [options]="staffOptions()" [value]="draft().staffId ?? null" (valueChange)="set('staffId', $event)" /></div>
       }
-      @if (definition().item && itemOptions().length > 0) {
-        <zp-search-select label="Item" [options]="itemOptions()" [value]="draft().itemId ?? null" placeholder="Search items" testId="filter-item" (valueChange)="set('itemId', $event)" />
+      @if (definition().item && itemsExist()) {
+        <zp-search-select label="Item" [remote]="true" [busy]="itemSearching()" [options]="itemOptions()" [value]="draft().itemId ?? null" [valueLabel]="itemName()" [moreText]="itemSearching() ? null : itemMore()"
+                          placeholder="Search items by name, code or barcode" noun="item" testId="filter-item" (queryChange)="findItems($event)" (valueChange)="chooseItem($event)" />
       }
       @if (definition().view; as v) {
         <div><label class="app-label" for="rf-view">{{ v.label }}</label>
@@ -254,7 +259,18 @@ export class ReportViewComponent implements OnInit {
   protected readonly groups = signal<readonly SelectOption[]>([]);
   protected readonly suppliers = signal<readonly SupplierDto[]>([]);
   protected readonly staff = signal<readonly { id: string; name: string }[]>([]);
+  /** The items the box lists now: the first ones, or the ones that fit what was typed (the server does the finding, so a large catalogue is fully reachable). */
   protected readonly itemOptions = signal<readonly SelectOption[]>([]);
+  /** The company has stock items at all (the box is not drawn for a company with none). */
+  protected readonly itemsExist = signal(false);
+  protected readonly itemSearching = signal(false);
+  protected readonly itemMore = signal<string | null>(null);
+  /** The name of the item chosen, kept apart from the list because a later search may no longer hold it (and an item named in the address is not in the first list). */
+  private readonly chosenItem = signal<{ id: string; name: string } | null>(null);
+  protected readonly itemName = computed(() => { const id = this.draft().itemId; return id && this.chosenItem()?.id === id ? this.chosenItem()!.name : null; });
+  private itemQuery = '';
+  private itemSeq = 0;
+  private itemTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => (this.branches.branches().length > 1 ? this.branches.branches().map((b) => ({ value: b.id, label: b.name })) : []));
   protected readonly supplierOptions = computed<readonly SelectOption[]>(() => this.suppliers().map((x) => ({ value: x.id, label: x.name })));
   protected readonly staffOptions = computed<readonly SelectOption[]>(() => this.staff().map((p) => ({ value: p.id, label: p.name })));
@@ -295,10 +311,12 @@ export class ReportViewComponent implements OnInit {
     this.draft.set(fromUrl);
     this.applied.set(fromUrl);
     void this.loadLookups();
+    void this.nameTheItemInTheAddress();
+    this.destroyed.onDestroy(() => { if (this.itemTimer) clearTimeout(this.itemTimer); });
     if (this.syncUrl()) {
       const sub = this.route.queryParamMap.subscribe(() => {
         const next = this.queryFromUrl();
-        if (JSON.stringify(next) !== JSON.stringify(this.applied())) { this.draft.set(next); this.applied.set(next); }
+        if (JSON.stringify(next) !== JSON.stringify(this.applied())) { this.draft.set(next); this.applied.set(next); void this.nameTheItemInTheAddress(); }
       });
       this.destroyed.onDestroy(() => sub.unsubscribe());
     }
@@ -408,8 +426,55 @@ export class ReportViewComponent implements OnInit {
     if (d.group) tasks.push(firstValueFrom(this.groupApi.list(true)).then((l) => this.groups.set(l.map((g) => ({ value: g.id, label: g.name + (g.isActive ? '' : ' (inactive)') })))).catch(() => undefined));
     if (d.staff) tasks.push(firstValueFrom(this.http.get<ApiEnvelope<{ id: string; name: string }[]>>('/api/v1/me/colleagues').pipe(unwrap())).then((l) => this.staff.set(l)).catch(() => undefined));
     if (d.supplier) tasks.push(firstValueFrom(this.inventory.suppliers()).then((l) => this.suppliers.set(l)).catch(() => undefined));
-    if (d.item) tasks.push(firstValueFrom(this.inventory.items({ pageSize: 500 })).then((p) => this.itemOptions.set(p.items.map((i: InventoryItemDto) => ({ value: i.id, label: i.name, description: i.sku ?? undefined })))).catch(() => undefined));
+    if (d.item) tasks.push(this.findItems(''));
     await Promise.all(tasks);
+  }
+
+  // ---- the item box --------------------------------------------------------------------------
+
+  /** Asks the server which items fit what was typed (nothing typed: the first ones), a moment after the last key; an answer to an older word is thrown away. */
+  protected findItems(typed: string): Promise<void> {
+    const text = typed.trim();
+    if (this.itemTimer) clearTimeout(this.itemTimer);
+    if (text === this.itemQuery && this.itemsExist() && !this.itemSearching()) return Promise.resolve();   // the list on show already answers it
+    const mine = ++this.itemSeq;
+    this.itemSearching.set(true);
+    return new Promise((done) => {
+      this.itemTimer = setTimeout(async () => {
+        try {
+          const page = await firstValueFrom(this.inventory.items({ search: text || undefined, pageSize: ITEM_MATCHES }));
+          if (mine !== this.itemSeq) return;
+          this.itemOptions.set(page.items.map((i: InventoryItemDto) => ({ value: i.id, label: i.name, description: i.sku ?? undefined })));
+          this.itemQuery = text;
+          if (!text && page.total > 0) this.itemsExist.set(true);
+          this.itemMore.set(page.total > page.items.length ? `Showing the first ${page.items.length} of ${page.total}${text ? ' that fit' : ' items'}. Type more of the name, code or barcode to narrow it.` : null);
+        } catch {
+          if (mine !== this.itemSeq) return;
+          this.itemOptions.set([]);
+          this.itemMore.set('The items could not be searched. Type again to try once more.');
+          if (!this.itemsExist()) this.toast.error('The items could not be read, so they cannot be chosen yet. Refresh the report to try again.');
+        } finally {
+          if (mine === this.itemSeq) this.itemSearching.set(false);
+          done();
+        }
+      }, text === '' ? 0 : ITEM_SEARCH_WAIT_MS);
+    });
+  }
+
+  protected chooseItem(id: string): void {
+    const found = this.itemOptions().find((o) => o.value === id);
+    if (found) this.chosenItem.set({ id, name: found.label });
+    this.set('itemId', id);
+  }
+
+  /** An item named in the address (a drill-down from a report row, a reload) is not among the first ones listed: its name is read so the box can say it. */
+  private async nameTheItemInTheAddress(): Promise<void> {
+    const id = this.draft().itemId;
+    if (!id || this.chosenItem()?.id === id) return;
+    try {
+      const item = await firstValueFrom(this.inventory.item(id));
+      if (this.draft().itemId === id) this.chosenItem.set({ id, name: item.name });
+    } catch { /* the item is gone or may not be read: the report says what it found, and the box stays empty */ }
   }
 
   // ---- selection (re-order) ------------------------------------------------------------------

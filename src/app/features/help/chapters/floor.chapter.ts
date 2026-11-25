@@ -44,6 +44,7 @@ export const CASHIER: Chapter = {
       tip('To take only part of the bill now, type a smaller **Amount**. **Cash handed over** follows the amount, so the change shown is only what is really owed, and the rest stays on the bill for the next payment.'),
       careful('**Card and transfer are recorded, not charged.** The customer pays on your own card machine or by bank transfer. You press confirm only once the money has been paid, and you may type a reference such as the slip number. ZestPoint checks nothing with a bank.'),
       tip('On the phone, the pay screen has the way of paying at the top, under **Still to pay**: the **Discount** button (if you may give discounts), the tip, how it is paid, the amount and the cash handed over. The customer, the items and the totals are below it, and **Take payment** stays at the bottom.'),
+      tip('On the phone, **Split evenly** on the pay screen lets you choose how many people share what is left. The phone shows each share (the server works them out; the first shares carry the odd cents). Pick a share to put its amount in the payment box, take it, then do the next. It needs a signal.'),
       p('A customer can also pay part of a bill with **loyalty points** (if your company has given a point a value) or a **gift card**. See the sections below.'),
       shot('pos-till', 'The till: open bills on the left, products in the middle, the bill on the right.', 'The Point of Sale screen with the list of open bills on the left, the product grid in the middle, and the current bill on the right with its lines, total, and Pay button.')
     ]),
@@ -123,7 +124,8 @@ export const WAITER: Chapter = {
       list(
         'Type part of a name in the search box, or scan a barcode, and tap a product. It goes on the bill with ZestPoint\'s price. Nobody types a price.',
         'Adding the same item again raises the number on its row. Or type the number you want in the box between minus and plus.',
-        'An item can have options (a double shot, extra cheese), a note for the kitchen, and a seat. Add these when you pick it.',
+        'An item can have options (a double shot, extra cheese), a note for the kitchen, and a seat. Add these when you pick it. On the phone the **Seat** is a number from 1 to 200, and it shows on the bill, on the Bar and Kitchen screens and on the printed ticket.',
+        'An item sold by the case asks **How is it sold?** on the phone (**Single**, or **Case of 12** with its price), and the bill names the line, for example **Whisky (Case of 12)**. A package shows what it contains. The **How many** box on the phone takes a number such as 0.5, except for an item that is sold in whole units only.',
         'Before you press **Send**, you can change or remove anything freely.'
       )
     ]),
@@ -156,7 +158,8 @@ export const WAITER: Chapter = {
       p('If you are told **The bar has not marked this order ready yet**, the bar is still making it. Wait for the bell, or ask a supervisor to allow payment.')
     ]),
     section('waiter-split', 'Splitting a bill', [
-      p('Press **Split** on a bill with more than one item. Tick the items to move to a new bill and press the button. The new bill has the same table and owner. You cannot split off every item: at least one must stay. Merging and moving a bill need the same right.')
+      p('Press **Split** on a bill with more than one item. Tick the items to move to a new bill and press the button. The new bill has the same table and owner. You cannot split off every item: at least one must stay. Merging and moving a bill need the same right.'),
+      p('On the phone, **Merge or move** on an open bill offers **Merge a bill in**, which moves everything from another open bill of the branch onto this one and closes the other (a bill that already has a payment cannot be merged in, and the phone shows the reason), and **Move to another table**, which moves the bill to another table of the branch. Both need a signal.')
     ]),
     section('waiter-print', 'Printing a ticket', [
       p('On the phone, a bill that has gone to a station has **Print ticket**. It lists the bill\'s tickets, newest first, and each has **Print this ticket**. The ticket goes to the printer that lists that station. Nothing prints by itself.'),

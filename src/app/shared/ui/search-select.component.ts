@@ -34,6 +34,11 @@ const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}+/gu, '').t
  *   though a `<label>` around the box also puts the open list into the box's accessible name: prefer `<label for>` and `inputId`.
  * - The label is optional: put a `<label for>` beside it and give `inputId`, or give `ariaLabel` (a table cell). `testId` is on the
  *   input a test types into; the list is `<testId>-list`, an entry has `data-value`, the create entry is `<testId>-create`.
+ * - `remote` is for a list too long to bring in whole (the items of a large catalogue): the parent finds the entries for what is typed (it hears
+ *   `queryChange`, should wait a moment before it asks), this control does not filter them itself and shows what it is given. While the parent is
+ *   finding them (`busy`) the list says "Searching..." and Enter chooses nothing, so a word typed quickly never takes an entry from the answer before.
+ *   The box keeps naming the chosen entry when the new answer no longer holds it: the parent gives its name in `valueLabel`. `moreText` is a last line
+ *   (not an entry) for when the answer is cut short ("Showing the first 50 of 520").
  */
 @Component({
     selector: 'zp-search-select',
@@ -72,6 +77,9 @@ const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}+/gu, '').t
           } @empty {
             <li class="px-2 py-3 text-sm text-ink/70" role="presentation" [attr.data-testid]="testId() + '-none'">{{ noneText() }}</li>
           }
+          @if (moreText(); as more) {
+            <li class="px-2 py-2 text-xs text-ink/70" role="presentation" [attr.data-testid]="testId() + '-more'">{{ more }}</li>
+          }
           @if (createLabel(); as create) {
             <li [id]="optionId(filtered().length)" role="option" aria-selected="false" [attr.data-active]="active() === filtered().length" [attr.data-testid]="testId() + '-create'"
                 class="mt-1 flex cursor-pointer flex-col justify-center rounded-md border-t border-ink/10 px-2 py-2 text-sm font-semibold [@media(pointer:coarse)]:min-h-11" [class]="active() === filtered().length ? 'bg-primary text-on-primary' : 'text-ink hover:bg-ink/10'"
@@ -106,8 +114,18 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
   readonly createLabel = input<string | null>(null);
   /** What the entries are ("group"): words the line shown when nothing matches. */
   readonly noun = input<string | null>(null);
+  /** The parent finds the entries for what is typed (a list too long to bring in whole): they are shown as given and `queryChange` says what was typed. */
+  readonly remote = input(false);
+  /** Remote only: the parent is finding the entries for what was typed, so the list says "Searching..." and Enter chooses nothing. */
+  readonly busy = input(false);
+  /** Remote only: the name of the chosen entry when the entries given no longer hold it (the box names it from here). */
+  readonly valueLabel = input<string | null>(null);
+  /** Remote only: a last line under the entries (not an entry), for an answer that was cut short. */
+  readonly moreText = input<string | null>(null);
 
   readonly valueChange = output<T>();
+  /** Remote only: what is typed in the box ('' when the list opens), for the parent to find the entries that fit. */
+  readonly queryChange = output<string>();
   /** Fires when focus leaves the control, so a parent can start showing its validation message. */
   readonly blurred = output<void>();
   /** The last entry was chosen. Carries what had been typed in the box (the parent may use it as a first name). */
@@ -129,10 +147,11 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
     const empty = this.emptyLabel();
     return empty === null ? this.options() : [{ value: '' as T, label: empty }, ...this.options()];
   });
-  protected readonly selectedLabel = computed(() => this.allOptions().find((o) => o.value === this.current())?.label ?? '');
+  protected readonly selectedLabel = computed(() => this.allOptions().find((o) => o.value === this.current())?.label ?? (this.remote() && this.current() ? this.valueLabel() ?? '' : ''));
   /** What the closed box shows. */
   protected readonly shown = computed(() => this.selectedLabel());
   protected readonly filtered = computed<readonly SelectOption<T>[]>(() => {
+    if (this.remote()) return this.busy() ? [] : this.allOptions();
     const terms = fold(this.query()).split(/\s+/).filter(Boolean);
     const all = this.allOptions();
     if (terms.length === 0) return all;
@@ -145,6 +164,7 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
       .map(({ o }) => o);
   });
   protected readonly noneText = computed(() => {
+    if (this.remote() && this.busy()) return 'Searching...';
     const noun = this.noun();
     const typed = this.query().trim();
     if (!noun) return 'No matches';
@@ -168,6 +188,7 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
   protected openList(): void {
     if (this.disabled() || this.open()) return;
     this.query.set('');
+    if (this.remote()) this.queryChange.emit('');
     this.active.set(Math.max(0, this.filtered().findIndex((o) => o.value === this.current())));
     this.show();
   }
@@ -217,6 +238,7 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
 
   protected onType(text: string): void {
     this.query.set(text);
+    if (this.remote()) this.queryChange.emit(text);
     this.active.set(0);
     if (this.disabled()) return;
     if (!this.open()) this.show(); else this.place();
@@ -256,6 +278,7 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
         break;
       case 'Enter': {
         if (!this.open()) break;
+        if (this.remote() && this.busy()) { event.preventDefault(); break; }          // the answer to the last word typed has not come yet: choose nothing from the one before
         const list = this.filtered();
         const index = this.active();
         if (list[index]) { event.preventDefault(); this.choose(list[index]!); }

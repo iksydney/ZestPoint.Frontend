@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BarOrderDto } from '../../core/models/ops.model';
-import { elapsed, placeOf } from '../../core/services/bar.services';
+import { CantMakeRequest, elapsed, placeOf } from '../../core/services/bar.services';
 import { DialogComponent } from '../../shared/ui/feedback';
 
 export type TicketAge = 'ok' | 'amber' | 'red';
@@ -99,11 +99,12 @@ const utc = (value: string): number => Date.parse(value.endsWith('Z') || /[+-]\d
               </div>
             }
           </fieldset>
+          @if (cantProblem(); as problem) { <p class="app-error" role="alert" data-testid="kitchen-cant-problem">{{ problem }}</p> }
           <div><label class="app-label" for="kc-reason">Why? (the waiter sees this)</label>
             <input id="kc-reason" class="app-input" maxlength="200" placeholder="e.g. Out of buns" data-testid="kitchen-cant-reason-input" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [ngModelOptions]="{ standalone: true }" /></div>
           <div class="flex justify-end gap-2">
             <button type="button" class="btn-ghost" (click)="cantOpen.set(false)">Back</button>
-            <button type="submit" class="btn-primary" data-testid="kitchen-cant-confirm" [disabled]="busy() || cantTotal() === 0 || reason().trim().length < 3">Tell the waiter</button>
+            <button type="submit" class="btn-primary" data-testid="kitchen-cant-confirm" [disabled]="busy() || cantBusy() || cantTotal() === 0 || reason().trim().length < 3">Tell the waiter</button>
           </div>
         </form>
       </zp-dialog>
@@ -123,9 +124,12 @@ export class KitchenTicketComponent {
   readonly release = output<string>();
   readonly bump = output<string>();
   readonly tick = output<{ id: string; itemIds: string[]; prepared: boolean }>();
-  readonly cantMake = output<{ id: string; itemIds: string[]; parts: { itemId: string; quantity: number }[]; reason: string }>();
+  readonly cantMake = output<CantMakeRequest>();
 
   protected readonly cantOpen = signal(false);
+  /** The "Tell the waiter" request is with the server; and the sentence it was refused with, kept in the box until the numbers are changed. */
+  protected readonly cantBusy = signal(false);
+  protected readonly cantProblem = signal<string | null>(null);
   protected readonly cant = signal<Readonly<Record<string, number>>>({});
   protected readonly reason = signal('');
 
@@ -161,6 +165,7 @@ export class KitchenTicketComponent {
   protected openCant(): void {
     this.cant.set(Object.fromEntries(this.pendingGroups().map((g) => [g.key, g.quantity])));
     this.reason.set('');
+    this.cantProblem.set(null);
     this.cantOpen.set(true);
   }
 
@@ -168,6 +173,7 @@ export class KitchenTicketComponent {
     const typed = Number(value);
     const quantity = Number.isFinite(typed) ? Math.max(0, Math.min(most, Math.round(typed * 1000) / 1000)) : 0;
     this.cant.update((c) => ({ ...c, [key]: quantity }));
+    this.cantProblem.set(null);
     if (box) box.value = String(quantity);
   }
 
@@ -185,7 +191,11 @@ export class KitchenTicketComponent {
         left = Math.round((left - i.quantity) * 1000) / 1000;
       }
     }
-    this.cantMake.emit({ id: this.order().id, itemIds, parts, reason });
-    this.cantOpen.set(false);
+    this.cantBusy.set(true);
+    this.cantProblem.set(null);
+    this.cantMake.emit({
+      id: this.order().id, itemIds, parts, reason,
+      settle: (problem) => { this.cantBusy.set(false); if (problem) this.cantProblem.set(problem); else this.cantOpen.set(false); }
+    });
   }
 }

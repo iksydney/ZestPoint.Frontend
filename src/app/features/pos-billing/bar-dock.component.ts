@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BarOrderDto } from '../../core/models/ops.model';
-import { BarStore, elapsed, placeOf } from '../../core/services/bar.services';
+import { BarStore, CantMakeRequest, elapsed, placeOf } from '../../core/services/bar.services';
 import { StationsService } from '../../core/services/stations.service';
 import { ToastService } from '../../shared/ui/feedback';
 import { BarOrderCardComponent } from './bar-order-card.component';
@@ -76,7 +76,7 @@ import { BarOrderCardComponent } from './bar-order-card.component';
                 @for (o of ordered(); track o.id) {
                   <zp-bar-order-card [order]="o" side="bar" [me]="bar.myId()" [now]="bar.now()" [busy]="busy()"
                                      (take)="run(bar.take($event))" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
-                                     (cantMake)="run(bar.cantMake($event.id, $event.itemIds, $event.reason, $event.parts), 'The attendant has been told.')" />
+                                     (cantMake)="refuse($event)" />
                 } @empty { <p class="py-6 text-center text-sm text-ink/70" data-testid="bar-empty">No orders are waiting at {{ atWord() }}.</p> }
               } @else {
                 @for (o of bar.mine(); track o.id) {
@@ -188,6 +188,16 @@ export class BarDockComponent {
   }
 
   protected acknowledge(id: string): void { void this.run(this.bar.acknowledge(id)); }
+
+  /** "Can't make": the sentence the server refuses with goes into the box (which stays open with the numbers typed), not into a message that comes and goes. */
+  protected async refuse(e: CantMakeRequest): Promise<void> {
+    this.busy.set(true);
+    try {
+      const problem = await this.bar.cantMake(e.id, e.itemIds, e.reason, e.parts);
+      e.settle(problem);
+      if (!problem) this.toast.success('The attendant has been told.');
+    } finally { this.busy.set(false); }
+  }
 
   protected async run(action: Promise<string | null>, done?: string): Promise<void> {
     this.busy.set(true);

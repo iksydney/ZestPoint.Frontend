@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { BarOrderDto, BarOrderStatus } from '../../core/models/ops.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
-import { BarOrdersApi, BarStore, placeOf } from '../../core/services/bar.services';
+import { BarOrdersApi, BarStore, CantMakeRequest, placeOf } from '../../core/services/bar.services';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { StationsService } from '../../core/services/stations.service';
 import { onBarScreen } from '../../core/station-screens';
@@ -64,7 +64,7 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
             @for (o of shownQueue(); track o.id) {
               <zp-bar-order-card [order]="o" side="bar" [me]="bar.myId()" [now]="bar.now()" [busy]="busy()" [showStation]="stationNames().length > 1"
                                  (take)="run(bar.take($event))" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
-                                 (cantMake)="run(bar.cantMake($event.id, $event.itemIds, $event.reason, $event.parts), 'The attendant has been told.')" />
+                                 (cantMake)="refuse($event)" />
             } @empty {
               @if (noStationHere()) {
                 <section class="app-card col-span-full" data-testid="bar-no-station">
@@ -158,6 +158,16 @@ export class BarOrdersComponent implements OnInit {
       this.history.set((await firstValueFrom(this.api.list(branch, true, 'bar'))).filter(onBarScreen));
       this.historyError.set(null);
     } catch (err) { this.historyError.set(toApiError(err).message); } finally { this.loading.set(false); }
+  }
+
+  /** "Can't make": the sentence the server refuses with goes into the box (which stays open with the numbers typed), not into a message that comes and goes. */
+  protected async refuse(e: CantMakeRequest): Promise<void> {
+    this.busy.set(true);
+    try {
+      const problem = await this.bar.cantMake(e.id, e.itemIds, e.reason, e.parts);
+      e.settle(problem);
+      if (!problem) this.toast.success('The attendant has been told.');
+    } finally { this.busy.set(false); }
   }
 
   protected async run(action: Promise<string | null>, done?: string): Promise<void> {

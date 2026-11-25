@@ -16,7 +16,8 @@ interface Form { id: string | null; kind: 'staff' | 'outside'; membershipId: str
 const blank = (): Form => ({ id: null, kind: 'staff', membershipId: '', name: '', email: '', phone: '', inApp: true, email_: true, sms: false, whatsApp: false, branchId: '', active: true });
 const timeOf = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 const minuteOf = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-const yesterday = (): string => { const d = new Date(Date.now() - 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const daysAgo = (days: number): string => { const d = new Date(Date.now() - days * 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const yesterday = (): string => daysAgo(1);
 
 /**
  * Daily Summary set-up: whether it is on, when it goes (the company's time, each morning for the day before), and who gets it by which ways: a member of staff
@@ -46,6 +47,11 @@ const yesterday = (): string => { const d = new Date(Date.now() - 86_400_000); r
         <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
           <button type="button" class="btn-outline" data-testid="dss-build" [disabled]="building()" (click)="buildYesterday()">{{ building() ? 'Building...' : 'Build yesterday now' }}</button>
           <span class="text-xs text-ink/70">Builds the summary of a day that has none yet, so you can look at it before the first morning. It is never rebuilt once built.</span>
+        </div>
+        <div class="mt-3 flex flex-wrap items-end gap-2">
+          <div><label class="app-label" for="dss-day">Or an earlier day</label><input id="dss-day" type="date" class="app-input" data-testid="dss-build-date" [min]="oldest" [max]="latest" [value]="day()" (input)="day.set($any($event.target).value)" /></div>
+          <button type="button" class="btn-outline" data-testid="dss-build-day" [disabled]="building() || !day()" (click)="buildChosenDay()">Build that day</button>
+          <span class="pb-2 text-xs text-ink/70">Any day that is over, up to a year back. A day that has a summary already is left as it was.</span>
         </div>
         @if (note()) { <p class="mt-2 text-sm" role="status" data-testid="dss-note">{{ note() }}</p> }
       </section>
@@ -125,6 +131,10 @@ export class DailySummarySetupComponent implements OnInit {
   protected readonly note = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly building = signal(false);
+  /** The day to build when it is not yesterday. The server decides what is allowed (a day that is over, up to a year back); the box only keeps to roughly that. */
+  protected readonly day = signal(daysAgo(2));
+  protected readonly latest = yesterday();
+  protected readonly oldest = daysAgo(365);
 
   ngOnInit(): void {
     void this.load();
@@ -154,9 +164,13 @@ export class DailySummarySetupComponent implements OnInit {
     finally { this.saving.set(false); }
   }
 
-  protected async buildYesterday(): Promise<void> {
+  protected buildYesterday(): Promise<void> { return this.buildFor(yesterday()); }
+
+  protected buildChosenDay(): Promise<void> { return this.buildFor(this.day()); }
+
+  private async buildFor(date: string): Promise<void> {
     this.building.set(true);
-    try { const d = await firstValueFrom(this.api.build(yesterday())); this.note.set(`The summary of ${d.date} is built. Open Sell > Reports > Daily Summary to read it.`); }
+    try { const d = await firstValueFrom(this.api.build(date)); this.note.set(`The summary of ${d.date} is built. Open Sell > Reports > Daily Summary to read it.`); }
     catch (err) { this.note.set(toApiError(err).message); }
     finally { this.building.set(false); }
   }

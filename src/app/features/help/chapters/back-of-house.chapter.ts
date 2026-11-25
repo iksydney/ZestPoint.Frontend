@@ -20,7 +20,7 @@ export const KITCHEN_STAFF: Chapter = {
         'Tickets appear by themselves, oldest first. Press **Start** (or **Take order** at the bar) to take a ticket. Only the person who took it works on it.',
         'On the kitchen display, tap an item to tick it off as you make it.',
         'Press **Bump: ready** (at the bar, **Ready: tell** and the waiter\'s name). The waiter who sent the order is told straight away.',
-        'If you cannot make something, press **Can\'t make**. It asks how many and why. The waiter is told with your reason. The line stays on the bill until it is changed or voided.'
+        'If you cannot make something, press **Can\'t make**. It asks how many and why. The waiter is told with your reason. The line stays on the bill until it is changed or voided. For an item that is sold in whole units only, a part (half a bottle) is refused in words and the box stays open with the numbers you typed: change them and press the button again.'
       ),
       p('**All day** shows what is still to make across every ticket added up: how many burgers, how many fries.'),
       p('A ticket turns **amber** and then **red** as it waits. How many minutes that takes is set on the station by a manager.'),
@@ -105,6 +105,21 @@ export const STORE_KEEPER: Chapter = {
         'If the store does not hold enough, ZestPoint says which item and refuses that line.'
       ),
       shot('store-issues', 'Store Issues: requests from the kitchen and bar, and where each is.', 'The Store Issues screen listing requests from the Kitchen and the Bar with their numbers, the items asked for and issued, their status, and buttons to hand over, confirm and cancel.')
+    ]),
+    section('sk-consignment', 'Sending goods out to an agent', [
+      p('Some businesses give goods to an agent to sell for them. **Stock**, **Consignment Out** keeps track of it: the goods leave the branch\'s shelf at once, and stay yours.'),
+      steps(
+        'Press **Agents** and add the agent: a name, and a phone number and address if you like.',
+        'Press **Send goods out**, choose the agent, add each item, and type how many and the **agreed price each**. Press **Send out**. Sending needs the right to manage consignments and the right to manage products and prices.',
+        'When the agent tells you what has sold, find their consignment, press **Record sold**, type how many of each, and press **Open the bill**. ZestPoint opens one bill for the agent at the agreed prices, and it is paid at the till.',
+        'When goods come back, press **Record returned**, type how many of each, and press **Put back on the shelf**.'
+      ),
+      list(
+        'A bill that has not been paid can be taken back with **Take back**. It asks why. The bill is closed and the goods count as still with the agent.',
+        'Goods with an agent are not in the branch\'s stock figures, its counts or the Stock Value report. They are on this screen, on the stock card and in the books.',
+        'A serial-numbered item, a package, a dish made from a recipe and an ingredient cannot be sent out, and neither can more than the branch can spare.'
+      ),
+      notYet('ZestPoint does not work out an agent\'s commission and keeps no running account of what an agent has paid: each sale is a bill, paid at the till. The price agreed cannot be changed once the goods have gone: record them returned and send them out again at the new price.')
     ]),
     section('sk-labels', 'Labels and counting', [
       list(

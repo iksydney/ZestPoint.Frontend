@@ -20,6 +20,7 @@ import { ItemImportComponent } from './item-import.component';
 import { StockCardComponent } from './stock-card.component';
 
 const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'each' };
+const PAGE = 200;
 
 /**
  * Add / Modify Stock. Items are created and edited here, on the stock card (stock-card.component.ts); quantities are NOT: opening stock and every other change to on-hand stock goes
@@ -38,10 +39,10 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
     @if (readOnly()) { <p class="sys-alert sys-alert-warning mb-3" role="status">Read-only: your subscription limits this screen.</p> }
     @if (error()) { <p class="sys-alert sys-alert-danger mb-3" role="alert" data-testid="items-error">{{ error() }}</p> }
 
-    <form class="mb-3 flex flex-wrap items-end gap-3" (submit)="$event.preventDefault(); load()" aria-label="Filter items">
+    <form class="mb-3 flex flex-wrap items-end gap-3" (submit)="$event.preventDefault(); applyFilters()" aria-label="Filter items">
       <div class="min-w-[14rem] flex-1"><label class="app-label" for="im-search">Search</label><input id="im-search" type="search" class="app-input" data-testid="items-search" placeholder="Name, SKU, barcode or other part number" [ngModel]="search()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="search.set($event)" /></div>
-      <div><label class="app-label" for="im-group">Stock group</label><zp-search-select class="w-56" inputId="im-group" testId="items-group" emptyLabel="All groups" noun="group" placeholder="Search groups" [options]="groupOptions()" [value]="groupFilter()" (valueChange)="groupFilter.set($event); load()" /></div>
-      <div><label class="app-label" for="im-status">Status</label><select id="im-status" class="app-input" [ngModel]="statusFilter()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="statusFilter.set($event); load()"><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option></select></div>
+      <div><label class="app-label" for="im-group">Stock group</label><zp-search-select class="w-56" inputId="im-group" testId="items-group" emptyLabel="All groups" noun="group" placeholder="Search groups" [options]="groupOptions()" [value]="groupFilter()" (valueChange)="groupFilter.set($event); applyFilters()" /></div>
+      <div><label class="app-label" for="im-status">Status</label><select id="im-status" class="app-input" [ngModel]="statusFilter()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="statusFilter.set($event); applyFilters()"><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All</option></select></div>
       <button type="submit" class="btn-outline">Search</button>
     </form>
 
@@ -67,11 +68,18 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
         </tbody>
       </table>
     </div>
-    <p class="mt-2 text-sm text-ink/70">{{ total() }} item(s). Quantities change only through receipts, adjustments and stock takes.</p>
+    <p class="mt-2 text-sm text-ink/70" data-testid="items-count">{{ total() > pageSize ? 'Showing ' + first() + ' to ' + last() + ' of ' + total() + ' item(s).' : total() + ' item(s).' }} Quantities change only through receipts, adjustments and stock takes.</p>
+    @if (total() > pageSize) {
+      <nav class="mt-2 flex items-center gap-2 text-sm" aria-label="Pages of items">
+        <button type="button" class="btn-outline px-3 py-1" data-testid="items-page-prev" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)">Previous page</button>
+        <span>Page {{ page() }} of {{ pages() }}</span>
+        <button type="button" class="btn-outline px-3 py-1" data-testid="items-page-next" [disabled]="page() >= pages() || loading()" (click)="goToPage(page() + 1)">Next page</button>
+      </nav>
+    }
 
     @if (importOpen()) { <zp-item-import (closed)="importOpen.set(false)" (imported)="load()" /> }
     @if (cardOpen()) {
-      <zp-stock-card [itemId]="cardId()" [siblings]="ids()" [startTab]="cardTab()" (savedItem)="onSaved()" (closed)="cardOpen.set(false)" (navigate)="cardId.set($event)" />
+      <zp-stock-card [itemId]="cardId()" [siblings]="ids()" [hasBefore]="page() > 1" [hasAfter]="page() < pages()" [startTab]="cardTab()" (savedItem)="onSaved()" (closed)="cardOpen.set(false)" (navigate)="cardId.set($event)" (edge)="onEdge($event)" />
     }
   `
 })
@@ -84,6 +92,12 @@ export class ItemMaintenanceComponent implements OnInit {
 
   protected readonly items = signal<readonly InventoryItemDto[]>([]);
   protected readonly total = signal(0);
+  /** The list is read a page at a time, in name order; the card's Previous / Next walk the whole list, over the page edges too. */
+  protected readonly pageSize = PAGE;
+  protected readonly page = signal(1);
+  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE)));
+  protected readonly first = computed(() => (this.page() - 1) * PAGE + 1);
+  protected readonly last = computed(() => Math.min(this.total(), this.page() * PAGE));
   protected readonly groups = signal<readonly StockGroupDto[]>([]);
   protected readonly groupOptions = computed<readonly SelectOption[]>(() => this.groups().map((g) => ({ value: g.id, label: g.name })));
   protected readonly loading = signal(false);
@@ -123,6 +137,17 @@ export class ItemMaintenanceComponent implements OnInit {
 
   protected unit = (u: StockUnit): string => UNIT[u];
 
+  /** A new search, group or status starts again at the first page. */
+  protected applyFilters(): void {
+    this.page.set(1);
+    void this.load();
+  }
+
+  protected goToPage(page: number): Promise<void> {
+    this.page.set(Math.max(1, Math.min(this.pages(), page)));
+    return this.load();
+  }
+
   protected async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
@@ -130,11 +155,23 @@ export class ItemMaintenanceComponent implements OnInit {
       const status = this.statusFilter();
       const page = await firstValueFrom(this.inventory.items({
         branchId: this.branches.activeId() ?? undefined, search: this.search().trim() || undefined, groupId: this.groupFilter() || undefined,
-        active: status === 'all' ? undefined : status === 'active', pageSize: 200
+        active: status === 'all' ? undefined : status === 'active', page: this.page(), pageSize: PAGE
       }));
+      // Items made inactive (or taken out by a search) can leave the page we are on with nothing: step back to the last page that has some.
+      if (page.items.length === 0 && page.total > 0 && this.page() > 1) { this.page.set(Math.max(1, Math.ceil(page.total / PAGE))); return await this.load(); }
       this.items.set(page.items);
       this.total.set(page.total);
     } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
+  }
+
+  /** Previous on the first item of the page, or Next on the last: the page before or after is read and the card shows the item at its end. */
+  protected async onEdge(direction: -1 | 1): Promise<void> {
+    const was = this.page();
+    await this.goToPage(was + direction);
+    if (this.error()) { this.page.set(was); return; }
+    const ids = this.ids();
+    const id = direction > 0 ? ids[0] : ids[ids.length - 1];
+    if (id) this.cardId.set(id);
   }
 
   protected openEdit(id: string | null): void {

@@ -1,7 +1,8 @@
 import { Page, expect, test } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { MANUAL, ROLES, manualPlainText, screenshotIds } from '../src/app/features/help/manual.content';
+import { TOURS } from '../src/app/core/tour/tours';
+import { Block, MANUAL, ROLES, manualPlainText, screenshotIds } from '../src/app/features/help/manual.content';
 import { registerViaUi } from './helpers';
 
 /**
@@ -81,6 +82,63 @@ test.describe('The manual content (no browser)', () => {
     }
     expect(/[\w.+-]+@[\w-]+\.[\w.]+/.test(text), 'no e-mail address appears in the manual').toBe(false);
     expect(/\b(password|pin)\s*[:=]\s*\S+/i.test(text), 'no secret is written in the manual').toBe(false);
+  });
+});
+
+/**
+ * Where the manual describes the screen of each guided tour (FND-154). A tour is the sign that a screen is one of the main ones, and the owner's rule is that the manual
+ * follows every screen: a new tour with no place here fails the test below, and so does a place that does not name the screen (a section moved, renamed or never written).
+ * `screen` is the name the section uses for the screen, as the menu does.
+ */
+const TOUR_IN_MANUAL: Readonly<Record<string, { readonly section: string; readonly screen: string }>> = {
+  'pos': { section: 'till', screen: 'The till' },
+  'stock.items': { section: 'fd-items', screen: 'Items' },
+  'purchasing.orders': { section: 'buying', screen: 'Purchase Orders' },
+  'customers': { section: 'cashier-points-cards', screen: 'Customers' },
+  'stock.prices': { section: 'owner-branches', screen: 'Prices and Menus' },
+  'head.report.overview': { section: 'owner-screens', screen: 'Head Office Overview' },
+  'head.report.compare': { section: 'owner-screens', screen: 'Branch Comparison' },
+  'messages': { section: 'who-is-told', screen: 'Messages' },
+  'head.report.loss': { section: 'owner-loss', screen: 'Loss Prevention' },
+  'pos.report.giftcards': { section: 'owner-money', screen: 'Gift Cards' },
+  'pos.report.summary': { section: 'owner-morning', screen: 'Daily Summary' },
+  'dailysummary': { section: 'owner-morning', screen: 'Daily Summary Set-up' },
+  'pos.kitchen': { section: 'ks-tickets', screen: 'Kitchen Display' },
+  'pos.stations': { section: 'fd-stations', screen: 'Preparation Stations' },
+  'inventory.production': { section: 'kd-batches', screen: 'Production' },
+  'inventory.issues': { section: 'sk-issues', screen: 'Store Issues' },
+  'inventory.foodcost': { section: 'kd-cost', screen: 'Food Cost' },
+  'purchasing.marketruns': { section: 'kd-buy', screen: 'Market Runs' },
+  'pos.tables': { section: 'fd-tables', screen: 'Tables' },
+  'pos.printers': { section: 'fd-stations', screen: 'Printers' },
+  'pos.sales': { section: 'cashier-receipt', screen: 'My Sales' },
+  'pos.tips': { section: 'owner-money', screen: 'Tips' },
+  'pos.laybys': { section: 'cashier-points-cards', screen: 'Laybys' },
+  'stock.consignment': { section: 'sk-consignment', screen: 'Consignment Out' },
+  'ledger.accounts': { section: 'acc-ledger', screen: 'Chart of Accounts' }
+};
+
+const textOf = (b: Block): string => {
+  switch (b.kind) {
+    case 'p': case 'note': return b.text;
+    case 'steps': case 'list': return b.items.join(' ');
+    case 'table': return [b.caption ?? '', ...b.head, ...b.rows.map((r) => r.join(' '))].join(' ');
+    case 'screenshot': case 'diagram': return `${b.caption} ${b.alt}`;
+  }
+};
+
+test.describe('Every screen with a guided tour has its place in the manual (FND-154)', () => {
+  test('each tour names the section of the manual that describes its screen, and that section does name it', () => {
+    const sections = new Map(MANUAL.flatMap((c) => c.sections.map((s) => [s.id, `${s.title} ${s.blocks.map(textOf).join(' ')}`.replace(/\*\*/g, '').toLowerCase()] as const)));
+    const tours = TOURS.filter((t) => t.nav).map((t) => t.key);
+    for (const key of tours) {
+      const place = TOUR_IN_MANUAL[key];
+      expect(place, `The tour "${key}" has no place in the manual: write the section that describes its screen and add it to TOUR_IN_MANUAL (e2e/help.spec.ts)`).toBeDefined();
+      const text = sections.get(place!.section);
+      expect(text, `The tour "${key}" is placed in the manual section "${place!.section}", and there is no such section`).toBeDefined();
+      expect(text!, `The manual section "${place!.section}" does not name "${place!.screen}", the screen of the tour "${key}"`).toContain(place!.screen.toLowerCase());
+    }
+    for (const key of Object.keys(TOUR_IN_MANUAL)) expect(tours, `TOUR_IN_MANUAL names the tour "${key}", which does not exist (a tour removed or renamed)`).toContain(key);
   });
 });
 

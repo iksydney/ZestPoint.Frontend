@@ -69,4 +69,35 @@ test.describe('Daily summary', () => {
     await page.getByTestId('notices-bell').click();
     await expect(page.getByTestId('notices-panel')).toContainText('Daily summary for');
   });
+
+  test('an earlier day can be built from the set-up, and a day that cannot be built is refused with the reason (FND-109.5)', async ({ page }) => {
+    test.slow();
+    await ownerInApp(page);
+    const daysAgo = (n: number): string => { const d = new Date(Date.now() - n * 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    await page.locator('[data-nav="setup.admin"]').click();
+    await page.locator('[data-testid="hub-list"] [data-nav="dailysummary"]').click();
+    await expect(page.getByTestId('dss-title')).toHaveText('Daily Summary set-up');
+
+    // The box starts on a day that is over; pressing the button builds that day, and only that day.
+    const chosen = daysAgo(3);
+    await page.getByTestId('dss-build-date').fill(chosen);
+    await page.getByTestId('dss-build-day').click();
+    await expect(page.getByTestId('dss-note')).toContainText(`The summary of ${chosen} is built`);
+
+    // A day that is not over, and one that is too long ago, are refused with the server's own words and nothing is built.
+    await page.getByTestId('dss-build-date').fill('2099-12-31');
+    await page.getByTestId('dss-build-day').click();
+    await expect(page.getByTestId('dss-note')).toContainText('once it is over');
+    await page.getByTestId('dss-build-date').fill('2000-01-01');
+    await page.getByTestId('dss-build-day').click();
+    await expect(page.getByTestId('dss-note')).toContainText('too long ago');
+    await page.getByTestId('dss-build-date').fill('');
+    await expect(page.getByTestId('dss-build-day')).toBeDisabled();
+
+    // Only the chosen day is there to read.
+    await page.locator('[data-nav="reports.sell"]').click();
+    await page.locator('[data-testid="hub-list"] [data-nav="pos.report.summary"]').click();
+    await expect(page.getByTestId('sum-days').locator('button')).toHaveCount(1);
+    await expect(page.getByTestId(`sum-day-${chosen}`)).toBeVisible();
+  });
 });

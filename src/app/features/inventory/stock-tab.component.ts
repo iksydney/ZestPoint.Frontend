@@ -20,6 +20,7 @@ import { StockCardComponent } from './stock-card.component';
 type Dialog = 'adjust' | 'transfer' | 'history' | null;
 
 const UNIT_LABEL: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'each' };
+const PAGE = 200;
 
 /** Stock levels, item set-up, adjustments, transfers and batch/expiry view for the active branch. Goods are received only through purchasing (Purchase Orders and Goods Receiving), never from here. */
 @Component({
@@ -28,8 +29,8 @@ const UNIT_LABEL: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Eac
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center gap-2">
-      <input class="app-input max-w-xs" type="search" placeholder="Search items" aria-label="Search items" data-testid="stock-search" [ngModel]="search()" (ngModelChange)="search.set($event); load()" />
-      <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="low-only" [checked]="lowOnly()" (change)="lowOnly.set(!lowOnly()); load()" /> Low stock only</label>
+      <input class="app-input max-w-xs" type="search" placeholder="Search items" aria-label="Search items" data-testid="stock-search" [ngModel]="search()" (ngModelChange)="search.set($event); applyFilters()" />
+      <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="low-only" [checked]="lowOnly()" (change)="lowOnly.set(!lowOnly()); applyFilters()" /> Low stock only</label>
       <span class="ml-auto flex flex-wrap gap-2">
         @if (canManageItems() && !readOnly()) { <button type="button" class="btn-primary" data-testid="new-item" (click)="openItem(null)">New stock item</button> }
         @if (canAdjust() && canTransfer() && !readOnly()) { <button type="button" class="btn-outline" (click)="openTransfer()">Transfer</button> }
@@ -67,6 +68,14 @@ const UNIT_LABEL: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Eac
         </tbody>
       </table>
     </div>
+    @if (total() > pageSize) {
+      <nav class="mt-2 flex flex-wrap items-center gap-2 text-sm" aria-label="Pages of items">
+        <span data-testid="stock-count">Showing {{ first() }} to {{ last() }} of {{ total() }} items.</span>
+        <button type="button" class="btn-outline px-3 py-1" data-testid="stock-page-prev" [disabled]="page() <= 1 || loading()" (click)="goToPage(page() - 1)">Previous page</button>
+        <span>Page {{ page() }} of {{ pages() }}</span>
+        <button type="button" class="btn-outline px-3 py-1" data-testid="stock-page-next" [disabled]="page() >= pages() || loading()" (click)="goToPage(page() + 1)">Next page</button>
+      </nav>
+    }
 
     @if (batches().length > 0) {
       <h2 class="mb-2 mt-6 text-lg font-semibold">Batches expiring soon or expired</h2>
@@ -79,7 +88,7 @@ const UNIT_LABEL: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Eac
 
     <!-- New item and Edit open the stock card, the one place an item is set up (the same card as on the Items screen). -->
     @if (cardOpen()) {
-      <zp-stock-card [itemId]="cardId()" [siblings]="itemIds()" [startTab]="cardTab()" (savedItem)="load()" (closed)="cardOpen.set(false)" (navigate)="cardId.set($event)" />
+      <zp-stock-card [itemId]="cardId()" [siblings]="itemIds()" [hasBefore]="page() > 1" [hasAfter]="page() < pages()" [startTab]="cardTab()" (savedItem)="load()" (closed)="cardOpen.set(false)" (navigate)="cardId.set($event)" (edge)="onEdge($event)" />
     }
 
     <!-- Adjust -->
@@ -129,6 +138,13 @@ export class StockTabComponent {
 
   protected readonly dialog = signal<Dialog>(null);
   protected readonly items = signal<readonly InventoryItemDto[]>([]);
+  /** The list is read a page at a time, in name order; the card's Previous / Next walk the whole list, over the page edges too. */
+  protected readonly pageSize = PAGE;
+  protected readonly page = signal(1);
+  protected readonly total = signal(0);
+  protected readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE)));
+  protected readonly first = computed(() => (this.page() - 1) * PAGE + 1);
+  protected readonly last = computed(() => Math.min(this.total(), this.page() * PAGE));
   protected readonly batches = signal<readonly BatchDto[]>([]);
   protected readonly history = signal<readonly MovementDto[]>([]);
   protected readonly loading = signal(false);
@@ -166,13 +182,34 @@ export class StockTabComponent {
 
   constructor() {
     effect(() => {
-      if (this.branches.activeId()) untracked(() => void this.load());
+      if (this.branches.activeId()) untracked(() => { this.page.set(1); void this.load(); });
     });
     // A queued adjustment that has just synced changes the figures on screen.
     this.sync.flushed.subscribe(() => void this.load());
   }
 
   protected unit = (u: StockUnit): string => UNIT_LABEL[u];
+
+  /** A new search or filter starts again at the first page. */
+  protected applyFilters(): void {
+    this.page.set(1);
+    void this.load();
+  }
+
+  protected goToPage(page: number): Promise<void> {
+    this.page.set(Math.max(1, Math.min(this.pages(), page)));
+    return this.load();
+  }
+
+  /** Previous on the first item of the page, or Next on the last: the page before or after is read and the card shows the item at its end. */
+  protected async onEdge(direction: -1 | 1): Promise<void> {
+    const was = this.page();
+    await this.goToPage(was + direction);
+    if (this.error()) { this.page.set(was); return; }
+    const ids = this.itemIds();
+    const id = direction > 0 ? ids[0] : ids[ids.length - 1];
+    if (id) this.cardId.set(id);
+  }
 
   protected async load(): Promise<void> {
     const branchId = this.branches.activeId();
@@ -181,10 +218,13 @@ export class StockTabComponent {
     this.error.set(null);
     try {
       const [items, batches] = await Promise.all([
-        firstValueFrom(this.api.items({ branchId, search: this.search().trim() || undefined, lowOnly: this.lowOnly() || undefined, pageSize: 200 })),
+        firstValueFrom(this.api.items({ branchId, search: this.search().trim() || undefined, lowOnly: this.lowOnly() || undefined, page: this.page(), pageSize: PAGE })),
         firstValueFrom(this.api.batches({ branchId, expiringOnly: true }))
       ]);
+      // Items taken out by a search or a change can leave the page we are on with nothing: step back to the last page that has some.
+      if (items.items.length === 0 && items.total > 0 && this.page() > 1) { this.page.set(Math.max(1, Math.ceil(items.total / PAGE))); return await this.load(); }
       this.items.set(items.items);
+      this.total.set(items.total);
       this.batches.set(batches);
     } catch (err) {
       this.error.set(toApiError(err).message);

@@ -82,11 +82,12 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'stock.items', nav: 'stock.items', title: 'Items', version: 6,
+    key: 'stock.items', nav: 'stock.items', title: 'Items', version: 7,
     changes: [{ version: 2, steps: [{ id: 'discount', target: '[data-testid="items-table"]', title: 'A discount on the item', body: 'The stock card now has Discount %, under the prices. The till takes it off that item by itself on every sale, always or only between the dates you give, and never below the minimum price.' }, { id: 'recipe', target: '[data-testid="items-table"]', title: 'Recipes moved here', body: 'The Catalogue screen is gone. A drink or dish made from ingredients is now an item like any other: open its stock card and use the Recipe and options tab. Everything about an item is on its card.' }] }, { version: 3, steps: [{ id: 'import', target: '[data-testid="item-import"]', optional: true, title: 'Add many items from a file', body: 'Download the template, fill it in a spreadsheet and choose the file. It is checked first: every problem is listed by row, and nothing is added until the file is right.' }, { id: 'after-save', target: '[data-testid="items-table"]', title: 'Saving an item', body: 'Save tells you what is missing instead of staying grey. After a new item the card closes and offers to add another. The card has an Activity tab now, in place of History, Sales and Purchases.' }] },
       { version: 4, steps: [{ id: 'kitchen', target: '[data-testid="items-table"]', title: 'For the kitchen', body: 'The stock card has a shelf life and a warning time for things that go off, and portions per batch for something baked once and sold in portions, such as a cake cut into 8 slices, or 1 for a cake baked whole (its recipe tab then says what a batch takes). Each recipe line has a usable percent: tomato at 85 means 850 g usable takes 1,000 g off the shelf.' }] },
       { version: 5, steps: [{ id: 'group', target: '[data-testid="items-table"]', title: 'Stock group: search it, or make it', body: 'On the stock card the stock group is now a box you can type in. If the group you want is not there, press Create a new stock group under the box (or choose the last entry of the list): give it a name, and it is chosen for the item at once. A name that is the same as, or looks the same as, a group you already have is not made: you are shown that group and can use it. Other long lists in ZestPoint, such as items, suppliers, bins, staff and branches, can be searched the same way.' }] },
-      { version: 6, steps: [{ id: 'tabs-after-save', target: '[data-testid="items-table"]', title: 'Tabs that open once the item is saved', body: 'On the stock card of a new item, the tabs after Details (part numbers, unit of measure, package content, recipe and options, picture, activity) say Save first: they need the item to exist. Press one and the card saves the item for you and opens it. If the item cannot be saved yet, the card stays on Details and shows, right under the tabs, what to fix.' }] }],
+      { version: 6, steps: [{ id: 'tabs-after-save', target: '[data-testid="items-table"]', title: 'Tabs that open once the item is saved', body: 'On the stock card of a new item, the tabs after Details (part numbers, unit of measure, package content, recipe and options, picture, activity) say Save first: they need the item to exist. Press one and the card saves the item for you and opens it. If the item cannot be saved yet, the card stays on Details and shows, right under the tabs, what to fix.' }] },
+      { version: 7, steps: [{ id: 'pages-and-packages', target: '[data-testid="items-table"]', title: 'Long lists, and packages', body: 'A long list is shown 200 items at a time, with Previous page and Next page under it. On an item\'s card, Previous and Next now walk the whole list, over the page edges too. The card of a package (a hamper) shows the total of its contents in place of the retail price, special price and minimum price boxes: a package has no price of its own.' }] }],
     steps: [
       { id: 'search', target: '[data-testid="items-search"]', title: 'Find an item', body: 'Search by name, part number or barcode, or narrow the list to one stock group.' },
       { id: 'new', target: '[data-testid="item-new"]', optional: true, title: 'Add an item', body: 'Opens the stock card: name, prices, the special price and its dates, the discount percentage, tax, loyalty points and the rules the till follows. Creating an item adds no stock; stock comes in through purchasing (goods received at Goods Receiving) and adjustments. The tabs after Details open once the item is saved.' },
@@ -94,12 +95,13 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'purchasing.orders', nav: 'purchasing.orders', title: 'Purchase orders', version: 2,
-    changes: [{ version: 2, steps: [{ id: 'share-and-search', title: 'Sharing an order, and finding items', body: 'Open an order and press Share to send its link to the supplier by WhatsApp, e-mail, SMS or a QR code; they see that one order without signing in. Adding an item now finds it by any part of its name, code or barcode, in capitals or not.' }] }],
+    key: 'purchasing.orders', nav: 'purchasing.orders', title: 'Purchase orders', version: 3,
+    changes: [{ version: 2, steps: [{ id: 'share-and-search', title: 'Sharing an order, and finding items', body: 'Open an order and press Share to send its link to the supplier by WhatsApp, e-mail, SMS or a QR code; they see that one order without signing in. Adding an item now finds it by any part of its name, code or barcode, in capitals or not.' }] },
+      { version: 3, steps: [{ id: 'approver', title: 'If you approve orders but do not manage them', body: 'A person who may approve purchase orders but not manage them now has this screen: the list shows only the orders waiting for their approval and the ones they approved. They can open one, read it, and approve it or send it back. Nothing here can be raised or changed by them.' }] }],
     steps: [
       { id: 'new', target: '[data-testid="po-new"]', optional: true, title: 'Raise an order', body: 'Choose the supplier, scan or type items, and post it for approval. Other buttons here start a direct delivery, a return to a supplier or a transfer between branches.' },
-      { id: 'find', target: '[data-testid="po-search"]', title: 'Find a document', body: 'Search by number or supplier, and filter by status or type.' },
-      { id: 'list', target: '[data-testid="po-table"]', title: 'Your documents', body: 'Each order and how far it has got: draft, waiting for approval, approved, part received, received.' }
+      { id: 'find', target: '[data-testid="po-search"]', optional: true, title: 'Find a document', body: 'Search by number or supplier, and filter by status or type.' },
+      { id: 'list', target: '[data-testid="po-table"]', title: 'Your documents', body: 'Each order and how far it has got: draft, waiting for approval, approved, part received, received. If you may approve orders but not manage them, you see only the orders waiting for your approval and the ones you approved.' }
     ]
   },
   {
@@ -162,10 +164,12 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'pos.report.giftcards', nav: 'pos.report.giftcards', title: 'Gift cards', version: 1,
+    key: 'pos.report.giftcards', nav: 'pos.report.giftcards', title: 'Gift cards', version: 2,
+    changes: [{ version: 2, steps: [{ id: 'dates', target: '[data-testid="gc-from"]', title: 'Cards by the day they were sold', body: 'Sold from and Sold up to narrow the list, and the Sold and Spent figures, to those days. Owed to holders and Expired, not spent are always what is true now. The days are counted as UTC days, the same everywhere.' }] }],
     steps: [
       { id: 'what', title: 'Cards sold, and what is owed', body: 'A gift card is sold at the till and spent at any branch. The money is owed to whoever holds it until it is spent, so a card sold is not a sale: spending it is. A card\'s code is shown once, when it is issued; here you see only its last four characters.' },
       { id: 'summary', target: '[data-testid="gc-summary"]', title: 'Sold, spent and owed', body: 'What was sold, what was spent, what you still owe holders of cards that can be used, and the balance on cards that expired (kept on record, never deleted).' },
+      { id: 'dates', target: '[data-testid="gc-from"]', title: 'Cards by the day they were sold', body: 'Sold from and Sold up to narrow the list, and the Sold and Spent figures, to those days. Owed to holders and Expired, not spent are always what is true now. The days are counted as UTC days, the same everywhere.' },
       { id: 'list', target: '[data-testid="gc-table"]', title: 'Every card', body: 'Find a card by its number, its last four characters or the name, phone or e-mail it was sold for. History shows each time it was spent. A lost card is cancelled here and its balance is issued on a new card, with the reason on record.' }
     ]
   },
@@ -177,10 +181,12 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'dailysummary', nav: 'dailysummary', title: 'Daily summary set-up', version: 1,
+    key: 'dailysummary', nav: 'dailysummary', title: 'Daily summary set-up', version: 2,
+    changes: [{ version: 2, steps: [{ id: 'build-day', target: '[data-testid="dss-build-date"]', title: 'Build an earlier day', body: 'Besides yesterday, you can choose any day that is over, up to a year back, and press Build that day. A day that has a summary already is left as it was.' }] }],
     steps: [
       { id: 'when', target: '[data-testid="dss-when"]', title: 'On or off, and when', body: 'Switch the summary on and choose the time it goes each morning, in your company\'s time. It covers the day before.' },
       { id: 'build', target: '[data-testid="dss-build"]', title: 'Look before the first morning', body: 'Build yesterday now makes the summary of a day that has none yet, so you can read it first. A day is never rebuilt once built: what was sent stays as it was.' },
+      { id: 'build-day', target: '[data-testid="dss-build-date"]', title: 'Build an earlier day', body: 'Besides yesterday, you can choose any day that is over, up to a year back, and press Build that day. A day that has a summary already is left as it was.' },
       { id: 'who', target: '[data-testid="dss-table"]', title: 'Who gets it', body: 'A member of staff, or anyone with an e-mail address or a phone number, for every branch or one, in the app, by e-mail, SMS or WhatsApp. A way that is not available yet says so.' },
       { id: 'add', target: '[data-testid="dss-add"]', title: 'Add someone', body: 'Add yourself first to see what arrives. Then add the people who should have it each morning.' }
     ]

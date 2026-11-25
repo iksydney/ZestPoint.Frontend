@@ -44,7 +44,11 @@ const PAGE = 25;
           <option value="all" [selected]="state() === 'all'">All cards</option><option value="active" [selected]="state() === 'active'">In use</option><option value="expired" [selected]="state() === 'expired'">Expired</option>
           <option value="used" [selected]="state() === 'used'">Nothing left</option><option value="cancelled" [selected]="state() === 'cancelled'">Cancelled</option></select></div>
       <div class="min-w-[14rem] flex-1"><label class="app-label" for="gc-search">Find</label><input id="gc-search" class="app-input" data-testid="gc-search" placeholder="Number, last four characters, name, phone or e-mail" [ngModel]="search()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="search.set($event)" /></div>
-      <button type="submit" class="btn-primary" data-testid="gc-apply" [disabled]="loading()">Apply</button>
+      <div><label class="app-label" for="gc-from">Sold from</label><input id="gc-from" type="date" class="app-input" data-testid="gc-from" [ngModel]="from()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="from.set($event || '')" /></div>
+      <div><label class="app-label" for="gc-to">Sold up to</label><input id="gc-to" type="date" class="app-input" data-testid="gc-to" [ngModel]="to()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="to.set($event || '')" /></div>
+      <button type="submit" class="btn-primary" data-testid="gc-apply" [disabled]="loading() || rangeWrong()">Apply</button>
+      @if (rangeWrong()) { <p class="app-error w-full" role="alert" data-testid="gc-range-error">The first day is after the last day, so no card can be found. Change one of the dates.</p> }
+      @else if (from() || to()) { <p class="w-full text-xs text-ink/70" data-testid="gc-dates-note">The days are counted in UTC, the same everywhere, not by your own clock. They narrow the list, and Sold and Spent, to those days. Owed to holders and Expired, not spent are what is true now.</p> }
     </form>
 
     <section class="app-card p-0" aria-label="Cards">
@@ -133,6 +137,10 @@ export class GiftCardsComponent implements OnInit {
   protected readonly page = signal(1);
   protected readonly state = signal('all');
   protected readonly search = signal('');
+  /** The days a card was sold between, as typed (yyyy-MM-dd, UTC days: the server counts them that way). */
+  protected readonly from = signal('');
+  protected readonly to = signal('');
+  protected readonly rangeWrong = computed(() => !!this.from() && !!this.to() && this.from() > this.to());
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly dialog = signal<'history' | 'cancel' | 'issued' | null>(null);
@@ -146,13 +154,13 @@ export class GiftCardsComponent implements OnInit {
 
   ngOnInit(): void { void this.load(); }
 
-  protected apply(): void { this.page.set(1); void this.load(); }
+  protected apply(): void { if (this.rangeWrong()) return; this.page.set(1); void this.load(); }
   protected go(page: number): void { this.page.set(page); void this.load(); }
 
   private async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
-    try { this.data.set(await firstValueFrom(this.api.list({ state: this.state(), search: this.search().trim(), page: this.page(), pageSize: PAGE }))); }
+    try { this.data.set(await firstValueFrom(this.api.list({ state: this.state(), search: this.search().trim(), from: this.from(), to: this.to(), page: this.page(), pageSize: PAGE }))); }
     catch (err) { this.error.set(toApiError(err).message); }
     finally { this.loading.set(false); }
   }

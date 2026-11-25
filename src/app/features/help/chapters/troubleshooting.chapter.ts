@@ -132,7 +132,7 @@ export const TROUBLESHOOTING: Chapter = {
         ['The server took too long to answer. Check the connection and try again.', 'A weak signal. Try again, or move.'],
         ['This phone does not trust the server\'s security certificate. Check that the phone\'s date and time are right, then try again.', 'The phone\'s date and time. A wrong clock makes a secure connection fail.']
       ]),
-      p('Meanwhile you can keep selling for cash. See **The phone app**, **Working without a signal**. If the strip says "1 change was not accepted by the server. Tap to read why.", open **Waiting to be sent**, read the reason and press **Dismiss**.'),
+      p('Meanwhile you can keep selling for cash. See **The phone app**, **Working without a signal**. If the strip says "1 change was not accepted by the server. Tap to read why.", open **Waiting to be sent** and read the reason. When you have read it, press **Discard** (it asks first): the change is thrown away, kept in a list of what you discarded, and the bill goes back to what the server has.'),
       tip('The first sign-in on a phone always needs a signal.')
     ]),
     section('ts-phone-print', 'The phone will not print', [

@@ -46,10 +46,13 @@ export const PHONE: Chapter = {
       list(
         '**The floor** shows what needs you now (a ticket ready to collect, or something a station cannot make, with its reason), your bills, and the branch\'s tables grouped by area with how many bills each has. It updates by itself, and a small bolt in the title shows it is live. If the connection drops it looks again every few seconds and says so.',
         '**Tapping a free table** opens a bill there. One bill opens it; several ask which.',
-        '**The bill** shows each line with where it is: Not sent yet, Sent, Being made, Ready to collect, Collected, Cannot be made. You can **Add items**, **Send**, **Hand over** to a colleague, **Ask for payment**, **Split** the bill, **Void whole bill** (a supervisor types their PIN) and, once sent, **Print ticket**.',
-        '**The menu** has search, categories and a sheet for how many, the options, a note, and the serial number for an item sold as one numbered unit.',
+        '**The bill** shows each line with where it is: Not sent yet, Sent, Being made, Ready to collect, Collected, Cannot be made. You can **Add items**, **Send**, **Hand over** to a colleague, **Ask for payment**, **Split** the bill, **Merge or move** it, **Void whole bill** (a supervisor types their PIN) and, once sent, **Print ticket**.',
+        '**The menu** has search, categories and a sheet for how it is sold, how many, the options, a seat, a note, and the serial number for an item sold as one numbered unit.',
         '**Guests\' requests** show what guests sent from a table\'s code. **Accept** puts the items on the table\'s bill as lines you then send. **Decline** needs a reason the guest sees.'
       ),
+      p('When you add an item you can type a **Seat** (1 to 200). It shows on the bill, on the Bar and Kitchen screens and on the printed ticket.'),
+      p('An item sold by the case asks **How is it sold?** (**Single**, or **Case of 12** with its price), and the bill names the line, for example **Whisky (Case of 12)**. A package shows what it contains. The **How many** box takes a number such as 0.5, except for an item that is sold in whole units only.'),
+      p('On an open bill, **Merge or move** offers **Merge a bill in**, which moves everything from another open bill of the branch onto this one and closes the other (a bill that already has a payment cannot be merged in, and the phone shows the reason), and **Move to another table**, which moves the bill to another table of the branch. Both need a signal and are for people who may split bills.'),
       p('After you press **Send**, the bill says which station got what, for example "Sent to the Kitchen (2 items) and the Bar (1 item)." After a bill is paid in full, going back skips the old open bill and takes you to where you were.'),
       p('If someone else has changed a bill while you are looking at it, your change to a line\'s number is refused with "This bill was changed by someone else. Reload and try again." and the phone shows the bill as it is now: make your change again.')
     ]),
@@ -66,10 +69,12 @@ export const PHONE: Chapter = {
       list(
         '**Shift.** Start with a counted float, record cash in and cash out with a reason, and end the shift by counting the drawer. A shift started with no signal says "Shift (no till number yet)" until ZestPoint gives it one.',
         '**Taking payment.** Cash, card (recorded, not charged), transfer, loyalty points and gift cards, one way or split into parts. Cash gives the change. On the pay screen the way of paying (the **Discount** button, if you may give discounts, then the tip, how it is paid, the amount and the cash handed over) is at the top under **Still to pay**. The customer, the items and the totals are below it, and **Take payment** stays at the bottom.',
+        '**Splitting the bill evenly.** On the pay screen, **Split evenly** lets you choose how many people share what is left. The phone shows each share (the server works them out; the first shares carry the odd cents). Pick a share to put its amount in the payment box, take it, then do the next. It needs a signal.',
         '**A supervisor\'s PIN.** Where a supervisor is needed (a void, a refund, allowing payment early, a customer\'s points when they have no code), a sheet asks for their staff code and PIN.',
         '**Customers.** Put a customer on a bill, spend their points, hand the phone to the customer to type their own four-digit code, or sell and scan gift cards. A gift card\'s code is shown once. The list of customers shows 25 at a time: press **Show more** for the next 25, or type a name, a phone number or a customer number.',
         '**Receipts.** Print, or share by WhatsApp, e-mail, SMS, the phone\'s share options or a QR code. Every press on Print records a reprint on the server first, so a copy says "Reprint 2".',
-        '**Sales and refunds.** Your own paid bills, newest first, a page at a time. A manager lists every gift card and issues a lost one again.'
+        '**Sales and refunds.** Your own paid bills, newest first, a page at a time.',
+        '**Gift cards.** For a manager, the Till tab has **Gift cards**, which lists every card sold. It has filters (**Can be used**, **Expired**, **Used up**, **Cancelled**, **All**) and a tile, **Totals and filters**, that opens to **Sold**, **Spent**, **Owed to holders** and **Expired, not spent**, a branch choice (when you have more than one branch) and **Sold from** and **Sold up to** dates. The days are counted as UTC days, the same everywhere. **What it was used for** on a card shows who sold it, where, and every spend, refund and cancellation. A manager issues a lost card again from here.'
       ),
       tip('Receipts and slips print with plain letters only: a letter with an accent loses its accent and the Naira sign prints as N. This is so that every printer, whatever its code page, prints readable text.')
     ]),
@@ -89,8 +94,10 @@ export const PHONE: Chapter = {
         'A strip appears above every screen: "No signal. You can keep selling: cash is saved on this phone, 3 changes wait to be sent."',
         'A bill opened offline is called **New bill** until ZestPoint numbers it. A cash payment says "Cash taken and saved on this phone" and offers no receipt until the bill has reached the server.',
         'When the signal returns, the changes are sent in the order they were made. The strip says "Sending 3 changes..." and then goes away.',
-        'If ZestPoint cannot accept a change, the strip says "1 change was not accepted by the server. Tap to read why." Open **Waiting to be sent**, read the reason and press **Dismiss**. The bill goes back to what the server has.'
+        'If ZestPoint cannot accept a change, the strip says "1 change was not accepted by the server. Tap to read why." Open **Waiting to be sent** and read the reason. When you have read it, and put it right on the bill if it needs that, press **Discard**: the bill goes back to what the server has.'
       ),
+      p('**A change the server refused**, such as a payment or an item added to a bill, can be thrown away from **Waiting to be sent**. The screen says what each one was, on which bill, and why the server refused it. **Discard** asks first, and so does **Discard all**. Everything you throw away stays listed under **Discarded** on that screen, with the reason and the times, and only you see it. Changes that are still waiting to be sent are never touched.'),
+      p('**A stock take counted without a signal** can be refused too: if someone else had already sent or cancelled it, the server does not take your counts, but they are not lost. On **Waiting to be sent** each refused count shows the item and the figure you counted. Press **Dismiss** (it asks first): the stock take goes back to what the server has, and your counts are kept, for you only, under **Stock takes**, in **Counts not accepted**, until you delete them. There, **Put on another stock take** (for a person who may count stock) puts each count on the stock take you choose when that item is on it; an item that is not on it stays in your list and the phone says so. **Delete** asks first, and leaves a note under **Discarded**.'),
       careful('**Nothing reaches the kitchen or the bar until the phone has a signal.** An item sent offline says "Saved, waiting for the signal", never "Sent". Tell the kitchen another way.'),
       p('A phone that was signed in while it had a signal opens **locked** when it has none. Type your PIN to unlock. Five wrong PINs in a row make it forget the PIN, and you need a signal to sign in again. The offline database on the phone is encrypted.')
     ]),
@@ -105,7 +112,8 @@ export const PHONE: Chapter = {
         'It prints the customer\'s **receipt**, a **gift card slip**, the **shift summary**, **price and barcode labels** and **table QR stickers**, and a bill\'s **kitchen and bar tickets**.',
         'The phone uses the **first printer, in the order set on the website, that is for what it is printing**. Kitchen and bar tickets go to the printer that lists that ticket\'s station.',
         '**Test print** on the printers page of the Till tab prints a test page, to check the paper and the connection. Printers are added and changed on the website, not on the phone.',
-        'Labels need the right to print labels. Table stickers need the right to set up tables, because a sticker lets anyone order at that table.'
+        'Labels need the right to print labels. Table stickers need the right to set up tables, because a sticker lets anyone order at that table.',
+        '**Preview** on the Labels screen shows each label to scale on your label printer before you print: where the name, price and barcode go. The bars of a barcode and the squares of a QR code are drawn roughly. A label too small for its QR code says so. Nothing is sent to the printer.'
       ),
       notYet('Nothing has been printed on a real printer yet. Kitchen and bar tickets print only when a waiter presses **Print ticket** on a bill, one at a time, newest first, or all at once with **Print all tickets**, and what is printed is not recorded. The width of the large letters on a 58 mm roll has not been seen.')
     ]),

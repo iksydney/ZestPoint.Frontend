@@ -2,7 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BarOrderDto, BarOrderStatus } from '../../core/models/ops.model';
-import { elapsed, placeOf } from '../../core/services/bar.services';
+import { CantMakeRequest, elapsed, placeOf } from '../../core/services/bar.services';
 
 const STATUS_LABEL: Record<BarOrderStatus, string> = {
   New: 'Waiting', Taken: 'Preparing', Ready: 'Ready', Collected: 'Collected', CantMake: "Can't make", Cancelled: 'Cancelled'
@@ -68,13 +68,14 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
                     </div>
                   }
                 </fieldset>
+                @if (cantProblem(); as problem) { <p class="app-error" role="alert" data-testid="bar-cant-problem">{{ problem }}</p> }
                 <div>
                   <label class="app-label" [attr.for]="'reason-' + o.id">Why? (the attendant sees this)</label>
                   <input class="app-input" [id]="'reason-' + o.id" maxlength="200" placeholder="e.g. Out of tonic" data-testid="bar-cant-reason-input" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [ngModelOptions]="{ standalone: true }" />
                 </div>
                 <div class="flex justify-end gap-2">
                   <button type="button" class="btn-ghost" (click)="refusing.set(false)">Back</button>
-                  <button type="submit" class="btn-outline" data-testid="bar-cant-confirm" [disabled]="busy() || cantTotal() === 0 || reason().trim().length < 3">Tell the attendant</button>
+                  <button type="submit" class="btn-outline" data-testid="bar-cant-confirm" [disabled]="busy() || cantBusy() || cantTotal() === 0 || reason().trim().length < 3">Tell the attendant</button>
                 </div>
               </form>
             } @else {
@@ -110,7 +111,7 @@ export class BarOrderCardComponent {
   readonly take = output<string>();
   readonly release = output<string>();
   readonly ready = output<string>();
-  readonly cantMake = output<{ id: string; itemIds: string[]; parts: { itemId: string; quantity: number }[]; reason: string }>();
+  readonly cantMake = output<CantMakeRequest>();
   readonly acknowledge = output<string>();
 
   protected readonly refusing = signal(false);
@@ -118,6 +119,9 @@ export class BarOrderCardComponent {
   protected readonly cant = signal<Readonly<Record<string, number>>>({});
   protected readonly cantTotal = computed(() => Object.values(this.cant()).reduce((sum, n) => sum + n, 0));
   protected readonly reason = signal('');
+  /** The "Tell the attendant" request is with the server; and the sentence it was refused with, kept in the box until the numbers are changed. */
+  protected readonly cantBusy = signal(false);
+  protected readonly cantProblem = signal<string | null>(null);
 
   protected readonly place = computed(() => placeOf(this.order()));
   protected readonly age = computed(() => elapsed(this.order().sentAtUtc, this.now()));
@@ -165,6 +169,7 @@ export class BarOrderCardComponent {
   protected startRefusing(): void {
     this.cant.set(Object.fromEntries(this.pendingGroups().map((g) => [g.key, g.quantity])));
     this.reason.set('');
+    this.cantProblem.set(null);
     this.refusing.set(true);
   }
 
@@ -172,6 +177,7 @@ export class BarOrderCardComponent {
     const typed = Number(value);
     const quantity = Number.isFinite(typed) ? Math.max(0, Math.min(most, Math.round(typed * 1000) / 1000)) : 0;
     this.cant.update((c) => ({ ...c, [key]: quantity }));
+    this.cantProblem.set(null);
     if (box) box.value = String(quantity);
   }
 
@@ -189,7 +195,11 @@ export class BarOrderCardComponent {
         left = Math.round((left - i.quantity) * 1000) / 1000;
       }
     }
-    this.cantMake.emit({ id: this.order().id, itemIds, parts, reason });
-    this.refusing.set(false);
+    this.cantBusy.set(true);
+    this.cantProblem.set(null);
+    this.cantMake.emit({
+      id: this.order().id, itemIds, parts, reason,
+      settle: (problem) => { this.cantBusy.set(false); if (problem) this.cantProblem.set(problem); else this.refusing.set(false); }
+    });
   }
 }

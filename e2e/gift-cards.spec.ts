@@ -91,6 +91,32 @@ test.describe('Gift cards', () => {
     await expect(page.getByTestId('gc-history')).toContainText('Sold');
     await page.keyboard.press('Escape');
 
+    // The manager narrows the list to the days a card was sold (UTC days, which the screen says): nothing before or after, the card on the day it was sold,
+    // and a first day that is after the last is refused on the screen (FND-112.7).
+    const utc = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    await page.getByTestId('gc-from').fill(utc(1));
+    await page.getByTestId('gc-apply').click();
+    await expect(page.getByTestId('gc-none')).toBeVisible();
+    await expect(page.getByTestId('gc-sold')).toHaveText(/^\D*0\.00$/);                        // nothing sold in those days
+    await expect(page.getByTestId('gc-dates-note')).toContainText('UTC');
+    await page.getByTestId('gc-from').fill(utc(-1));
+    await page.getByTestId('gc-to').fill(utc(0));
+    await page.getByTestId('gc-apply').click();
+    await expect(page.getByTestId('gc-row-1')).toBeVisible();
+    await expect(page.getByTestId('gc-sold')).toContainText('5,000.00');
+    await page.getByTestId('gc-from').fill('');
+    await page.getByTestId('gc-to').fill(utc(-1));
+    await page.getByTestId('gc-apply').click();
+    await expect(page.getByTestId('gc-none')).toBeVisible();
+    await page.getByTestId('gc-from').fill(utc(0));
+    await expect(page.getByTestId('gc-range-error')).toBeVisible();
+    await expect(page.getByTestId('gc-apply')).toBeDisabled();
+    await page.getByTestId('gc-from').fill('');
+    await page.getByTestId('gc-to').fill('');
+    await page.getByTestId('gc-apply').click();
+    await expect(page.getByTestId('gc-row-1')).toBeVisible();
+    await expect(page.getByTestId('gc-dates-note')).toHaveCount(0);
+
     // The card is lost: cancelled with a reason, its 3,000 issued again on a new card whose code is shown once.
     await page.getByTestId('gc-cancel-1').click();
     await expect(page.getByTestId('gc-cancel-confirm')).toBeDisabled();                      // a reason is needed

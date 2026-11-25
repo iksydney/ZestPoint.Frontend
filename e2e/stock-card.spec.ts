@@ -336,7 +336,8 @@ test.describe('Stock card', () => {
     await expect(page.getByTestId('pkg-row-Chocolate')).toContainText('no tax');
     await page.getByTestId('sc-tab-details').click();
     await expect(page.getByTestId('package-note')).toBeVisible();
-    await expect(page.getByTestId('item-price')).toHaveValue('4000');
+    await expect(page.getByTestId('package-total')).toHaveText('4,000.00');              // the card shows the total, and no price box of the package's own (FND-087.22)
+    await expect(page.getByTestId('item-price')).toHaveCount(0);
     await page.getByTestId('sc-close').click();
 
     // The till: one line, its contents under it, tax on the wine only.

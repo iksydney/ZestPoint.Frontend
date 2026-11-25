@@ -359,4 +359,65 @@ test.describe('Till and bar: typed quantities and collated marks', () => {
     await barman.context.close();
     await waiter.context.close();
   });
+
+  test('the bar cannot hand back half of an item sold in whole units: the box stays open with the numbers typed and says why (FND-099.7)', async ({ page, browser }) => {
+    test.slow();   // three signed-in devices
+    const BEANS = 'Demo Canned Beans 400g';   // the till's product takes the stock card's name once the card is saved
+    const who = await ownerInApp(page, { type: 'Nightclub', barManMethod: true, demo: true });
+    // The tins are counted in whole units: "Block qty fractions" on their stock card.
+    await page.goto('/app/inventory/items');
+    await page.getByTestId(`item-edit-${BEANS}`).click();
+    await page.getByTestId('item-block-fractions').check();
+    await page.getByTestId('item-save').click();
+    await expect(page.getByTestId('stock-card')).toHaveCount(0);
+    const waiterCode = await addPinStaff(page, 'Wale Waiter', 'waiter', '7391');
+    const barmanCode = await addPinStaff(page, 'Bola Barman', 'bartender', '8264');
+
+    const barman = await newContext(browser);
+    await pinSignIn(barman.page, who.slug, barmanCode, '8264');
+    await barman.page.goto('/app/pos/bar-orders');
+    await expect(barman.page.getByTestId('bar-queue-empty')).toBeVisible();
+
+    const waiter = await newContext(browser);
+    const w = waiter.page;
+    await pinSignIn(w, who.slug, waiterCode, '7391');
+    await openPos(w);
+    await w.getByTestId('new-bill').click();
+    await w.getByTestId('nb-kind').selectOption('Table');
+    await w.getByTestId('nb-table').fill('5');
+    await w.getByTestId('nb-create').click();
+    await w.getByTestId(`product-${BEANS}`).click();
+    await typeQuantity(w, BEANS, '3');
+    await w.getByTestId('send-order').click();
+    await expect(w.getByTestId(`bar-state-${BEANS}`)).toHaveText('3 waiting at the bar');
+
+    const queue = barman.page.getByTestId('bar-queue');
+    await queue.locator('[data-testid="bar-order-Table 5"]').getByTestId('bar-take').click();
+    const taken = queue.locator('[data-testid="bar-order-Table 5"][data-status="Taken"]');
+    await taken.getByTestId('bar-cant').click();
+    const cant = taken.getByTestId(`bar-cant-qty-${BEANS}`);
+    await cant.fill('1.5');
+    await cant.blur();
+    await expect(cant).toHaveValue('1.5');
+    await taken.getByTestId('bar-cant-reason-input').fill('Only two tins left');
+    await taken.getByTestId('bar-cant-confirm').click();
+
+    // Refused by the server, in its words, inside the box: the box is still open and the numbers are as they were typed, and nothing was handed back.
+    await expect(taken.getByTestId('bar-cant-problem')).toContainText('whole units only');
+    await expect(taken.getByTestId('bar-cant-form')).toBeVisible();
+    await expect(cant).toHaveValue('1.5');
+    await expect(taken.locator(`[data-testid="bar-item-${BEANS}"][data-quantity="3"]`)).toHaveCount(1);
+
+    // A whole number goes through, and the box closes.
+    await cant.fill('1');
+    await cant.blur();
+    await expect(taken.getByTestId('bar-cant-problem')).toHaveCount(0);            // the sentence goes when the numbers are changed
+    await taken.getByTestId('bar-cant-confirm').click();
+    await expect(taken.getByTestId('bar-cant-form')).toHaveCount(0);
+    await expect(taken.locator(`[data-testid="bar-item-${BEANS}"][data-quantity="2"]`)).toHaveCount(1);
+    await expect(taken.locator(`[data-testid="bar-item-${BEANS}"][data-quantity="1"]`)).toContainText("Can't make: Only two tins left");
+
+    await barman.context.close();
+    await waiter.context.close();
+  });
 });

@@ -20,6 +20,18 @@ import { StationsService } from './stations.service';
 export type TicketScreen = 'bar' | 'kitchen';
 
 /**
+ * What a station's "Can't make" box asks for. `settle` is how the screen that sends it tells the box the answer: the server's sentence when it was refused (the box stays open and
+ * shows it, with the numbers as they were typed), or null when it was done (the box closes).
+ */
+export interface CantMakeRequest {
+  id: string;
+  itemIds: string[];
+  parts: { itemId: string; quantity: number }[];
+  reason: string;
+  settle: (problem: string | null) => void;
+}
+
+/**
  * The bar man method. The bar man's calls need `pos.bar_order.fulfil`; the attendant's (`mine`, `acknowledge`) need `pos.order.edit`.
  * All of them need a connection: an order cannot be taken or dispatched offline.
  */

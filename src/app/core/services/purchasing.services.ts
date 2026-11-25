@@ -69,6 +69,16 @@ export class PurchasingWorkstationApi {
     return this.http.get<ApiEnvelope<WorkstationOrderDto>>(`${this.base}/orders/${id}`).pipe(unwrap());
   }
 
+  /** For a person who may approve orders but not manage them: the orders waiting for their approval and the ones they approved, read only. */
+  listForApproval(filter: { branchId?: string; status?: PurchaseOrderStatus | ''; page?: number; pageSize?: number }): Observable<PagedResult<WorkstationListItemDto>> {
+    return this.http.get<ApiEnvelope<PagedResult<WorkstationListItemDto>>>(`${this.base}/orders/for-approval`, { params: q(filter) }).pipe(unwrap());
+  }
+
+  /** One of those orders, read only; the supplier's link is not in it. */
+  getForApproval(id: string): Observable<WorkstationOrderDto> {
+    return this.http.get<ApiEnvelope<WorkstationOrderDto>>(`${this.base}/orders/for-approval/${id}`).pipe(unwrap());
+  }
+
   save(id: string | null, body: SaveWorkstationOrderRequest): Observable<WorkstationOrderDto> {
     return id
       ? this.http.put<ApiEnvelope<WorkstationOrderDto>>(`${this.base}/orders/${id}`, body).pipe(unwrap())

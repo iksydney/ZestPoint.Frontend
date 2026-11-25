@@ -19,6 +19,7 @@ export const OWNER: Chapter = {
         '**Anything unusual.** Open **Head Office**, **Reports**, **Loss Prevention** and look at the alerts.',
         '**What waits for you.** Stock adjustments, stock takes, purchase orders, shifts and market runs wait for someone to approve them. Your bell and, if you use the phone app, the **Owner** tab on it tell you.'
       ),
+      tip('To look before the first morning, open **Daily Summary Set-up**: **Build yesterday now** makes the summary of yesterday at once, and **Or an earlier day** builds any day that is over, up to a year back. A day that already has a summary is left as it was.'),
       shot('daily-summary', 'The daily summary: yesterday, built once and kept.', 'The Daily Summary screen, with a list of days on the left and the figures of one day on the right: sales, money taken by cash, card and transfer, shifts, voids and discounts, stock and best sellers.')
     ]),
     section('owner-screens', 'The screens an owner uses', [
@@ -45,6 +46,7 @@ export const OWNER: Chapter = {
         ['**Supplier debts**', 'Owed to suppliers until you record a payment', '**Purchasing**, **Supplier Payments**'],
         ['**Laybys**', 'Held for the customer until the last payment makes it a sale', '**Customers**, **Laybys**']
       ]),
+      tip('On **Gift Cards** you can narrow the list to the days the cards were sold, with **Sold from** and **Sold up to**. **Sold** and **Spent** follow those days; **Owed to holders** and **Expired, not spent** are always what is true now. The days are counted as UTC days, the same everywhere.'),
       careful('Card and bank transfer payments are **recorded, not charged**. ZestPoint does not talk to a bank or a card machine. Your cashier confirms that the customer paid, and you check the money against your own card machine and bank statement.')
     ]),
     section('owner-approvals', 'What waits for your approval', [
@@ -56,6 +58,7 @@ export const OWNER: Chapter = {
         '**A market run**: on **Purchasing**, **Market Runs**, **Confirm** it or query it with a question the buyer must answer.',
         '**A loss-prevention alert**: mark it reviewed. You cannot review an alert about yourself.'
       ),
+      p('A person who may approve purchase orders but not manage them sees, under **Purchase Orders**, only the orders that wait for their approval and the ones they approved. They can read them, approve them or send them back, and do nothing else with them.'),
       tip('On the phone app, the **Owner** tab has **Waiting for your approval**, with a count, for stock adjustments, stock takes and purchase orders.')
     ]),
     section('owner-loss', 'Loss prevention: pointers, never proof', [

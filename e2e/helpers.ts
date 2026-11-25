@@ -208,3 +208,22 @@ export async function renewNow(page: Page): Promise<boolean> {
 export async function reloadRightsNow(page: Page): Promise<void> {
   await inPage<undefined>(page, 'reload');
 }
+
+/**
+ * Brings `count` stock items into the signed-in company through the real file import, the way a company that has grown does (named `<prefix> 001`, `<prefix> 002`, ...; the number
+ * is padded so they sort in order). `opening` gives opening stock to the items with those numbers. The page must be on a screen of the application (it holds the sign-in).
+ */
+export async function importItems(page: Page, count: number, opts: { prefix?: string; opening?: Record<number, string> } = {}): Promise<void> {
+  const result = await page.evaluate(async ([total, prefix, opening]) => {
+    const auth = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'ZestPoint' } });
+    const token = (await auth.json()).result.accessToken as string;
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const branches = (await (await fetch('/api/v1/branches', { headers })).json()).result as { id: string }[];
+    const rows = Array.from({ length: total as number }, (_, i) => ({ name: `${prefix} ${String(i + 1).padStart(3, '0')}`, unit: 'each', openingQuantity: (opening as Record<number, string>)[i + 1] ?? '' }));
+    const response = await fetch('/api/v1/inventory/items/import', { method: 'POST', headers, body: JSON.stringify({ branchId: branches[0]!.id, dryRun: false, rows }) });
+    return { status: response.status, body: await response.json() };
+  }, [count, opts.prefix ?? 'Bulk Item', opts.opening ?? {}] as const);
+  expect(result.status, JSON.stringify(result.body).slice(0, 300)).toBe(200);
+  expect(result.body.result.imported).toBe(true);
+  expect(result.body.result.rows).toBe(count);
+}

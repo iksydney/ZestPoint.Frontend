@@ -131,30 +131,35 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
           @switch (tab()) {
             @case ('details') {
               @if (item()?.isPackage) {
-                <p class="sys-alert sys-alert-info" role="status" data-testid="package-note">This item is a package. It sells for the total of its contents (see Package content) and holds no stock of its own: the Retail price shown is that total, and a special or minimum price set here is not used.</p>
+                <p class="sys-alert sys-alert-info" role="status" data-testid="package-note">This item is a package. It sells for the total of its contents (see Package content) and holds no stock of its own, so it has no retail price, special price or minimum price of its own: the card shows the total instead.</p>
               }
               <!-- Prices -->
               @if (canPrice()) {
+                @if (item()?.isPackage) {
+                  <p class="rounded-lg border border-ink/10 px-3 py-2 text-sm" data-testid="package-price">Price of the package: <strong class="font-mono" data-testid="package-total">{{ f().sellingPrice | number: '1.2-2' }}</strong>, the total of its contents. Change what it holds, or the price of a content, to change it.</p>
+                }
                 <div class="overflow-x-auto rounded-lg border border-ink/10">
                   <table class="w-full min-w-[46rem] text-sm" data-testid="price-grid">
-                    <thead><tr class="bg-ink/5 text-xs text-ink/70"><th class="w-28 px-2 py-1.5 text-left font-semibold"></th>@for (p of levels; track p.key) { <th class="px-1 py-1.5 text-right font-semibold">{{ p.label }}</th> }<th class="px-1 py-1.5 text-right font-semibold">Minimum</th></tr></thead>
+                    <thead><tr class="bg-ink/5 text-xs text-ink/70"><th class="w-28 px-2 py-1.5 text-left font-semibold"></th>@for (p of levels(); track p.key) { <th class="px-1 py-1.5 text-right font-semibold">{{ p.label }}</th> }@if (!item()?.isPackage) { <th class="px-1 py-1.5 text-right font-semibold">Minimum</th> }</tr></thead>
                     <tbody>
                       <tr><th scope="row" class="px-2 py-1 text-left font-semibold">Sell price</th>
-                        @for (p of levels; track p.key) { <td class="px-1 py-1"><input type="number" min="0" step="0.01" class="app-input px-2 py-1 text-right" [attr.aria-label]="p.label + ' sell price'" [attr.data-testid]="p.testId" [ngModel]="f()[p.key]" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setPrice(p.key, $event)" /></td> }
-                        <td class="px-1 py-1"><input type="number" min="0" step="0.01" class="app-input px-2 py-1 text-right" aria-label="Minimum selling price" data-testid="item-minimum-price" [ngModel]="f().minimumPrice" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ minimumPrice: n($event) })" /></td></tr>
+                        @for (p of levels(); track p.key) { <td class="px-1 py-1"><input type="number" min="0" step="0.01" class="app-input px-2 py-1 text-right" [attr.aria-label]="p.label + ' sell price'" [attr.data-testid]="p.testId" [ngModel]="f()[p.key]" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setPrice(p.key, $event)" /></td> }
+                        @if (!item()?.isPackage) { <td class="px-1 py-1"><input type="number" min="0" step="0.01" class="app-input px-2 py-1 text-right" aria-label="Minimum selling price" data-testid="item-minimum-price" [ngModel]="f().minimumPrice" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ minimumPrice: n($event) })" /></td> }</tr>
                       @if (canCost()) {
                         <tr><th scope="row" class="px-2 py-1 text-left font-semibold">Markup %</th>
-                          @for (p of levels; track p.key) { <td class="px-1 py-1"><input type="number" step="0.01" class="app-input px-2 py-1 text-right text-primary" [attr.aria-label]="p.label + ' markup percent'" [attr.data-testid]="'markup-' + p.key" [disabled]="!lastCost()" [ngModel]="markup(p.key)" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setMarkup(p.key, $event)" /></td> }
-                          <td class="px-1 py-1 text-right text-xs text-ink/60">on last cost</td></tr>
+                          @for (p of levels(); track p.key) { <td class="px-1 py-1"><input type="number" step="0.01" class="app-input px-2 py-1 text-right text-primary" [attr.aria-label]="p.label + ' markup percent'" [attr.data-testid]="'markup-' + p.key" [disabled]="!lastCost()" [ngModel]="markup(p.key)" [ngModelOptions]="{ standalone: true }" (ngModelChange)="setMarkup(p.key, $event)" /></td> }
+                          @if (!item()?.isPackage) { <td class="px-1 py-1 text-right text-xs text-ink/60">on last cost</td> }</tr>
                       }
                     </tbody>
                   </table>
                 </div>
+                @if (!item()?.isPackage) {
                 <div class="grid gap-2 sm:grid-cols-[auto_1fr_1fr] sm:items-end">
                   <p class="text-sm font-semibold">Special period <span class="block text-xs font-normal text-ink/70">{{ zone() }} time</span></p>
                   <div><label class="app-label" for="sc-sp-from">From</label><input id="sc-sp-from" type="datetime-local" class="app-input" data-testid="item-special-from" [ngModel]="specialFrom()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ specialFromUtc: toUtc($event) })" /></div>
                   <div><label class="app-label" for="sc-sp-to">Until</label><input id="sc-sp-to" type="datetime-local" class="app-input" data-testid="item-special-to" [ngModel]="specialTo()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ specialToUtc: toUtc($event) })" /></div>
                 </div>
+                }
                 <div class="grid gap-2 sm:grid-cols-[auto_7rem_1fr_1fr] sm:items-end" data-testid="item-discount">
                   <p class="text-sm font-semibold">Discount <span class="block text-xs font-normal text-ink/70">taken off at the till</span></p>
                   <div><label class="app-label" for="sc-disc">Percent</label><input id="sc-disc" type="number" min="0" max="100" step="0.01" class="app-input text-right" data-testid="item-discount-percent" [ngModel]="f().discountPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ discountPercent: n($event) })" /></div>
@@ -162,9 +167,10 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
                   <div><label class="app-label" for="sc-disc-to">Until (optional)</label><input id="sc-disc-to" type="datetime-local" class="app-input" data-testid="item-discount-to" [ngModel]="discountTo()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ discountToUtc: toUtc($event) })" /></div>
                 </div>
                 @if (item()?.discountLive) { <p class="sys-alert sys-alert-info" role="status" data-testid="discount-live">The discount is running now: the till takes {{ item()?.discountPercent }}% off this item on every sale.</p> }
-                @if (item()?.onSpecial) { <p class="sys-alert sys-alert-info" role="status" data-testid="special-live">The special is running now: the till is selling this item at the special price.</p> }
+                @if (item()?.onSpecial && !item()?.isPackage) { <p class="sys-alert sys-alert-info" role="status" data-testid="special-live">The special is running now: the till is selling this item at the special price.</p> }
                 @for (k of priceErrors; track k) { @if (fe(k)) { <p class="app-error" role="alert" [attr.data-testid]="'error-' + k">{{ fe(k) }}</p> } }
-                <p class="text-xs text-ink/70">The till charges Retail, or On special during its period. The Discount % then comes off that price by itself on every sale (always, or only between its dates), and shows on the bill and the receipt as a discount. Trade, Wholesale, Reseller and Bundle are kept for those price lists. Minimum is the lowest one unit may go for after any discount.</p>
+                @if (item()?.isPackage) { <p class="text-xs text-ink/70" data-testid="package-price-help">The till charges the total of the contents. The Discount % then comes off that price by itself on every sale (always, or only between its dates). To make it cheaper than its parts, give a content a special price or discount the package at the till.</p> }
+                @else { <p class="text-xs text-ink/70">The till charges Retail, or On special during its period. The Discount % then comes off that price by itself on every sale (always, or only between its dates), and shows on the bill and the receipt as a discount. Trade, Wholesale, Reseller and Bundle are kept for those price lists. Minimum is the lowest one unit may go for after any discount.</p> }
               } @else { <p class="text-sm text-ink/70">Selling prices are set by people with the product-management permission.</p> }
 
               <div class="grid gap-4 lg:grid-cols-2">
@@ -386,9 +392,9 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
 
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-3 print:hidden">
             <div class="flex flex-wrap gap-2">
-              @if (siblings().length > 1 && saved()) {
-                <button type="button" class="btn-outline" data-testid="sc-previous" [disabled]="!previousId()" (click)="go(previousId())">Previous</button>
-                <button type="button" class="btn-outline" data-testid="sc-next" [disabled]="!nextId()" (click)="go(nextId())">Next</button>
+              @if ((siblings().length > 1 || hasBefore() || hasAfter()) && saved()) {
+                <button type="button" class="btn-outline" data-testid="sc-previous" [disabled]="!previousId() && !hasBefore()" (click)="step(-1)">Previous</button>
+                <button type="button" class="btn-outline" data-testid="sc-next" [disabled]="!nextId() && !hasAfter()" (click)="step(1)">Next</button>
               }
               <button type="button" class="btn-outline" data-testid="sc-print" (click)="print()">Print</button>
               @if (saved() && !readOnly()) { <button type="button" class="btn-outline" data-testid="sc-deactivate" [disabled]="saving()" (click)="toggleActive()">{{ f().isActive ? 'Deactivate' : 'Reactivate' }}</button> }
@@ -431,18 +437,24 @@ export class StockCardComponent implements OnDestroy {
   readonly prefill = input<{ name?: string; sku?: string; barcode?: string } | null>(null);
   /** The ids of the list the card was opened from, for Previous / Next. */
   readonly siblings = input<readonly string[]>([]);
+  /** The list the card was opened from goes on beyond the page it holds: there are items on the page before / after it (Previous / Next then reach them through `edge`). */
+  readonly hasBefore = input(false);
+  readonly hasAfter = input(false);
 
   /** The item was saved (created or changed). */
   readonly savedItem = output<InventoryItemDto>();
   readonly closed = output<void>();
   /** Previous / Next asks the host to show another item. */
   readonly navigate = output<string>();
+  /** Previous on the first item of the page (-1) or Next on the last (1): the host reads that page and shows the item at its end. */
+  readonly edge = output<-1 | 1>();
 
   protected readonly tabs: readonly { key: Tab; label: string; needsItem: boolean }[] = [
     { key: 'details', label: 'Details', needsItem: false }, { key: 'aliases', label: 'Equivalent part numbers', needsItem: true }, { key: 'units', label: 'Unit of measure', needsItem: true }, { key: 'package', label: 'Package content', needsItem: true }, { key: 'recipe', label: 'Recipe and options', needsItem: true }, { key: 'picture', label: 'Picture', needsItem: true },
     { key: 'activity', label: 'Activity', needsItem: true }
   ];
-  protected readonly levels = PRICE_LEVELS;
+  /** A package has no retail or special price of its own (its price is the total of its contents), so those two boxes are not offered for one. */
+  protected readonly levels = computed(() => (this.item()?.isPackage ? PRICE_LEVELS.filter((l) => l.key !== 'sellingPrice' && l.key !== 'specialPrice') : PRICE_LEVELS));
   protected readonly priceErrors = ['sellingPrice', 'specialPrice', 'discountPercent', 'minimumPrice'] as const;
 
   protected readonly tab = signal<Tab>('details');
@@ -493,9 +505,20 @@ export class StockCardComponent implements OnDestroy {
   protected readonly groupOptions = computed<readonly SelectOption[]>(() => this.activeGroups().map((g) => ({ value: g.id, label: g.name, description: g.parentName ? `in ${g.parentName}` : undefined })));
   protected readonly supplierOptions = computed<readonly SelectOption[]>(() => this.suppliers().map((s) => ({ value: s.id, label: s.name })));
   protected readonly stationOptions = computed<readonly SelectOption[]>(() => this.stations.list().map((s) => ({ value: s.id, label: s.name })));
-  /** The blank "Prepared at" choice names the station it comes to: the chosen group's (its own or its parent's), else the company's default station. */
+  /**
+   * The station the item's stock group sends it to (the group's own, else its nearest parent's), null when it names none. For the item as the server read it, with the group the person has
+   * not changed and no station of its own, the server says it (`effectiveStationName`, its own walk up the groups, a switched-off parent included); once the group is changed on the card
+   * the answer is the chosen group's from the group list.
+   */
+  private readonly groupStation = computed<string | null>(() => {
+    const it = this.item();
+    const groupId = this.f().groupId ?? null;
+    if (it && !it.stationId && (it.groupId ?? null) === groupId) return it.effectiveStationName ?? null;
+    return this.groups().find((g) => g.id === groupId)?.effectiveStationName ?? null;
+  });
+  /** The blank "Prepared at" choice names the station it comes to: the group's, else the company's default station. */
   protected readonly stationBlank = computed(() => {
-    const via = this.groups().find((g) => g.id === this.f().groupId)?.effectiveStationName ?? this.stations.list().find((s) => s.isDefault && s.isActive)?.name;
+    const via = this.groupStation() ?? this.stations.list().find((s) => s.isDefault && s.isActive)?.name;
     return via ? `As the stock group says (${via})` : 'As the stock group says (nowhere: confirmed when the bill is sent)';
   });
   protected readonly salesAccountOptions = computed<readonly SelectOption[]>(() => this.salesAccounts().map((a) => ({ value: a.id, label: `${a.code} ${a.name}` })));
@@ -752,7 +775,10 @@ export class StockCardComponent implements OnDestroy {
     if (this.formError()) this.patch({ isActive: was }); // not saved: the card must not claim the item was switched
   }
 
-  protected go(id: string | null): void { if (id) this.navigate.emit(id); }
+  protected step(direction: -1 | 1): void {
+    const id = direction < 0 ? this.previousId() : this.nextId();
+    if (id) this.navigate.emit(id); else this.edge.emit(direction);
+  }
   protected print(): void { window.print(); }
 
   // ---- Other part numbers ----------------------------------------------------------------------

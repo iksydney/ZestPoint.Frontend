@@ -288,7 +288,7 @@ interface DirectLine { key: string; name: string; qty: number; binId: string | n
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" class="btn-outline h-11" data-testid="po-print" [disabled]="!doc()" (click)="print()"><zp-icon name="printer" [size]="18" /> Print <span class="po-kbd">F3</span></button>
           <button type="button" class="btn-outline h-11" data-testid="po-email" zpAction="inventory.purchase.manage" [disabled]="!doc()?.actions?.canEmail" [title]="doc()?.actions?.canEmail ? '' : 'Available once the order is approved and the supplier has an e-mail address'" (click)="email()"><zp-icon name="mail" [size]="18" /> E-mail order</button>
-          <button type="button" class="btn-outline h-11" data-testid="po-share" [disabled]="!doc() || sharing()" (click)="openShare()"><zp-icon name="mail" [size]="18" /> Share</button>
+          @if (!approverOnly()) { <button type="button" class="btn-outline h-11" data-testid="po-share" [disabled]="!doc() || sharing()" (click)="openShare()"><zp-icon name="mail" [size]="18" /> Share</button> }
           <button type="button" class="btn-outline h-11" data-testid="po-tags" [disabled]="lines().length === 0" (click)="shelfTags()"><zp-icon name="tag" [size]="18" /> Print shelf tags</button>
           @if (editable()) { <button type="button" class="inline-flex h-11 items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 px-3 text-sm font-semibold text-danger disabled:opacity-40" data-testid="po-void" [disabled]="selectedCount() === 0" (click)="voidSelected()"><zp-icon name="trash" [size]="18" /> Void selection</button> }
         </div>
@@ -452,6 +452,11 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
   protected readonly canDirect = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.PURCHASING_RECEIVE));
   protected readonly direct = computed(() => this.type() === 'DirectConsignment');
   protected readonly editable = computed(() => !this.doc() || this.doc()!.actions.canEdit);
+  /**
+   * A person who may approve orders but not manage them (FND-065): they read the orders waiting for their approval, and the ones they approved, through the server's read-only approver routes,
+   * and decide them; they do not raise or change anything and never see the supplier's link. UX only: the server refuses every other call.
+   */
+  protected readonly approverOnly = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_PURCHASE_APPROVE) && !this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_PURCHASE_MANAGE));
   protected readonly branchName = computed(() => this.branches.branches().find((b) => b.id === this.branchId())?.name ?? '');
   protected readonly otherBranches = computed(() => this.branches.branches().filter((b) => b.id !== this.branchId()));
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => this.branches.branches().map((b) => ({ value: b.id, label: b.name })));
@@ -494,7 +499,7 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
     // The supplier's standing follows the supplier.
     effect(() => {
       const s = this.supplier();
-      untracked(() => { if (s && this.type() !== 'StockTransfer') void this.loadStanding(s.id); else this.standing.set(null); });
+      untracked(() => { if (this.approverOnly()) return; if (s && this.type() !== 'StockTransfer') void this.loadStanding(s.id); else this.standing.set(null); });
     }, { allowSignalWrites: true });
   }
 
@@ -509,8 +514,9 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
     const id = this.route.snapshot.paramMap.get('id');
     if (id && id !== 'new') {
       this.loading.set(true);
-      try { this.show(await firstValueFrom(this.api.get(id))); } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
+      try { this.show(await this.read(id)); } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
     } else {
+      if (this.approverOnly()) { await this.router.navigate(['/app/purchasing/orders']); return; }   // there is nothing for an approver to raise: they read what waits for them
       const wanted = this.route.snapshot.queryParamMap.get('type') as PurchaseDocumentType | null;
       if (wanted && DOCUMENT_TYPES.some((t) => t.value === wanted) && (wanted !== 'DirectConsignment' || this.canDirect())) this.type.set(wanted);
       this.branchId.set(this.branches.activeId() ?? this.branches.branches()[0]?.id ?? '');
@@ -529,7 +535,12 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
   private async openDocument(id: string): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
-    try { await this.show(await firstValueFrom(this.api.get(id))); } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
+    try { await this.show(await this.read(id)); } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
+  }
+
+  /** The order as this person may read it: through the approver's routes for someone who approves and does not manage. */
+  private read(id: string): Promise<WorkstationOrderDto> {
+    return firstValueFrom(this.approverOnly() ? this.api.getForApproval(id) : this.api.get(id));
   }
 
   // ---- Showing a saved document ---------------------------------------------------------------------------
@@ -552,13 +563,14 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
       expiry: l.expiryDate ? l.expiryDate.slice(0, 10) : '', binId: l.binId, note: l.note ?? '', packName: l.packName ?? l.purchaseUnitName, packSize: l.packSize ?? l.purchaseUnitSize, packCount: l.packCount,
       onHand: l.onHand, lastCost: null, defaultBin: null, tracksBatches: l.tracksBatches, tracksSerials: l.tracksSerials, selected: false
     })));
+    if (this.approverOnly()) this.standing.set(d.standing);      // the supplier's standing comes with the order: the route that reads it alone is for those who manage orders
     await this.loadBins();
     this.snapshot = this.snapshotOf();
   }
 
   private async loadBins(): Promise<void> {
     const branch = this.branchId();
-    if (!branch) { this.bins.set([]); return; }
+    if (!branch || this.approverOnly()) { this.bins.set([]); return; }
     try { this.bins.set(await firstValueFrom(this.binApi.list({ branchId: branch }))); } catch { this.bins.set([]); }
   }
 
@@ -861,7 +873,7 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
       await firstValueFrom(this.paymentsApi.record({ supplierId: d.supplierId, amount: this.payAmount(), method: this.payMethod(), paidAtUtc: null, reference: this.payRef().trim() || null, note: `Payment for ${d.documentNumber}`, purchaseOrderId: d.id, idempotencyKey: `pay-${crypto.randomUUID()}` }));
       this.payOpen.set(false);
       this.toast.success('Payment recorded.');
-      await this.show(await firstValueFrom(this.api.get(d.id)));
+      await this.show(await this.read(d.id));
     } catch (err) { this.payError.set(toApiError(err).message); } finally { this.busy.set(false); }
   }
 
