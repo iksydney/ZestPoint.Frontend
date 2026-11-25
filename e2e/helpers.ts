@@ -182,3 +182,29 @@ export async function contrastOf(page: Page, selector: string): Promise<number> 
     return (hi + 0.05) / (lo + 0.05);
   }, selector);
 }
+
+/** What the page's own `AuthService` offers the specs below. */
+interface ShellAuth { refresh(): Promise<boolean>; reload(): Promise<void> }
+
+/** The page's own `AuthService`, reached through Angular's development-mode debug API behind the application frame (the e2e build is not optimised). */
+async function inPage<T>(page: Page, work: 'refresh' | 'reload'): Promise<T> {
+  return page.evaluate(async (what) => {
+    const ng = (window as unknown as { ng?: { getComponent(el: Element): { auth?: ShellAuth } | null } }).ng;
+    const shell = document.querySelector('zp-app-shell');
+    const auth = shell && ng ? ng.getComponent(shell)?.auth : undefined;
+    if (!auth) throw new Error('The application frame is not on screen, or the debug API is not there.');
+    if (what === 'refresh') return auth.refresh();
+    try { await auth.reload(); } catch { /* a refused call is what some specs want to see */ }
+    return undefined;
+  }, work) as Promise<T>;
+}
+
+/** The page renews its session now, as its timer does when the access token is nearly out (the answer of the server is returned: true = the session was renewed). */
+export async function renewNow(page: Page): Promise<boolean> {
+  return inPage<boolean>(page, 'refresh');
+}
+
+/** The page re-reads the person's rights now (a call through the interceptor that a refused session turns into a renewal), and says nothing of how it went. */
+export async function reloadRightsNow(page: Page): Promise<void> {
+  await inPage<undefined>(page, 'reload');
+}

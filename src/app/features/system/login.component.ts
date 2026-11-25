@@ -187,11 +187,12 @@ export class LoginComponent {
       : this.auth.loginWithPin({ tenantSlug: slug, staffCode: this.staffCode().trim().toUpperCase(), pin: this.pin() });
 
     request$.subscribe({
-      next: () => {
+      next: (session) => {
         this.remember(slug);
         this.password.set('');
         this.pin.set('');
-        void this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('returnUrl') ?? '/app');
+        // The address asked for (a deep link while signed out), else the screen this same person was on when their session ended (FND-201), else the beginning.
+        void this.router.navigateByUrl(this.route.snapshot.queryParamMap.get('returnUrl') ?? this.auth.screenToResume(session) ?? '/app');
       },
       error: (e: unknown) => {
         this.busy.set(false);

@@ -14,7 +14,7 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 type Method = 'Cash' | 'Card' | 'Transfer' | 'Other';
 
 /**
- * Payments to suppliers. What you owe a supplier is the value of goods received (cost plus recorded purchase tax) minus what you have paid.
+ * Payments to suppliers. What you owe a supplier is the value of goods received (cost plus recorded purchase tax) minus what you have paid and minus the credit notes for goods you sent back.
  * Payments are never edited or deleted: a mistake is corrected by a reversing entry that stays linked to the original.
  */
 @Component({
@@ -29,12 +29,14 @@ type Method = 'Cash' | 'Card' | 'Transfer' | 'Other';
 
     <section class="mt-4" aria-label="Balances"><h2 class="mb-2 text-lg font-semibold">What you owe</h2>
       <div class="app-card overflow-x-auto p-0"><table class="app-table" data-testid="pay-balances">
-        <thead><tr><th>Supplier</th><th class="text-right">Goods received</th><th class="text-right">Paid</th><th class="text-right">Owed</th><th></th></tr></thead>
+        <thead><tr><th>Supplier</th><th class="text-right">Goods received</th><th class="text-right">Paid</th><th class="text-right">Credit notes</th><th class="text-right">Owed</th><th></th></tr></thead>
         <tbody>@for (b of balances(); track b.supplierId) {
-          <tr [attr.data-testid]="'bal-' + b.supplierName"><td class="font-medium">{{ b.supplierName }}</td><td class="text-right">{{ b.received | currency: b.currencyCode }}</td><td class="text-right">{{ b.paid | currency: b.currencyCode }}</td>
-            <td class="text-right font-semibold">{{ b.balance | currency: b.currencyCode }}</td>
+          <tr [attr.data-testid]="'bal-' + b.supplierName"><td class="font-medium">{{ b.supplierName }}</td><td class="text-right" [attr.data-testid]="'bal-received-' + b.supplierName">{{ b.received | currency: b.currencyCode }}</td><td class="text-right" [attr.data-testid]="'bal-paid-' + b.supplierName">{{ b.paid | currency: b.currencyCode }}</td>
+            <td class="text-right" [attr.data-testid]="'bal-credited-' + b.supplierName">{{ b.credited | currency: b.currencyCode }}</td>
+            <td class="text-right font-semibold" [attr.data-testid]="'bal-owed-' + b.supplierName">{{ b.balance | currency: b.currencyCode }}</td>
             <td class="text-right">@if (canPay() && !readOnly() && b.balance > 0) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'pay-' + b.supplierName" (click)="openPay(b)">Record payment</button> }</td></tr>
-        } @empty { <tr><td colspan="5" class="py-6 text-center text-ink/70">{{ loading() ? 'Loading...' : 'Nothing owed to anyone.' }}</td></tr> }</tbody></table></div></section>
+        } @empty { <tr><td colspan="6" class="py-6 text-center text-ink/70">{{ loading() ? 'Loading...' : 'Nothing owed to anyone.' }}</td></tr> }</tbody></table></div></section>
+    <p class="mt-2 max-w-3xl text-xs text-ink/70" data-testid="pay-balances-note">Owed is goods received, less what you have paid, less the credit notes for goods you sent back.</p>
 
     <section class="mt-8" aria-label="Payments"><h2 class="mb-2 text-lg font-semibold">Payments made</h2>
       <div class="app-card overflow-x-auto p-0"><table class="app-table" data-testid="pay-list">

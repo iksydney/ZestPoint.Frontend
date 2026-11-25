@@ -5,15 +5,14 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { BranchPickerComponent, SyncStatusComponent } from '../../shared/ui/ops-chrome.components';
 import { AuditsTabComponent } from './audits-tab.component';
 import { InsightsTabComponent } from './insights-tab.component';
-import { PurchasingTabComponent } from './purchasing-tab.component';
 import { StockTabComponent } from './stock-tab.component';
 
-type Tab = 'stock' | 'purchasing' | 'audits' | 'insights';
+type Tab = 'stock' | 'audits' | 'insights';
 
 /** Inventory console for the active branch. Tabs appear only for what the person's role and the company's plan allow. */
 @Component({
     selector: 'zp-inventory',
-    imports: [BranchPickerComponent, SyncStatusComponent, StockTabComponent, PurchasingTabComponent, AuditsTabComponent, InsightsTabComponent],
+    imports: [BranchPickerComponent, SyncStatusComponent, StockTabComponent, AuditsTabComponent, InsightsTabComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -31,7 +30,6 @@ type Tab = 'stock' | 'purchasing' | 'audits' | 'insights';
       </div>
       @switch (tab()) {
         @case ('stock') { <zp-stock-tab /> }
-        @case ('purchasing') { <zp-purchasing-tab /> }
         @case ('audits') { <zp-audits-tab /> }
         @case ('insights') { <zp-insights-tab /> }
       }
@@ -47,7 +45,6 @@ export class InventoryComponent implements OnInit {
   protected readonly tabs = computed(() => {
     const p = SCREEN_PERMISSIONS;
     const list: { key: Tab; label: string }[] = [{ key: 'stock', label: 'Stock' }];
-    if (this.auth.hasAnyPermission([p.INVENTORY_PURCHASE_MANAGE, p.INVENTORY_PURCHASE_APPROVE])) list.push({ key: 'purchasing', label: 'Purchasing' });
     if (this.auth.hasAnyPermission([p.INVENTORY_AUDIT_PERFORM, p.INVENTORY_WEIGH_AUDIT_PERFORM])) list.push({ key: 'audits', label: 'Audits' });
     list.push({ key: 'insights', label: 'Usage & variance' });
     return list;

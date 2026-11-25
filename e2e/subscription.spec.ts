@@ -164,6 +164,10 @@ test.describe('Subscriptions, entitlements and the platform interface (criteria 
     await c.getByTestId('login-pin').fill('4826');
     await c.getByTestId('login-submit').click();
     await expect(c.getByTestId('restricted-page')).toBeVisible();
+    await expect(c.getByTestId('restricted-manual')).toHaveText('Read the manual');          // the page offers the way to Help itself (FND-200)
+    await c.getByTestId('restricted-manual').click();
+    await expect(c).toHaveURL(/\/app\/help$/);
+    await expect(c.getByTestId('help-title')).toBeVisible();
     await c.goto('/app/help');
     await expect(c).toHaveURL(/\/app\/help$/);
     await expect(c.getByTestId('help-title')).toBeVisible();

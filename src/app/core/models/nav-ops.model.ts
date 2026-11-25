@@ -302,4 +302,5 @@ export interface SupplierPaymentDto {
 }
 
 export interface RecordSupplierPaymentRequest { supplierId: string; amount: number; method: 'Cash' | 'Card' | 'Transfer' | 'Other'; paidAtUtc: string | null; reference: string | null; note: string | null; purchaseOrderId: string | null; idempotencyKey: string }
-export interface SupplierBalanceDto { readonly supplierId: string; readonly supplierName: string; readonly received: number; readonly paid: number; readonly balance: number; readonly currencyCode: string }
+/** What is owed to one supplier: goods received, less what was paid, less the credit notes for goods sent back (`balance` = `received` - `paid` - `credited`). */
+export interface SupplierBalanceDto { readonly supplierId: string; readonly supplierName: string; readonly received: number; readonly paid: number; readonly credited: number; readonly balance: number; readonly currencyCode: string }

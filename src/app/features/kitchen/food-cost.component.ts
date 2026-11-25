@@ -47,6 +47,8 @@ const money = (n: number): string => n.toFixed(2);
  * Single edits (owner's decisions, 2026-11-22): a person who may set prices can type a price for a dish, give one dish its own target %, and edit several dishes and save once. As they type, the
  * dish's food cost % and its price for the target follow at once, worked out in the page from the dish's average cost and tax factor so it is quick to try; saving sends the typed values to the
  * server, which checks them again (minimum price, rights), names any dish it cannot save and still saves the rest. The typed values of a dish that failed stay in the table.
+ *
+ * The food cost a person wants (30 to start) is kept in this browser for that person and company and used the next time they open the screen (FND-165).
  */
 @Component({
     selector: 'zp-food-cost',
@@ -169,7 +171,35 @@ export class FoodCostComponent implements OnInit {
   protected readonly changeCount = computed(() => this.changedRows().length);
   protected readonly errorCount = computed(() => this.rows().filter((r) => r.priceError || r.targetError).length);
 
-  ngOnInit(): void { void this.load(); }
+  ngOnInit(): void {
+    const kept = this.keptTarget();
+    if (kept !== null) this.target.set(kept);
+    void this.load();
+  }
+
+  /** Where the target is kept: this browser, for this person of this company (a colleague on the same browser has their own). */
+  private targetKey(): string | null {
+    const tenantId = this.auth.tenantId();
+    const person = this.auth.membership()?.id;
+    return tenantId && person ? `zp.foodcost.target.${tenantId}:${person}` : null;
+  }
+
+  /** The target kept from the last visit, or null when there is none, it is not a percentage from 1 to 99, or the store cannot be read. */
+  private keptTarget(): number | null {
+    const key = this.targetKey();
+    if (!key) return null;
+    try {
+      const n = Number(localStorage.getItem(key));
+      return Number.isFinite(n) && n >= 1 && n <= 99 ? n : null;
+    } catch { return null; }   // storage may be blocked: the screen starts at 30
+  }
+
+  private keepTarget(): void {
+    const key = this.targetKey();
+    const n = this.target();
+    if (!key || !(n >= 1 && n <= 99)) return;
+    try { localStorage.setItem(key, String(n)); } catch { /* storage may be blocked: the screen starts at 30 next time */ }
+  }
 
   protected costRose(d: FoodCostDishDto): boolean { return d.costLast !== null && d.costAverage !== null && d.costLast > d.costAverage * 1.0001; }
 
@@ -241,7 +271,10 @@ export class FoodCostComponent implements OnInit {
   protected async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
-    try { this.data.set(await firstValueFrom(this.api.foodCost(this.target()))); }
+    try {
+      this.data.set(await firstValueFrom(this.api.foodCost(this.target())));
+      this.keepTarget();   // the figures on screen were worked out for it
+    }
     catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
   }
 

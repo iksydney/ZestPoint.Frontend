@@ -57,11 +57,16 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
       if (err instanceof HttpErrorResponse && err.status === 403 && (err.error as { code?: string } | null)?.code === 'not_entitled') access.noteRefusal();
       if (!(err instanceof HttpErrorResponse) || err.status !== 401) return throwError(() => err);
 
+      // Who was signed in and where, noted before the renewal: a failed one clears the session and starts the move to the sign-in page, and `router.url` may already be that page's.
+      const who = auth.sessionOwner();
+      const where = router.url;
       return from(auth.refresh()).pipe(
         switchMap((ok) => {
           if (ok) return next(withToken(req, auth.token()));
           auth.clear();
-          void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
+          // The screen goes to the person it belongs to, not into the address: whoever signs in next must not be told it or sent to it (FND-201).
+          if (who && !where.startsWith('/login')) auth.rememberScreen(who, where);
+          void router.navigate(['/login']);
           return throwError(() => err);
         })
       );

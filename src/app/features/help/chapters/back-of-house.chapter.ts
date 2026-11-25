@@ -154,11 +154,11 @@ export const ACCOUNTANT: Chapter = {
     ]),
     section('acc-suppliers', 'Paying suppliers', [
       steps(
-        'Open **Purchasing**, **Supplier Payments**. It shows what you owe each supplier.',
+        'Open **Purchasing**, **Supplier Payments**. It shows what you owe each supplier: the **Goods received**, what you have **Paid**, the **Credit notes** and what is **Owed**, which is the goods received less what you paid and less the credit notes.',
         'Record a payment against a supplier. Payments are applied to the oldest received goods first.',
         'A wrong payment is reversed, never edited: the reversal is its own entry with a reason.'
       ),
-      p('You cannot overpay: a payment above what is owed is refused. The reports **Aged Suppliers Report**, **Supplier\'s Statement of Account**, **Purchases Report** and **Purchases Tax Report** show the rest.'),
+      p('A credit note is made when goods you sent back to a supplier (**Return to supplier** on **Purchase Orders**) are released at **Goods Receiving**; it takes what you owe that supplier down. You cannot overpay: a payment above what is owed is refused. The reports **Aged Suppliers Report**, **Supplier\'s Statement of Account**, **Purchases Report** and **Purchases Tax Report** show the rest.'),
       notYet('There is no supplier invoice register. Purchases are recorded when goods are received, and payments are recorded separately. Supplier payments need access to every branch, because a supplier is the company\'s.')
     ]),
     section('acc-reports', 'Reports to check each month', [

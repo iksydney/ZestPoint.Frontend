@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
@@ -999,6 +999,9 @@ export class PosBillingComponent implements OnInit {
   });
 
   constructor() {
+    // While the till is open its catalogue is read again by itself every few minutes and when the window is focused, so a price changed elsewhere reaches the tile (FND-105.4).
+    inject(DestroyRef).onDestroy(this.store.keepCatalogFresh());
+
     // A tour step that points into the bill needs the bill on screen: on a phone the panel opens for it (the tour waits a moment for its target).
     effect(() => {
       const a = this.tour.active();
@@ -1372,9 +1375,12 @@ export class PosBillingComponent implements OnInit {
     } finally { this.codeBusy.set(false); }
   }
 
-  /** The line under a bill's title: its kind, its table and who opened it, each only when there is something to say, joined by commas (FND-156). */
+  /**
+   * The line under a bill's title: its table, or its kind when there is no table to name, and who opened it, each only when there is something to say, joined by commas (FND-156).
+   * A bill that shows its table does not also say its kind ("Table 4, Ada Obi", not "Table, Table 4, Ada Obi": owner's decision, 2026-11-24).
+   */
   protected billSubtitle(o: LocalOrder): string {
-    return [o.kind, o.tableLabel ? tableWording(o.tableLabel) : '', o.ownerName ?? ''].filter((part) => part !== '').join(', ');
+    return [o.tableLabel ? tableWording(o.tableLabel) : o.kind, o.ownerName ?? ''].filter((part) => part !== '').join(', ');
   }
 
   /**

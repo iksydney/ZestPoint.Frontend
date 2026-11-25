@@ -43,6 +43,7 @@ export const CASHIER: Chapter = {
       ),
       tip('To take only part of the bill now, type a smaller **Amount**. **Cash handed over** follows the amount, so the change shown is only what is really owed, and the rest stays on the bill for the next payment.'),
       careful('**Card and transfer are recorded, not charged.** The customer pays on your own card machine or by bank transfer. You press confirm only once the money has been paid, and you may type a reference such as the slip number. ZestPoint checks nothing with a bank.'),
+      tip('On the phone, the pay screen has the way of paying at the top, under **Still to pay**: the **Discount** button (if you may give discounts), the tip, how it is paid, the amount and the cash handed over. The customer, the items and the totals are below it, and **Take payment** stays at the bottom.'),
       p('A customer can also pay part of a bill with **loyalty points** (if your company has given a point a value) or a **gift card**. See the sections below.'),
       shot('pos-till', 'The till: open bills on the left, products in the middle, the bill on the right.', 'The Point of Sale screen with the list of open bills on the left, the product grid in the middle, and the current bill on the right with its lines, total, and Pay button.')
     ]),
@@ -108,7 +109,7 @@ export const WAITER: Chapter = {
     section('waiter-shift', 'Starting and ending your shift', [
       p('A waiter starts a shift too, although a waiter takes no payment. The moment you open **Sell**, **Point of Sale**, a box called **Start your shift** asks for the opening float and for a tick on **I have counted the drawer and this amount is right.** It is the same box for everyone who sells or takes orders, so type 0 if you hold no cash. Signing in asks for nothing, and every other screen opens without a shift. Your shift is recorded under your name.'),
       p('When you finish, open **Sell**, **Start / End of Day**, type what is in the drawer and end the shift. After six hours a box on whatever screen you are on asks you to end it or say **Still working**, and asks again every hour; **End my shift now** takes you to **Start / End of Day**.'),
-      p('If the box says you need the right to start a shift, your role does not have it: ask a manager. On the phone, both the **Till** and the **Waiter** tabs are held until a shift is started, the six-hour reminder is a floating box shown on any phone screen, and a waiter who has no **Till** tab finds a **Your shift** card on the floor with an **End my shift** button.')
+      p('If the box says you need the right to start a shift, your role does not have it: ask a manager. On the phone, both the **Till** and the **Waiter** tabs are held until a shift is started (unless your company has no shifts: the **Start / End of Day** screen is not open to it, or the Point of Sale module is read-only or locked, and then they open without the box), the six-hour reminder is a floating box shown on any phone screen, and a waiter who has no **Till** tab finds a **Your shift** card on the floor with an **End my shift** button.')
     ]),
     section('waiter-open', 'Opening a bill', [
       steps(
@@ -166,7 +167,7 @@ export const WAITER: Chapter = {
         '**It will not let me change a line.** It was sent. Ask a supervisor to void it.',
         '**It will not let me change a bill.** It belongs to someone else. Ask them to hand it over.',
         '**Nothing came back from the kitchen.** Check the line\'s state. If the phone says it is saved and waiting for the signal, it has not reached the kitchen yet.',
-        '**This bill was changed by someone else. Reload and try again.** Two people changed the bill at once. Reload it and look again.'
+        '**This bill was changed by someone else. Reload and try again.** Two people changed the bill at once. Reload it and look again. On the phone the bill is read again for you and shown as it is now: make your change again.'
       )
     ])
   ]

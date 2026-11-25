@@ -40,6 +40,10 @@ const fromServer = (o: OrderDto): LocalOrder => ({ ...o, issuedGiftCards: null, 
  * made for the last person is thrown away, so the next person never sees the last one's till. What is on the device (the queue of unsynced
  * operations, the stored bills and the cached lookups, all keyed by company and person) is left alone: nothing unsynced is lost by signing out.
  */
+/** How often an open till reads the catalogue again, and the shortest gap between two reads: a window that is focused again and again must not ask each time (FND-105.4). */
+const CATALOG_REFRESH_MS = 5 * 60_000;
+const CATALOG_MIN_GAP_MS = 30_000;
+
 /** Quantities are kept to three decimals, like the server. */
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
@@ -70,6 +74,9 @@ export class PosStore {
   readonly currency = computed(() => this._current()?.currencyCode ?? this._settings()?.currencyCode ?? 'USD');
 
   private branchId: string | null = null;
+  /** When the catalogue was last asked for and whether a read is on its way: the periodic reload never overlaps one or follows one too closely. */
+  private catalogAskedAt = 0;
+  private catalogReading = false;
   /**
    * How many changes have been made to each bill on this device. What the server says about a bill is a picture of the bill at the moment it was
    * read: an answer to a read that began before the latest change is older than the screen, and must not replace it (FND-180). Every read of a bill
@@ -94,6 +101,8 @@ export class PosStore {
     this._current.set(null);
     this._catalogOffline.set(false);
     this.branchId = null;
+    this.catalogAskedAt = 0;
+    this.catalogReading = false;
     this.edits.clear();
     this.editing = Promise.resolve();
   }
@@ -106,10 +115,17 @@ export class PosStore {
 
   // ---- Catalogue and settings --------------------------------------------------------------------
 
-  async loadCatalog(branchId: string): Promise<void> {
+  /**
+   * Reads the catalogue and the settings for the branch. `background` is the till reading them again by itself while it is open (`keepCatalogFresh`): a read that
+   * fails then leaves what is on screen as it is, instead of swapping it for the device's copy and saying the catalogue is from the device. It never touches a bill,
+   * so what the person has just tapped (the edit counting of FND-180) is not affected by when the answer arrives.
+   */
+  async loadCatalog(branchId: string, background = false): Promise<void> {
     this.branchId = branchId;
     const tenant = this.tenantId;
     const generation = this.scope.generation;
+    this.catalogAskedAt = Date.now();
+    this.catalogReading = true;
     try {
       const [products, categories, settings] = await Promise.all([
         firstValueFrom(this.catalogApi.products({ branchId, activeOnly: true, pageSize: 500 })),
@@ -117,6 +133,7 @@ export class PosStore {
         firstValueFrom(this.settingsApi.get())
       ]);
       if (!this.scope.isCurrent(generation)) return;   // someone else signed in while this was loading: it is not their catalogue
+      if (this.branchId !== branchId) return;          // the till moved to another branch while this was loading: it is not that branch's catalogue
       this._products.set(products.items);
       this._categories.set(categories.filter((c) => c.isActive));
       this._settings.set(settings);
@@ -128,6 +145,10 @@ export class PosStore {
       ]);
     } catch (err) {
       if (toApiError(err).status === 0) this.sync.markOffline();
+      if (background) {
+        if (toApiError(err).status !== 0) console.error('PosStore: the catalogue could not be read again; the one on screen is kept.', err);
+        return;
+      }
       const [products, categories, settings] = await Promise.all([
         this.db.cached<ProductDto[]>(`${tenant}:products`), this.db.cached<CategoryDto[]>(`${tenant}:categories`), this.db.cached<CompanySettingsDto>(`${tenant}:settings`)
       ]);
@@ -136,7 +157,33 @@ export class PosStore {
       this._categories.set((categories ?? []).filter((c) => c.isActive));
       this._settings.set(settings);
       this._catalogOffline.set(true);
+    } finally {
+      if (this.scope.isCurrent(generation)) this.catalogReading = false;
     }
+  }
+
+  /**
+   * An open till reads the catalogue again every five minutes while it is online, and when the window is focused again or the tab comes back to the front (not more often than
+   * every thirty seconds), so a price changed elsewhere reaches the tile without a reload (FND-105.4). Returns the function that stops it; the till calls it when it closes.
+   */
+  keepCatalogFresh(): () => void {
+    const refresh = (): void => { void this.refreshCatalog(); };
+    const onVisible = (): void => { if (document.visibilityState === 'visible') refresh(); };
+    const timer = setInterval(refresh, CATALOG_REFRESH_MS);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }
+
+  private async refreshCatalog(): Promise<void> {
+    const branchId = this.branchId;
+    if (!branchId || !this.auth.tenantId() || !this.sync.online() || this.catalogReading) return;
+    if (Date.now() - this.catalogAskedAt < CATALOG_MIN_GAP_MS) return;
+    await this.loadCatalog(branchId, true);
   }
 
   // ---- Bills --------------------------------------------------------------------------------------

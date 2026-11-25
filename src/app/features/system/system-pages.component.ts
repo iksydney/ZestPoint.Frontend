@@ -63,16 +63,20 @@ export class UpgradeRequiredComponent {
   });
 }
 
-/** Shown to staff who cannot manage billing while their company's account is restricted. */
+/** Shown to staff who cannot manage billing while their company's account is restricted. The manual stays open to them (FND-155), so the page links to it (FND-200). */
 @Component({
   selector: 'zp-restricted',
   standalone: true,
+  imports: [RouterLink],
   template: `
     <main class="grid min-h-screen place-items-center bg-canvas p-6 text-center text-ink">
       <div class="max-w-md space-y-2" data-testid="restricted-page">
         <h1 class="text-2xl font-bold">Your company's account is restricted</h1>
         <p class="text-ink/80">Payment for the subscription is overdue, so the workspace is paused. Nothing has been deleted. Ask an administrator of your company to update the payment, and everything comes back.</p>
-        <button type="button" class="btn-outline mt-2" (click)="signOut()">Sign out</button>
+        <div class="mt-2 flex flex-wrap justify-center gap-2">
+          <a routerLink="/app/help" class="btn-outline" data-testid="restricted-manual">Read the manual</a>
+          <button type="button" class="btn-outline" (click)="signOut()">Sign out</button>
+        </div>
       </div>
     </main>`
 })

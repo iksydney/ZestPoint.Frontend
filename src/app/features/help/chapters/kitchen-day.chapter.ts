@@ -113,7 +113,7 @@ export const KITCHEN_DAY: Chapter = {
     section('kd-cost', 'Food cost and setting prices', [
       p('**Kitchen**, **Food Cost** shows what each dish costs against its price. The cost of one portion comes from what its ingredients cost, allowing for what is lost in trimming. The **food cost %** is that cost against the price **without** tax, and shows red when it is above what you want.'),
       steps(
-        'Type the food cost you aim for, for example 30, and press **Work it out**. Each dish now shows the price that would reach it.',
+        'Type the food cost you aim for, for example 30, and press **Work it out**. Each dish now shows the price that would reach it. The screen keeps your figure in this browser, for you and your company, so it is there the next time you open it (it starts at 30).',
         'Look at the two costs side by side. **Cost (average)** is what the stock is valued at. **Cost (last bought)** shows a price rise early.',
         'To take a suggested price as it is, press **Use this price** and confirm. It sets the company price for that item at once, and the change is recorded with a reason. You need the right to set prices.'
       ),

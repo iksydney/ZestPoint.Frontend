@@ -22,7 +22,7 @@ const DOES_NOT_JOIN: Readonly<Record<string, string>> = {
   'core/services/theme.service.ts': 'It follows the session: AppComponent applies auth.branding() and goes back to the defaults when there is none.',
   'core/hardware/scale.ts': 'The scale plugged into this device: a weight, no company data.',
   'core/services/session-scope.service.ts': 'The registry itself.',
-  'core/services/subscription.services.ts': 'PlatformAuthService is the platform operator\'s own session (a separate sign-in, replaced as a whole); SubscriptionStateService has no consumer (FND-192).',
+  'core/services/subscription.services.ts': 'PlatformAuthService is the platform operator\'s own session (a separate sign-in, replaced as a whole).',
   'public/public-theme.service.ts': 'The visitor\'s light or dark choice on the public site, per browser.'
 };
 
@@ -58,6 +58,17 @@ const joins = (s: RootService): boolean => /SessionScope/.test(s.text) && /\.reg
 
 test.describe('Every root service that holds state joins SessionScope (pure checks, no browser)', () => {
   const services = rootServices();
+
+  test('every root service is used by something (one nobody uses is dead code, and would hold data nobody reads: FND-192)', () => {
+    const files = sourceFiles(APP).map((path) => ({ lines: readFileSync(path, 'utf8').split('\n') }));
+    const comment = /^\s*(\/\/|\*|\/\*)/;
+    const mentions = (name: string): number => {
+      const word = new RegExp(`\\b${name}\\b`);
+      return files.reduce((n, f) => n + f.lines.filter((l) => word.test(l) && !comment.test(l) && !l.includes(`export class ${name}`)).length, 0);
+    };
+    const unused = services.filter((s) => mentions(s.name) === 0).map((s) => `${s.name} (${s.file})`);
+    expect(unused, 'Nothing in src/app injects or names these root services: delete them, or use them.').toEqual([]);
+  });
 
   test('the scan finds the services it should', () => {
     expect(services.length).toBeGreaterThan(30);

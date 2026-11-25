@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { BranchDto } from '../models/staff.model';
 import { AuthService } from './auth.service';
@@ -17,6 +17,10 @@ import { BranchesApiService } from './staff.services';
  * that only a screen that called `load()` filled it, so a screen that did not (the Staff screen's Add staff form, Market runs, Production, Store
  * issues) opened with no branch for a person nothing else had loaded it for. A screen that must wait for the answer (a form that starts with the
  * branch) still awaits `load()`; every other screen simply reads, and is redrawn when the list arrives.
+ *
+ * Which branches a person may use can change while they are signed in (an administrator switches them to one branch, or gives them another: nobody may change their own).
+ * The browser learns it when the session is renewed, which brings the server's current answer (`hasAllBranches`, `branchIds`); the list is read again then (FND-159 item 5),
+ * so the picker does not go on offering a branch the person no longer has, or hide one they were given, until the page is reloaded.
  */
 @Injectable({ providedIn: 'root' })
 export class BranchContextService {
@@ -29,6 +33,13 @@ export class BranchContextService {
   private readonly _activeId = signal<string | null>(null);
   private loaded: Promise<void> | null = null;
   private loadedFor: string | null = null;
+  /** The branch access (`accessKey`) the list was read for; a renewal that brings another one reads the list again. Null until a list has been read. */
+  private loadedKey: string | null = null;
+  /** The signed-in person's branch access as the server last said it: every branch, or the ones listed. Null when nobody is signed in. */
+  private readonly accessKey = computed(() => {
+    const s = this.auth.session();
+    return s ? `${s.hasAllBranches ? 'all' : 'some'}:${[...s.branchIds].sort().join(',')}` : null;
+  });
 
   /** The branches this person may use. Reading it starts the load when it has not been made (see the class comment). */
   readonly branches = computed(() => { this.loadOnFirstRead(); return this._branches(); });
@@ -42,6 +53,11 @@ export class BranchContextService {
       this._activeId.set(null);
       this.loaded = null;
       this.loadedFor = null;
+      this.loadedKey = null;
+    });
+    effect(() => {
+      const key = this.accessKey();
+      untracked(() => { if (key !== null && this.loadedKey !== null && key !== this.loadedKey) this.reread(); });
     });
   }
 
@@ -54,6 +70,12 @@ export class BranchContextService {
       this.loaded = this.fetch(tenantId);
     }
     return this.loaded!;
+  }
+
+  /** Reads the list again for the same person (their branch access changed). What is on screen stays until the answer comes, so nothing flickers. */
+  private reread(): void {
+    this.loadedFor = null;
+    void this.load();
   }
 
   /**
@@ -81,6 +103,7 @@ export class BranchContextService {
 
   private async fetch(tenantId: string): Promise<void> {
     const generation = this.scope.generation;
+    const access = this.accessKey();
     let list: readonly BranchDto[];
     try {
       list = await firstValueFrom(this.api.list());
@@ -99,5 +122,7 @@ export class BranchContextService {
     if (key) try { saved = sessionStorage.getItem(key); } catch { /* ignore */ }
     const pick = usable.find((b) => b.id === saved) ?? usable.find((b) => b.isHeadOffice) ?? usable[0] ?? null;
     this._activeId.set(pick?.id ?? null);
+    this.loadedKey = access;
+    if (this.accessKey() !== access) this.reread();   // a renewal brought another answer while this one was on its way
   }
 }

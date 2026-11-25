@@ -66,8 +66,7 @@ export const NOT_YET: Chapter = {
         '**The phone has no screens for batches, store issues or market runs.** Use the website.',
         '**The Station tab** cannot tick off single items or call back a ticket marked ready, and needs a signal.',
         '**Offline:** a first sign-in needs a signal; card, transfer, points, gift cards, discounts, splitting and voids need one; a sent item cannot be corrected offline; **nothing reaches the kitchen or bar until the signal is back.**',
-        '**Printing:** nothing has been printed on a real printer; a kitchen ticket prints one at a time when a waiter presses **Print ticket**, and is not recorded.',
-        '**A known fault:** after switching Waiter, Till and back to Waiter on the bottom bar, the floor can stop refreshing by itself. Pull down to refresh.',
+        '**Printing:** nothing has been printed on a real printer; a kitchen ticket prints one at a time (or all at once with **Print all tickets**) when a waiter presses **Print ticket**, and is not recorded.',
         '**The website offline:** if you close the website while offline and open it again, it shows the sign-in screen, because signing in needs the server. The phone is different: a phone that was signed in opens locked and unlocks with the same PIN.'
       )
     ]),

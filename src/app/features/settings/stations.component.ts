@@ -52,7 +52,7 @@ interface StationForm { id: string | null; name: string; screen: StationScreen; 
                   <td class="font-semibold">{{ s.name }}@if (s.isDefault) { <span class="app-badge app-badge-primary ml-2" title="Items and groups with no station of their own go here">Default</span> }</td>
                   <td>
                     <span class="app-badge" [class]="s.screenInEffect === 'BarOrders' ? 'app-badge-primary' : 'bg-ink/10 text-ink'" [attr.data-testid]="'station-screen-' + s.name" [attr.data-screen]="s.screenInEffect">{{ screenLabel(s.screenInEffect) }}</span>
-                    @if (s.screenHeldByPlan) { <p class="mt-1 max-w-[16rem] whitespace-normal text-xs text-ink/70" [attr.data-testid]="'station-screen-held-' + s.name">{{ heldByPlan }}</p> }
+                    @if (heldNote(s); as note) { <p class="mt-1 max-w-[16rem] whitespace-normal text-xs text-ink/70" [attr.data-testid]="'station-screen-held-' + s.name">{{ note }}</p> }
                   </td>
                   <td>{{ s.holdsPayment ? 'Until ready' : 'No' }}</td>
                   <td>{{ s.stockWhenReady ? 'When ready' : 'When sent' }}</td>
@@ -80,8 +80,8 @@ interface StationForm { id: string | null; name: string; screen: StationScreen; 
               <option value="KitchenDisplay">Kitchen Display</option>
             </select>
             <p class="mt-1 text-xs text-ink/70" data-testid="station-screen-help"><strong>Bar Orders</strong> is a list for a bar: take an order, make it, mark it ready. The <strong>Kitchen Display</strong> shows big tickets on a wall screen or tablet, with a clock that turns amber and red and items to tick off. A station's tickets are on one of them, never both.</p>
-            @if (f.screen === 'KitchenDisplay' && editingHeldByPlan()) {
-              <p class="sys-alert sys-alert-info mt-2" role="status" data-testid="station-screen-plan">{{ heldByPlan }}</p>
+            @if (f.screen === 'KitchenDisplay' && editingHeldNote(); as note) {
+              <p class="sys-alert sys-alert-info mt-2" role="status" data-testid="station-screen-plan">{{ note }}</p>
             }
             @if (fieldError('screen')) { <p class="app-error" role="alert" data-testid="station-screen-error">{{ fieldError('screen') }}</p> }
           </div>
@@ -121,9 +121,16 @@ export class StationsComponent implements OnInit {
 
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.CORE_POS) === 'readonly');
   /** What the server says for a station whose choice is the Kitchen Display while the plan lacks the module (the page reads no plan modules itself). */
-  protected readonly heldByPlan = 'Your plan does not include the Kitchen display, so this station\'s tickets show on Bar Orders. The choice is kept for when it does.';
-  /** The station being edited is held on Bar Orders by the plan, as the server last said. A station not yet saved, or a choice just changed, has had no answer yet. */
-  protected readonly editingHeldByPlan = computed(() => this.stations().find((s) => s.id === this.form()?.id)?.screenHeldByPlan === true);
+  private readonly heldByPlan = 'Your plan does not include the Kitchen display, so this station\'s tickets show on Bar Orders. The choice is kept for when it does.';
+  /** The same, when the plan has the module and an operator access rule withholds the screen: it must not blame the plan (FND-190). */
+  private readonly heldByAccess = 'This station shows on Bar Orders because the Kitchen Display is not open to your company right now.';
+  /** The sentence that says why a station whose choice is the Kitchen Display shows on Bar Orders, or null when it shows where it was chosen to. */
+  protected readonly heldNote = (s: StationDto): string | null => (s.screenHeldByPlan ? this.heldByPlan : s.screenHeldByAccess ? this.heldByAccess : null);
+  /** The same for the station being edited, as the server last said. A station not yet saved, or a choice just changed, has had no answer yet. */
+  protected readonly editingHeldNote = computed(() => {
+    const s = this.stations().find((x) => x.id === this.form()?.id);
+    return s ? this.heldNote(s) : null;
+  });
   protected readonly activeCount = computed(() => this.stations().filter((s) => s.isActive).length);
   protected readonly editingName = computed(() => this.stations().find((s) => s.id === this.form()?.id)?.name ?? '');
 

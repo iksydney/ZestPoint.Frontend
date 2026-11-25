@@ -22,7 +22,8 @@ export const PHONE: Chapter = {
         'There is no box to name the phone. ZestPoint names it from your name and the phone\'s make and model, for example "Wale Waiter\'s Google Pixel 8". The owner sees this name on **Staff** when deciding which phone to sign out.',
         'The first sign-in on a phone needs a signal, because ZestPoint has to check your code and PIN.',
         'A phone stays signed in for **30 days since it was last used**. Using it starts the 30 days again.',
-        'After **two minutes untouched** the app locks. You type your PIN (or password) again and carry on. Locking does not sign you out. If someone else types their own details, they are signed in and you are signed out.',
+        'After **two minutes untouched** the app locks. The app also locks when you come back to it after being away for two minutes or more. You type your PIN (or password) again and carry on. Locking does not sign you out. If someone else types their own details, they are signed in and you are signed out.',
+        'If someone else signs in on the phone, they do not see the bills the last person had saved on it. What the last person had not yet sent stays on the phone and is sent when that person signs in again.',
         'Signing out, or the owner signing your phone out, ends it at once.'
       ),
       careful('What is recorded when you sign in: the phone\'s make and model, its Android version, the app\'s version, its time zone, how far its clock is from the server\'s, and how it is connected. Never a serial number, your phone number, your contacts or where you are. The owner, managers and supervisors can see this in the activity log.')
@@ -49,23 +50,24 @@ export const PHONE: Chapter = {
         '**The menu** has search, categories and a sheet for how many, the options, a note, and the serial number for an item sold as one numbered unit.',
         '**Guests\' requests** show what guests sent from a table\'s code. **Accept** puts the items on the table\'s bill as lines you then send. **Decline** needs a reason the guest sees.'
       ),
-      p('After you press **Send**, the bill says which station got what, for example "Sent to the Kitchen (2 items) and the Bar (1 item)." After a bill is paid in full, going back skips the old open bill and takes you to where you were.')
+      p('After you press **Send**, the bill says which station got what, for example "Sent to the Kitchen (2 items) and the Bar (1 item)." After a bill is paid in full, going back skips the old open bill and takes you to where you were.'),
+      p('If someone else has changed a bill while you are looking at it, your change to a line\'s number is refused with "This bill was changed by someone else. Reload and try again." and the phone shows the bill as it is now: make your change again.')
     ]),
     section('phone-shift', 'Your shift on the phone', [
       list(
         'Both the **Waiter** tab and the **Till** tab are held until you start a shift. The rest of the phone opens without one.',
         'The reminder to end your shift after six hours is a floating box shown on any phone screen.',
         'While the reminder box is open the Back button does nothing; press **Still working** or **End my shift now**.',
-        'A company whose plan has no **Start / End of Day** screen is not asked to start a shift.',
+        'If your company has no shifts (the **Start / End of Day** screen is not open to it, or the Point of Sale module is read-only or locked), the **Waiter** and **Till** tabs open without the **Start your shift** box, and the **Till** has no shift card.',
         'A waiter who has no **Till** tab finds a **Your shift** card on the waiter\'s floor, with an **End my shift** button.'
       )
     ]),
     section('phone-till', 'Till: shift, payment and receipt', [
       list(
         '**Shift.** Start with a counted float, record cash in and cash out with a reason, and end the shift by counting the drawer. A shift started with no signal says "Shift (no till number yet)" until ZestPoint gives it one.',
-        '**Taking payment.** Cash, card (recorded, not charged), transfer, loyalty points and gift cards, one way or split into parts. Cash gives the change. The pay screen shows what is still to pay.',
+        '**Taking payment.** Cash, card (recorded, not charged), transfer, loyalty points and gift cards, one way or split into parts. Cash gives the change. On the pay screen the way of paying (the **Discount** button, if you may give discounts, then the tip, how it is paid, the amount and the cash handed over) is at the top under **Still to pay**. The customer, the items and the totals are below it, and **Take payment** stays at the bottom.',
         '**A supervisor\'s PIN.** Where a supervisor is needed (a void, a refund, allowing payment early, a customer\'s points when they have no code), a sheet asks for their staff code and PIN.',
-        '**Customers.** Put a customer on a bill, spend their points, hand the phone to the customer to type their own four-digit code, or sell and scan gift cards. A gift card\'s code is shown once.',
+        '**Customers.** Put a customer on a bill, spend their points, hand the phone to the customer to type their own four-digit code, or sell and scan gift cards. A gift card\'s code is shown once. The list of customers shows 25 at a time: press **Show more** for the next 25, or type a name, a phone number or a customer number.',
         '**Receipts.** Print, or share by WhatsApp, e-mail, SMS, the phone\'s share options or a QR code. Every press on Print records a reprint on the server first, so a copy says "Reprint 2".',
         '**Sales and refunds.** Your own paid bills, newest first, a page at a time. A manager lists every gift card and issues a lost one again.'
       ),
@@ -105,7 +107,7 @@ export const PHONE: Chapter = {
         '**Test print** on the printers page of the Till tab prints a test page, to check the paper and the connection. Printers are added and changed on the website, not on the phone.',
         'Labels need the right to print labels. Table stickers need the right to set up tables, because a sticker lets anyone order at that table.'
       ),
-      notYet('Nothing has been printed on a real printer yet. Kitchen and bar tickets print only when a waiter presses **Print ticket** on a bill, one at a time, newest first, and what is printed is not recorded. The width of the large letters on a 58 mm roll has not been seen.')
+      notYet('Nothing has been printed on a real printer yet. Kitchen and bar tickets print only when a waiter presses **Print ticket** on a bill, one at a time, newest first, or all at once with **Print all tickets**, and what is printed is not recorded. The width of the large letters on a 58 mm roll has not been seen.')
     ]),
     section('phone-notify', 'Notifications', [
       p('A notification arrives when something needs you: an order is ready, a bill is ready to pay, a guest is asking, something waits for your approval, the daily summary is ready, an alert, or a new order for your station. See **How it all connects** for who is told what.'),
@@ -138,16 +140,15 @@ export const PHONE: Chapter = {
       list(
         '**Look up an item** by name, part number or barcode (or scan it): what ZestPoint expects the branch to hold, the levels and a warning when it is low, and, if you may see them, the price, cost and the bins it is in.',
         '**Adjust stock:** take away, add, or set to a counted quantity, with a reason and a note. Above the company\'s limit it is held for someone else to approve.',
-        '**Stock takes:** start one, then count one item at a time with a big number pad, scan to jump to an item, and **Save and next**. Counting works without a signal. Submitting needs one.',
-        '**Receiving:** the queue of what waits at your branch, then each line: how many arrived, the bin, the lot, the expiry date, what was turned away and a photo. A secure bin needs a second person.'
+        '**Stock takes:** a person who may see stock groups can start a stock take for one stock group (**Limit to a stock group**); left on **Every item** it counts everything. Then count one item at a time with a big number pad, scan to jump to an item, and **Save and next**. Counting works without a signal. Submitting needs one.',
+        '**Receiving:** the queue of what waits at your branch, then each line: how many arrived, the bin, the lot, the expiry date, what was turned away and a photo. Type a code or part number in **Type a code** to count one, or type 12*code to count twelve at once. A secure bin needs a second person. You can look at the photos of a problem: tap the picture icon on its row, or **Look** where you add them.'
       ),
-      notYet('On the phone you cannot receive goods that have no order, see a photo once taken, or approve and reconcile a stock take. Use the website for those.')
+      notYet('On the phone you cannot receive goods that have no order, or approve and reconcile a stock take. Use the website for those.')
     ]),
     section('phone-owner', 'The Owner tab', [
       p('**Daily summary** (the finished days, and a day in full, with **Send to me**), **Branches side by side** (today, yesterday, the last 7 or 30 days), **Loss-prevention alerts** (open ones first; review one with no concern, or followed up with a note) and **Waiting for your approval** (stock adjustments, stock takes and purchase orders, each approved or sent back with a note). Everything here is read and decided online, and nothing is saved for later. With no signal a screen says so in words and never says that nothing is waiting.')
     ]),
     section('phone-wrong', 'Known things on the phone', [
-      notYet('After switching **Waiter**, **Till** and back to **Waiter** on the bottom bar, the waiter\'s floor can stop refreshing by itself. Pull down to refresh, or open the floor again. This is a known fault.'),
       notYet('On very small phones some screens have not been looked at by eye. The app has been checked on the sizes of small phones by test, with no part of a screen cut off, but not on a real small phone.')
     ])
   ]

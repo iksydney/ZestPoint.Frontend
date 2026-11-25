@@ -5,7 +5,7 @@ import { ApiEnvelope } from '../models/api.model';
 import {
   AddMeasurementRequest, AdjustStockRequest, AuditDto, BatchDto, CategoryDto, CompanySettingsDto, InventoryItemDto, MeasurementDto,
   MovementDto, OrderDto, OrderSummaryDto, PagedResult, PayRequest, ProductDto, PurchaseOrderDto, ReceiptDto, RecipeDto,
-  SaveInventoryItemRequest, SaveSellingUnitRequest, SellingUnitDto, PackageDto, SavePackageRequest, SavePurchaseOrderRequest, SaveProductRequest, SaveRecipeRequest, SaveSupplierRequest, SplitPreviewDto, SuggestedOrderDto,
+  SaveInventoryItemRequest, SaveSellingUnitRequest, SellingUnitDto, PackageDto, SavePackageRequest, SavePurchaseOrderRequest, SaveProductRequest, SaveRecipeRequest, SaveSupplierRequest, SplitPreviewDto,
   SupplierDto, SyncOperationDto, SyncOperationResultDto, TransferStockRequest, UpdateCompanySettingsRequest, UsageRowDto, VarianceDto,
   VarianceSummaryRowDto, VoidAuthorizer, VoidRequestDto, TableDto
 } from '../models/ops.model';
@@ -262,18 +262,10 @@ export class InventoryApi {
       : this.http.post<ApiEnvelope<SupplierDto>>('/api/v1/inventory/suppliers', body).pipe(unwrap());
   }
 
-  purchaseOrders(filter: { branchId?: string; status?: string }): Observable<PurchaseOrderDto[]> {
-    return this.http.get<ApiEnvelope<PurchaseOrderDto[]>>('/api/v1/inventory/purchase-orders', { params: q(filter) }).pipe(unwrap());
-  }
-
   savePurchaseOrder(id: string | null, body: SavePurchaseOrderRequest): Observable<PurchaseOrderDto> {
     return id
       ? this.http.put<ApiEnvelope<PurchaseOrderDto>>(`/api/v1/inventory/purchase-orders/${id}`, body).pipe(unwrap())
       : this.http.post<ApiEnvelope<PurchaseOrderDto>>('/api/v1/inventory/purchase-orders', body).pipe(unwrap());
-  }
-
-  purchaseOrderAction(id: string, action: 'submit' | 'approve' | 'cancel'): Observable<PurchaseOrderDto> {
-    return this.http.post<ApiEnvelope<PurchaseOrderDto>>(`/api/v1/inventory/purchase-orders/${id}/${action}`, null).pipe(unwrap());
   }
 
   usage(branchId: string, days = 14): Observable<UsageRowDto[]> {
@@ -282,14 +274,6 @@ export class InventoryApi {
 
   varianceSummary(filter: { branchId?: string; groupBy: string }): Observable<VarianceSummaryRowDto[]> {
     return this.http.get<ApiEnvelope<VarianceSummaryRowDto[]>>('/api/v1/inventory/analytics/variance-summary', { params: q(filter) }).pipe(unwrap());
-  }
-
-  suggestions(branchId: string): Observable<SuggestedOrderDto[]> {
-    return this.http.get<ApiEnvelope<SuggestedOrderDto[]>>('/api/v1/inventory/suggestions', { params: q({ branchId }) }).pipe(unwrap());
-  }
-
-  createSuggested(branchId: string): Observable<PurchaseOrderDto[]> {
-    return this.http.post<ApiEnvelope<PurchaseOrderDto[]>>(`/api/v1/inventory/suggestions/create-orders?branchId=${branchId}`, null).pipe(unwrap());
   }
 }
 

@@ -386,6 +386,8 @@ export interface StationDto {
   screenInEffect: StationScreen;
   /** The choice is the Kitchen Display but the plan lacks the module, so the tickets show on Bar Orders; the choice is kept for when the plan has it. */
   screenHeldByPlan: boolean;
+  /** The choice is the Kitchen Display and the plan has the module, but an operator access rule withholds the screen from the company, so the tickets show on Bar Orders until it is lifted. Never true together with `screenHeldByPlan`. */
+  screenHeldByAccess: boolean;
   /** The bill cannot be paid until this station has marked its items ready. */
   holdsPayment: boolean;
   /** Stock leaves when the station marks the items ready; otherwise when the bill is sent. */
@@ -945,15 +947,3 @@ export interface UsageRowDto {
 
 export interface VarianceSummaryRowDto { key: string; count: number; totalVariance: number; averagePercent: number; escalations: number }
 
-export interface SuggestedLineDto {
-  inventoryItemId: string;
-  itemName: string;
-  suggestedQuantity: number;
-  onHand: number;
-  averageDailyUsage: number;
-  daysRemaining: number | null;
-  unitCost: number;
-  reason: string;
-}
-
-export interface SuggestedOrderDto { supplierId: string; supplierName: string; lines: SuggestedLineDto[] }

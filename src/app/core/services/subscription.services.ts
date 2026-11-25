@@ -289,17 +289,3 @@ export class PlatformApi {
     return this.http.get<ApiEnvelope<ExpiringGrantDto[]>>('/api/v1/platform/access/expiring', { params: q({ days }) }).pipe(unwrap());
   }
 }
-
-/** The company's own subscription state (banner, locked, per-module access), kept fresh after any billing action. */
-@Injectable({ providedIn: 'root' })
-export class SubscriptionStateService {
-  private readonly api = inject(SubscriptionApi);
-  private readonly _unread = signal(0);
-  readonly unread = this._unread.asReadonly();
-
-  async refreshUnread(): Promise<void> {
-    try {
-      this._unread.set((await firstValueFrom(this.api.notifications(true))).length);
-    } catch { /* the badge is a convenience */ }
-  }
-}

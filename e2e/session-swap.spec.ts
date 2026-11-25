@@ -1,5 +1,5 @@
 import { BrowserContext, Page, expect, test } from '@playwright/test';
-import { PASSWORD, Registered, registerViaUi, signInViaUi } from './helpers';
+import { PASSWORD, Registered, registerViaUi, renewNow, signInViaUi } from './helpers';
 
 /**
  * A tab whose session is renewed with ANOTHER person's cookie (FND-193, owner's decision of 2026-11-24).
@@ -56,17 +56,6 @@ async function ownersTab(context: BrowserContext, who: Registered): Promise<Page
   await expect(tab.getByTestId('user-name')).toHaveText('Ada Obi');
   await expect(tab.locator('main')).toContainText(COLLEAGUE);
   return tab;
-}
-
-/** The page renews its session now, as its timer does when the access token is nearly out (the answer of the server is returned: true = the session was renewed). */
-async function renewNow(page: Page): Promise<boolean> {
-  return page.evaluate(async () => {
-    const ng = (window as unknown as { ng?: { getComponent(el: Element): { auth?: { refresh(): Promise<boolean> } } | null } }).ng;
-    const shell = document.querySelector('zp-app-shell');
-    const auth = shell && ng ? ng.getComponent(shell)?.auth : undefined;
-    if (!auth) throw new Error('The application frame is not on screen, or the debug API is not there.');
-    return auth.refresh();
-  });
 }
 
 test.describe('A renewed session that belongs to someone else', () => {

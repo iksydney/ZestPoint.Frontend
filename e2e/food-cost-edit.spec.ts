@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
-import { Registered, newContext, registerViaUi } from './helpers';
+import { Registered, newContext, registerViaUi, signInViaUi } from './helpers';
 
 /**
  * Food cost: single edits (owner's decisions, 2026-11-22). A person who may set prices can type a price for a dish, give one dish a food cost target of its own, and edit several dishes
@@ -141,6 +141,73 @@ test.describe('Food cost: single edits', () => {
     await page.getByTestId(`dish-apply-${SUYA}`).click();
     await page.getByTestId('confirm-ok').click();
     await expect(percent(page, SUYA)).toHaveText('30%');
+  });
+
+  test('FND-165: the food cost a person wants is kept between visits, for that person and company only, and a bad stored figure or a blocked store changes nothing', async ({ page }) => {
+    test.slow();
+    const who = await threeDishes(page);
+    await page.goto('/app/staff');
+    await page.getByTestId('add-staff').click();
+    await page.getByTestId('new-name').fill('Ada Accounts');
+    await page.getByTestId('new-pin').fill('7391');
+    await page.getByTestId('new-role-accountant').check();
+    await page.getByTestId('create-staff').click();
+    const code = (await page.getByTestId('staff-added-code').innerText()).trim();
+    await page.getByTestId('staff-added-done').click();
+
+    // The owner starts at 30, works it out for 40 (cost 20 reaches 40% at a price of 50), and finds 40 on the next visit.
+    await openFoodCost(page);
+    await expect(page.getByTestId('foodcost-target')).toHaveValue('30');
+    await page.getByTestId('foodcost-target').fill('40');
+    await page.getByTestId('foodcost-refresh').click();
+    await expect(suggested(page, RICE)).toHaveText('50.00');
+    await page.goto('/app/dashboard');
+    await openFoodCost(page);
+    await expect(page.getByTestId('foodcost-target')).toHaveValue('40');
+    await expect(suggested(page, RICE)).toHaveText('50.00');                                       // the first reading already used it
+    await page.reload();
+    await expect(page.getByTestId('foodcost-target')).toHaveValue('40');
+
+    // Another person of the same company, on the same browser, starts at 30: the figure is the person's own. The owner still has 40 when they come back.
+    await page.context().clearCookies();
+    await page.goto('/login');
+    await page.getByTestId('login-slug').fill(who.slug);
+    await page.getByTestId('mode-pin').click();
+    await page.getByTestId('login-code').fill(code);
+    await page.getByTestId('login-pin').fill('7391');
+    await page.getByTestId('login-submit').click();
+    await expect(page).toHaveURL(/\/app\/dashboard/);
+    await page.goto('/app/inventory/food-cost');
+    await expect(page.getByTestId(`dish-${RICE}`)).toBeVisible();
+    await expect(page.getByTestId('foodcost-target')).toHaveValue('30');
+    await page.getByTestId('foodcost-target').fill('35');
+    await page.getByTestId('foodcost-refresh').click();
+    await expect(suggested(page, RICE)).toHaveText('57.14');
+    await page.context().clearCookies();
+    await signInViaUi(page, who);
+    await expect(page).toHaveURL(/\/app\//);
+    await openFoodCost(page);
+    await expect(page.getByTestId('foodcost-target')).toHaveValue('40');
+
+    // A figure that cannot be a food cost percentage is ignored, not shown.
+    await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('zp.foodcost.target.')) localStorage.setItem(k, '150'); });
+    await page.reload();
+    await expect(page.getByTestId('foodcost-target')).toHaveValue('30');
+
+    // A store that refuses to be read or written does not stop the screen: it starts at 30 and works.
+    await page.addInitScript(() => {
+      const refuse = (key: string): boolean => key.startsWith('zp.foodcost.');
+      const get = Storage.prototype.getItem;
+      const set = Storage.prototype.setItem;
+      Storage.prototype.getItem = function (key: string) { if (refuse(key)) throw new Error('storage blocked'); return get.call(this, key); };
+      Storage.prototype.setItem = function (key: string, value: string) { if (refuse(key)) throw new Error('storage blocked'); set.call(this, key, value); };
+    });
+    await page.reload();
+    await expect(page.getByTestId('foodcost-target')).toHaveValue('30');
+    await page.getByTestId('foodcost-target').fill('25');
+    await page.getByTestId('foodcost-refresh').click();
+    await expect(suggested(page, RICE)).toHaveText('80.00');
+    await expect(page.getByTestId('foodcost-error')).toHaveCount(0);
   });
 
   test('three dishes are edited and saved once; one price below its minimum fails by name while the others are saved, and what was typed for it stays', async ({ page }) => {

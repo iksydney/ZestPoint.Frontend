@@ -8,7 +8,8 @@ import { openPos, registerViaUi } from './helpers';
  *    not owed (the owner's screenshot: balance 31,815.00, amount typed 18,000, change shown 13,815.00). The payment recorded was right; the figure on screen
  *    misled. "Cash handed over" now follows the amount when the amount is typed (as it already followed the tip), and a larger figure typed for the cash
  *    handed over still gives change. The split box (part 2 of FND-101, the owner's decision) is not touched.
- *  - FND-156: the line under a bill's title joined its parts with a space before every comma ("Table , Table 4"). The parts are now joined with ", ".
+ *  - FND-156: the line under a bill's title joined its parts with a space before every comma ("Table , Table 4"). The parts are now joined with ", ", and a bill
+ *    that shows its table does not also say its kind (owner's decision, 2026-11-24): "Table 4, Ada Obi", not "Table, Table 4, Ada Obi". A bill with no table keeps its kind ("Tab, Ada Obi").
  */
 
 async function ownerWithSoda(page: Page): Promise<void> {
@@ -68,20 +69,20 @@ test.describe('The pay box and the line under the bill title', () => {
     await expect(page.getByTestId('part-amount-1')).toHaveValue('750');
   });
 
-  test('FND-156: the line under a bill\'s title joins its parts with a comma and no stray space', async ({ page }) => {
+  test('FND-156: the line under a bill\'s title joins its parts with a comma and no stray space, and a table bill says its table and not its kind', async ({ page }) => {
     test.slow();
     await ownerWithSoda(page);
     await openPos(page);
 
-    // A table bill with no name: the parts are the kind, the table, and who opened it.
+    // A table bill with no name: the table and who opened it. The kind ("Table") is not said as well as the table's own name.
     await page.getByTestId('new-bill').click();
     await page.getByTestId('nb-kind').selectOption('Table');
     await page.getByTestId('nb-table').fill('4');
     await page.getByTestId('nb-create').click();
     await expect(page.getByTestId('current-bill')).toContainText('Table 4');
-    await expect(page.getByTestId('bill-subtitle')).toHaveText('Table, Table 4, Ada Obi');
+    await expect(page.getByTestId('bill-subtitle')).toHaveText('Table 4, Ada Obi');
 
-    // A bill with a name and no table: no empty part, no stray comma.
+    // A bill with a name and no table: no empty part, no stray comma, and the kind is still said because there is no table to say.
     await page.getByTestId('new-bill').click();
     await page.getByTestId('nb-label').fill('Walk-in');
     await page.getByTestId('nb-create').click();

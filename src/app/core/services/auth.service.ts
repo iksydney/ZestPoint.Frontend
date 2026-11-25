@@ -35,6 +35,10 @@ export class AuthService {
   private restorePromise: Promise<void> | null = null;
   private refreshPromise: Promise<boolean> | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The screen a person was on when their session ended on its own, and who that person was (FND-201). Held here, never in the sign-in address. */
+  private resume: { readonly identity: string; readonly url: string } | null = null;
+  /** Who the last session belonged to, kept after it ended on its own so that the request that finds it gone (the next one after a failed renewal on the timer) still knows whose screen it was. */
+  private endedIdentity: string | null = null;
 
   readonly session = this._session.asReadonly();
   readonly restored = this._restored.asReadonly();
@@ -61,12 +65,37 @@ export class AuthService {
     return this.http.post<ApiEnvelope<AuthSessionDto>>('/api/v1/auth/pin-login', request).pipe(unwrap(), tap((s) => this.adopt(s)));
   }
 
+  /**
+   * The person this tab is signed in as (`<company>:<person>`), or, when the session has just ended on its own (a renewal that failed on its timer), the person it was.
+   * Null when nobody is signed in and the last session was ended on purpose, or there never was one.
+   */
+  sessionOwner(): string | null {
+    const session = this._session();
+    return session ? identityOf(session) : this.endedIdentity;
+  }
+
+  /**
+   * A request was refused and the session could not be renewed: remember the screen the person was on, for that person only. The sign-in page then takes the same person
+   * back to it, and anyone else starts at the beginning. It is kept in memory and not put in the sign-in address, which the next person would be shown (FND-201).
+   */
+  rememberScreen(identity: string, url: string): void {
+    this.resume = { identity, url };
+  }
+
+  /** The screen to go back to after `session` signed in: the one kept for this same person, once. Whoever else signs in gets nothing, and the kept screen is dropped. */
+  screenToResume(session: AuthSessionDto): string | null {
+    const kept = this.resume;
+    this.resume = null;
+    return kept && kept.identity === identityOf(session) ? kept.url : null;
+  }
+
   /** Called after registration, which signs the new owner in. */
   adopt(session: AuthSessionDto): void {
     // Every store lets go of the last person's data BEFORE this session becomes visible; the same person (a token renewal) changes nothing.
     this.scope.switchTo(identityOf(session));
     this._session.set(session);
     this._token.set(session.accessToken);
+    this.endedIdentity = null;
     this.scheduleRefresh(session.accessTokenExpiresAtUtc);
   }
 
@@ -77,12 +106,16 @@ export class AuthService {
       /* the local session is cleared regardless */
     }
     this.clear();
+    this.resume = null;   // a person who signs out on purpose is not taken back to where an earlier session of theirs ended
+    this.endedIdentity = null;
     if (navigate) await this.router.navigate(['/login']);
   }
 
   /** Drops local state without calling the server (the server already considers the session dead). */
   clear(): void {
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    const ending = this._session();
+    if (ending) this.endedIdentity = identityOf(ending);
     this.scope.switchTo(null);
     this._session.set(null);
     this._token.set(null);
