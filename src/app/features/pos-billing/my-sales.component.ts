@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ReportRow } from '../../core/models/nav-ops.model';
 import { ReceiptDto } from '../../core/models/ops.model';
@@ -11,15 +11,16 @@ import { OrdersApi } from '../../core/services/ops.services';
 import { DialogComponent } from '../../shared/ui/feedback';
 import { ReceiptShareComponent, ReceiptViewComponent } from '../../shared/ui/receipt.components';
 import { ReportViewComponent } from '../reports/report-view.component';
+import { RefundDialogComponent } from './refund-dialog.component';
 
 /**
  * My Sales (owner's rule, 2026-11-15): the bills the signed-in person served or took a payment on, with filters, their totals, and each
- * bill's receipt to show, print or send to the customer. A person sees only their own; someone who may see everyone's sales
- * (supervisors and above) also gets a staff picker. The server decides both: this screen only asks.
+ * bill's receipt to show, print or send to the customer, and, for whoever takes payments, a Refund of a payment on it (the same dialog as the till's, section 25 of
+ * architecture.md). A person sees only their own; someone who may see everyone's sales (supervisors and above) also gets a staff picker. The server decides both: this screen only asks.
  */
 @Component({
     selector: 'zp-my-sales',
-    imports: [ReportViewComponent, DialogComponent, ReceiptViewComponent, ReceiptShareComponent],
+    imports: [ReportViewComponent, DialogComponent, ReceiptViewComponent, ReceiptShareComponent, RefundDialogComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div data-testid="my-sales">
@@ -28,7 +29,13 @@ import { ReportViewComponent } from '../reports/report-view.component';
 
     <ng-template #actions let-row>
       <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'sale-receipt-' + row['bill']" (click)="open(row)">Receipt</button>
+      @if (canRefund() && row['status'] !== 'Refunded') {
+        <button type="button" class="btn-outline ml-1 px-2 py-1 text-sm" [attr.data-testid]="'sale-refund-' + row['bill']" (click)="refundFor.set(orderIdOf(row))">Refund</button>
+      }
     </ng-template>
+
+    <!-- Refund some or all of a payment on the bill: who approves it, why, and where the money goes back to -->
+    <zp-refund-dialog [orderId]="refundFor()" (closed)="refundFor.set(null)" (refunded)="refreshReport()" />
 
     <!-- The bill's receipt: shown, then printed by itself or sent to the customer -->
     <zp-dialog [open]="opened()" [title]="'Receipt for bill ' + (bill() ?? '')" [wide]="true" (closed)="opened.set(false)">
@@ -49,17 +56,33 @@ export class MySalesComponent {
   private readonly seesAll = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_SALES_VIEW_ALL));
   /** The staff picker is offered only to people who may see everyone's sales; the server refuses anyone else who asks. */
   protected readonly definition = computed(() => (this.seesAll() ? REPORTS.mySalesAll : REPORTS.mySales));
-  protected readonly description = computed(() => this.seesAll()
-    ? 'The bills you served or took payment on. Choose a staff member to see theirs. Open a bill to show, print or send its receipt.'
-    : 'The bills you served or took payment on. Only you and your supervisors can see them. Open a bill to show, print or send its receipt.');
+  protected readonly description = computed(() => (this.seesAll()
+    ? 'The bills you served or took payment on. Choose a staff member to see theirs. Open a bill to show, print or send its receipt'
+    : 'The bills you served or took payment on. Only you and your supervisors can see them. Open a bill to show, print or send its receipt')
+    + (this.canRefund() ? ', or to refund a payment.' : '.'));
   /** Printing again is counted on the receipt, and is for people who take payments. */
   protected readonly canPrint = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
+  /** Whoever takes payments may start a refund; a person who does not hold the refund right has a manager approve it in the dialog. The server decides. */
+  protected readonly canRefund = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
+  private readonly report = viewChild(ReportViewComponent);
 
   protected readonly opened = signal(false);
   protected readonly bill = signal<string | null>(null);
   protected readonly receipt = signal<ReceiptDto | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** The bill whose payments are being refunded; null while the dialog is shut. */
+  protected readonly refundFor = signal<string | null>(null);
   private orderId: string | null = null;
+
+  protected orderIdOf(row: ReportRow): string | null {
+    const id = row['orderId'];
+    return typeof id === 'string' ? id : null;
+  }
+
+  /** The bill's row says what it now is (Paid, part refunded; Refunded) and the totals follow. */
+  protected refreshReport(): void {
+    void this.report()?.load();
+  }
 
   protected async open(row: ReportRow): Promise<void> {
     const id = row['orderId'];

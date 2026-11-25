@@ -17,6 +17,15 @@ const q = (filter: object): HttpParams => {
   return params;
 };
 
+/** What a refund sends. `payOutInCash` is only for a payment made with a gift card; `authorizer` only when the signed-in person does not hold the refund right. Mirrors RefundRequest in the API. */
+export interface RefundBody {
+  amount: number;
+  reason: string;
+  idempotencyKey: string;
+  payOutInCash?: boolean;
+  authorizer?: VoidAuthorizer | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class OperationSettingsApi {
   private readonly http = inject(HttpClient);
@@ -104,8 +113,13 @@ export class OrdersApi {
     return this.http.post<ApiEnvelope<OrderDto>>(`/api/v1/orders/${id}/payments`, body).pipe(unwrap());
   }
 
-  refund(id: string, paymentId: string, body: { amount: number; reason: string; idempotencyKey: string }): Observable<OrderDto> {
-    return this.http.post<ApiEnvelope<OrderDto>>(`/api/v1/orders/${id}/payments/${paymentId}/refunds`, body).pipe(unwrap());
+  /**
+   * Refunds some or all of one payment, by the route for whoever takes payment (the phone's too): a person who holds the refund right needs nobody, anyone
+   * else carries a holder's own details in `authorizer`, typed for this refund. The server checks the amount against what is still refundable, and answers with the bill as it now stands.
+   * The older route without `/authorised` is for holders only and is not used here.
+   */
+  refund(id: string, paymentId: string, body: RefundBody): Observable<OrderDto> {
+    return this.http.post<ApiEnvelope<OrderDto>>(`/api/v1/orders/${id}/payments/${paymentId}/refunds/authorised`, body).pipe(unwrap());
   }
 
   updateLine(id: string, lineId: string, quantity: number): Observable<OrderDto> {

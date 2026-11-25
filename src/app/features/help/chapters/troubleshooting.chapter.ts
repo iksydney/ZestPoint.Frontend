@@ -66,7 +66,11 @@ export const TROUBLESHOOTING: Chapter = {
         ['A supervisor\'s staff code and PIN, or an administrator\'s email and password, is needed to authorise this.', 'The details were left empty', 'A supervisor types their own code and PIN, or an administrator their e-mail and password'],
         ['Those details are not right. Check the staff code and PIN, or the email and password, and try again.', 'A wrong code, a wrong PIN, or a person who is not in this company. ZestPoint never says which part.', 'Try again carefully. Five wrong PINs lock it.'],
         ['This PIN is temporarily locked. Ask a manager to reset it, or try again later.', 'Five wrong PINs on that person: it stays locked for 15 minutes', 'Wait 15 minutes, or have a manager reset the PIN'],
-        ['The person is right but may not authorise here', 'Their role does not hold the right to approve (or to refund) at this branch', 'Use someone whose role holds it. By default a Supervisor can approve voids but cannot refund.']
+        ['The person is right but may not authorise here', 'Their role does not hold the right to approve (or to refund) at this branch', 'Use someone whose role holds it. By default a Supervisor can approve voids but cannot refund.'],
+        ['At most 900.00 can still be refunded on this payment.', 'More was typed than is left on that payment, or someone has already refunded part of it', 'Type no more than the window says is left ("Up to ...")'],
+        ['Money taken for a gift card that was sold cannot be refunded here.', 'The bill sold a gift card', 'A manager cancels the card and issues a new one on **Gift Cards**'],
+        ['That gift card can no longer take the money back (it was cancelled or has expired).', 'The payment was made with a card that has since been cancelled or has expired', 'Tick **Pay it out in cash instead of back onto the card**'],
+        ['A refund needs a connection', 'The device is offline and a refund is recorded by the server only', 'Wait until the connection is back and press **Refund** again']
       ]),
       careful('Every refused attempt is recorded, with who tried. The code and PIN are never stored or logged.')
     ]),

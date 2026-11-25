@@ -31,6 +31,7 @@ export const NOT_YET: Chapter = {
         '**Selling by weight at the till:** an item can be marked as sold by a scale, but the till does not read a scale for sales yet.',
         '**No web store.** An item can be marked as listed on a web store, but there is no web store.',
         '**Card, transfer, loyalty points and gift cards** need a connection. They cannot be used offline.',
+        '**A refund gives money back and nothing else.** It needs a connection (nothing is queued). It does not put the goods back in stock (add them back on **Stock Qty Adjustments**), and the receipt is not changed and shows no refund. A bill that sold a gift card cannot be refunded here. A cash refund made while no shift is running is counted in no drawer.',
         '**The till asks for a shift, but ZestPoint does not insist on one.** The Point of Sale asks everyone who sells or takes orders to start a shift, on the screen only. ZestPoint itself still accepts a bill or an order with no shift behind it. The one thing it refuses is a payment with no shift, and only when **Staff must start a shift before taking payments** is ticked in **Settings**; a sale already made offline is never refused for this.',
         '**Hotel room charging and an enterprise interface** are marked "coming soon" in the plans and do nothing yet.'
       )
@@ -119,6 +120,7 @@ export const GLOSSARY: Chapter = {
         ['**Prep list**', 'What to prepare today.'],
         ['**Production**', 'Recording a batch the kitchen made.'],
         ['**Recipe**', 'What one sale of a dish uses from stock.'],
+        ['**Refund**', 'Giving back part or all of one payment of a paid bill. It needs a reason, a connection and, unless your own role holds the refund right, a manager who may refund typing their own staff code and PIN. It is recorded.'],
         ['**Right**', 'One thing a role may do, such as taking payment. A role is a set of rights.'],
         ['**Role**', 'A named set of rights given to people, such as Cashier.'],
         ['**Second key**', 'A second person\'s confirmation before goods in a secure bin count as stock.'],

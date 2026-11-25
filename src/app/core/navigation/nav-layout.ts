@@ -95,7 +95,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
 
   'pos': 'The till: asks you to start your shift when you open it, then open a bill, add items, take payment and print the receipt.',
   'pos.day': 'Start your shift with a float, record cash in and out, and count the drawer when you finish. The till asks you to start one when you open it.',
-  'pos.sales': 'Your own sales: the bills you served or took payment on, with their receipts to show or send.',
+  'pos.sales': 'Your own sales: the bills you served or took payment on, with their receipts to show or send and, for whoever takes payments, a refund of a payment.',
   'pos.bar': 'The tickets of the stations shown on Bar Orders, usually the bar, for the bar to take, make and hand over.',
   'pos.kitchen': 'The tickets of the stations shown on the Kitchen Display, on a wall screen: tick items off, bump them when ready, call one back if it was a mistake.',
   'pos.report.prep': 'How long tickets wait for someone to start them, how long they take to make, and how long the guest waits.',

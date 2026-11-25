@@ -12,7 +12,7 @@ import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-sele
 
 /** What each kind of activity starts with. The server matches the start of the action's name. */
 const AREAS: readonly [string, string][] = [
-  ['', 'Everything'], ['auth.', 'Sign-ins and sessions'], ['pos.order', 'Bills'], ['pos.line', 'Bill items'], ['pos.payment', 'Payments'], ['pos.void', 'Voids'], ['pos.discount', 'Discounts'],
+  ['', 'Everything'], ['auth.', 'Sign-ins and sessions'], ['pos.order', 'Bills'], ['pos.line', 'Bill items'], ['pos.payment', 'Payments'], ['pos.void', 'Voids'], ['pos.refund', 'Refunds'], ['pos.discount', 'Discounts'],
   ['pos.tips', 'Tips paid out or donated'], ['pos.receipt', 'Receipts'], ['pos.layby', 'Laybys'], ['pos.', 'Everything at the till'], ['inventory.', 'Stock'], ['purchasing.', 'Purchasing'],
   ['product.', 'Products'], ['recipe.', 'Recipes'], ['ledger.', 'Ledger'], ['customer', 'Customers'], ['staff.', 'Staff'], ['role.', 'Roles'], ['settings.', 'Settings'], ['branding.', 'Branding'],
   ['company.', 'Company'], ['branch.', 'Branches'], ['demo.', 'Demonstration data']

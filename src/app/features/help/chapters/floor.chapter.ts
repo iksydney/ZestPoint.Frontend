@@ -8,7 +8,7 @@ export const CASHIER: Chapter = {
   roles: ['cashier'],
   sections: [
     section('cashier-role', 'What a cashier can do', [
-      p('The ready-made **Cashier** role takes orders and payments, starts and closes their own shift, sees their own sales, and can put a bill on layby. It cannot give discounts, approve voids or refund. For those, a supervisor or manager types their code and PIN on your till. You can do the same work on the website\'s till or on the phone app.'),
+      p('The ready-made **Cashier** role takes orders and payments, starts and closes their own shift, sees their own sales, and can put a bill on layby. It cannot give discounts, approve voids or refund. For a discount or a void a supervisor or manager types their code and PIN on your till; a refund needs a manager who may refund (by default the General Manager, the Company Administrator or the owner, not the Supervisor). You can do the same work on the website\'s till or on the phone app.'),
       table(['You need this right', 'To'], [
         ['Open the POS, create and change orders', 'Open bills, add and change items, send'],
         ['Take payments and close tabs', 'Take payment'],
@@ -74,9 +74,28 @@ export const CASHIER: Chapter = {
       p('You cannot refund or void on your own. That is the rule, to protect you as much as the business.'),
       list(
         '**A void.** Removing an item that was **not yet sent** is free. Voiding a sent item, or a whole bill (**Void**, **Void whole bill**), needs a supervisor to type their staff code and PIN on your till, every time. Say how many to take off if the same item was sent more than once.',
-        '**A refund.** Open the bill from **My Sales** and press the refund beside the payment. A manager who may refund types their staff code and PIN. A refund of a card or transfer payment is recorded the same way, and you give the money back yourself.'
+        '**A refund.** Open the bill from **My Sales** (or, straight after paying, from the till) and press **Refund** beside the payment. A manager who may refund types their staff code and PIN. How it is done is in **Refunding a payment**, next.'
       ),
       careful('A wrong PIN counts toward a lock. After five wrong PINs on one person, that PIN is locked for 15 minutes.')
+    ]),
+    section('cashier-refund', 'Refunding a payment', [
+      p('You can give back part or all of what a customer paid, one payment of a bill at a time. It needs a connection. The phone does it too: on the **Till** tab open **Sales and refunds**, open the bill and press **Refund** beside the payment. It asks the same things.'),
+      steps(
+        'Open **Sell**, **My Sales**, find the bill and press **Refund** on its row. Straight after paying, **Refund** is also on the till, beside **Receipt**.',
+        'The window lists the payments taken on the bill, each with how much of it has been refunded already. Press **Refund** beside the one to give back.',
+        'Check **Amount to refund**. It starts at everything left on that payment and can never be more than that. Type **Why is it refunded?**: the reason is needed (at least three letters) and is recorded.',
+        'A manager who may refund types their own **staff code** and **PIN** in the window (or an administrator their e-mail and password), and you press **Refund**. Someone whose own role holds the refund right needs nobody else: the window says so.'
+      ),
+      p('The window says where the money goes back to:'),
+      table(['The payment was', 'What the refund does'], [
+        ['**Cash**', 'The cash goes back from your drawer, and the cash your shift should hold goes down by it. If you have no shift running, the window says so: the refund is then counted in no drawer.'],
+        ['**Card** or **transfer**', 'ZestPoint records the refund and moves no money. You give the money back yourself, on your card machine or by bank transfer.'],
+        ['**Points**', 'The points go back to the customer. Points the customer earned on the bill are taken back in proportion to any other money refunded.'],
+        ['**Gift card**', 'The money goes back onto the gift card. The window also offers **Pay it out in cash instead of back onto the card**; for a card that has been cancelled or has expired it is the only way.']
+      ]),
+      p('A refund can be found afterwards in four places: on the bill (the payment says how much of it was refunded, and in **My Sales** the bill reads **Paid, part refunded** until every payment has been given back, after which it no longer appears in **My Sales**), on **Payments History** (the amount refunded beside the payment), on **Start / End of Day** (cash refunds come off the cash expected in the drawer), and in the **Activity log** on **Staff**, under the kind **Refunds**: who asked, who approved it, how much and why.'),
+      careful('A refund gives money back and nothing else. It does **not** put the goods back in stock: if they come back, add them back on **Stock Qty Adjustments**. The receipt is not changed either: it is the record of the sale, and it does not list refunds.'),
+      notYet('A refund cannot be made without a connection: the server records it and checks who approves it, so nothing is queued. A bill that sold a **gift card** cannot be refunded here (a manager cancels the card and issues a new one on **Gift Cards**). A cash refund made while no shift is running is counted in no drawer: the server does not insist on a shift for a refund.')
     ]),
     section('cashier-end', 'Ending your shift', [
       steps(
@@ -91,7 +110,7 @@ export const CASHIER: Chapter = {
       list(
         '**A payment did not go through twice, or went through twice?** Pressing Pay twice records one payment. A lost signal does the same: ZestPoint recognises the repeat.',
         '**The drawer is off.** Read the shift on **Start / End of Day**: every cash movement and refund is listed. Check **Payments History**.',
-        '**Cannot refund or void?** You need a supervisor or manager. That is normal.',
+        '**Cannot refund or void?** A void needs a supervisor or manager. A refund needs a manager who may refund (by default not the Supervisor). That is normal.',
         '**No connection?** Cash payments on the phone are kept and sent later. Card, transfer, points and gift cards need a connection.'
       )
     ])

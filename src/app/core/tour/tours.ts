@@ -277,12 +277,14 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'pos.sales', nav: 'pos.sales', title: 'My Sales', version: 1,
+    key: 'pos.sales', nav: 'pos.sales', title: 'My Sales', version: 2,
+    changes: [{ version: 2, steps: [{ id: 'refund', target: '[data-testid="my-sales"]', title: 'Refund a payment', body: 'If you take payments, Refund on a row opens that bill\'s payments, each with a Refund button of its own. Choose how much (part or all, never more than is left on that payment) and why. A manager who may refund types their own staff code and PIN for it; if you may refund yourself, nobody else needs to. A refund needs a connection, and the receipt stays as it was: the refund shows on the bill, in Payments History and in the activity log.' }] }],
     steps: [
       { id: 'what', title: 'Your own sales', body: 'Every bill you served or took a payment on is listed here, today\'s first. Nobody else\'s is shown to you, and yours are shown only to you and to supervisors and managers.' },
       { id: 'filters', target: '[data-testid="report-filters"]', optional: true, title: 'Find a sale', body: 'Choose the dates, how it was paid, an amount, or type the bill number, the customer or the table, then Apply.' },
       { id: 'figures', target: '[data-testid="report-summary"]', optional: true, title: 'Your figures', body: 'What you sold, and the money you took by cash, card and transfer. The cash figure is what your drawer should hold from sales.' },
-      { id: 'receipt', target: '[data-testid="my-sales"]', title: 'Send a receipt again', body: 'Receipt on a row opens that bill\'s receipt. Print it, or send it to the customer by WhatsApp, e-mail, SMS or a code they scan.' }
+      { id: 'receipt', target: '[data-testid="my-sales"]', title: 'Send a receipt again', body: 'Receipt on a row opens that bill\'s receipt. Print it, or send it to the customer by WhatsApp, e-mail, SMS or a code they scan.' },
+      { id: 'refund', target: '[data-testid="my-sales"]', title: 'Refund a payment', body: 'If you take payments, Refund on a row opens that bill\'s payments, each with a Refund button of its own. Choose how much (part or all, never more than is left on that payment) and why. A manager who may refund types their own staff code and PIN for it; if you may refund yourself, nobody else needs to. A refund needs a connection, and the receipt stays as it was: the refund shows on the bill, in Payments History and in the activity log.' }
     ]
   },
   {

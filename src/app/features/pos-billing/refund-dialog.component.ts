@@ -1,0 +1,365 @@
+import { CurrencyPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, Injector, LOCALE_ID, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { OrderDto, PaymentDto, VoidAuthorizer } from '../../core/models/ops.model';
+import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { toApiError } from '../../core/services/api.util';
+import { AuthService } from '../../core/services/auth.service';
+import { OrdersApi } from '../../core/services/ops.services';
+import { ShiftStore } from '../../core/services/shift-store.service';
+import { SyncAgentService } from '../../core/services/sync-agent.service';
+import { DialogComponent } from '../../shared/ui/feedback';
+import { VoidAuthoriserComponent } from './void-authoriser.component';
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * Refunds some or all of one payment of a paid bill: how much, why, who approves it, and where the money goes back to. The same words and rules as the phone's
+ * Refund sheet (`refund_sheet.dart`), by the same route (`POST orders/{id}/payments/{paymentId}/refunds/authorised`):
+ *  - whoever takes payment may start a refund; a person who holds the refund right (`pos.refund.process`: the General Manager, the Company Administrator, the owner) needs
+ *    nobody else, anyone else has a holder type their own staff code and PIN (or e-mail and password) for this refund, the sheet the voids use. The server decides who may;
+ *  - the amount is never more than what was paid on that payment less what was refunded (checked here for the person's sake and again by the server, whose sentence is
+ *    shown when it refuses, for instance when someone else refunded in the meantime);
+ *  - the reason is required; one idempotency key is kept for a try until the server has answered, so a repeat after a lost signal is recorded once;
+ *  - it needs the server, so nothing is queued: offline it says so and does nothing.
+ * One dialog with two views (the bill's payments, then one payment's form) so that no dialog sits on another. Nothing typed is kept after it closes.
+ */
+@Component({
+    selector: 'zp-refund-dialog',
+    imports: [CurrencyPipe, FormsModule, DialogComponent, VoidAuthoriserComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+    <zp-dialog [open]="orderId() !== null" [title]="title()" [phoneFull]="true" (closed)="closed.emit()">
+      <div class="space-y-3" data-testid="refund-dialog">
+        @if (!online()) {
+          <p class="sys-alert sys-alert-warning" role="status" data-testid="refund-offline">A refund needs a connection: the server records it and checks who approves it. Try again when this device is back online.</p>
+        }
+        @if (loading()) {
+          <p class="text-ink/70" role="status" data-testid="refund-loading">Loading the bill...</p>
+        } @else if (loadError(); as why) {
+          <p class="sys-alert sys-alert-danger" role="alert" data-testid="refund-load-error">{{ why }}</p>
+        } @else if (order(); as o) {
+          @if (!mayRefund()) {
+            <p class="sys-alert sys-alert-info" role="status" data-testid="refund-no-right">You do not have the right to take or refund payments. Ask a manager.</p>
+          } @else if (selected(); as p) {
+            <form class="space-y-3" (submit)="$event.preventDefault(); submit()" data-testid="refund-form" novalidate>
+              <p data-testid="refund-intro">{{ methodName(p) }} payment of {{ p.amount | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}@if (p.refunded > 0) {, {{ p.refunded | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }} already refunded}.
+                <span data-testid="refund-where">{{ where(p) }}</span></p>
+              @if (shiftWarning()) {
+                <p class="sys-alert sys-alert-warning" role="status" data-testid="refund-shift-warning">You have no shift running, so this refund is not counted in any drawer. Start your shift first (Sell, Start / End of Day) to have it counted.</p>
+              }
+              <div>
+                <label class="app-label" [attr.for]="uid + '-amount'">Amount to refund</label>
+                <input [id]="uid + '-amount'" type="number" step="0.01" min="0" inputmode="decimal" class="app-input" data-testid="refund-amount" [attr.aria-describedby]="uid + '-left'"
+                       [ngModel]="amount()" (ngModelChange)="amountChanged($event)" [ngModelOptions]="{ standalone: true }" />
+                <p class="mt-1 text-xs text-ink/70" [id]="uid + '-left'" data-testid="refund-left">Up to {{ left(p) | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</p>
+                @if (amountProblem(p, o.currencyCode); as m) { <p class="app-error" role="alert" data-testid="refund-amount-error">{{ m }}</p> }
+              </div>
+              <div>
+                <label class="app-label" [attr.for]="uid + '-reason'">Why is it refunded?</label>
+                <input [id]="uid + '-reason'" type="text" maxlength="300" autocomplete="off" class="app-input" data-testid="refund-reason"
+                       [ngModel]="reason()" (ngModelChange)="reasonChanged($event)" [ngModelOptions]="{ standalone: true }" />
+                @if (reasonProblem()) { <p class="app-error" role="alert" data-testid="refund-reason-error">Give the reason for the refund (at least 3 letters).</p> }
+              </div>
+              @if (p.method === 'GiftCard') {
+                <label class="flex items-start gap-2 text-sm">
+                  <input type="checkbox" class="mt-1 h-4 w-4" data-testid="refund-cash-out" [ngModel]="cashOut()" (ngModelChange)="cashOut.set($event)" [ngModelOptions]="{ standalone: true }" />
+                  <span>Pay it out in cash instead of back onto the card</span>
+                </label>
+              }
+              @if (pointsNote(o, p); as note) { <p class="text-sm text-ink/80" data-testid="refund-points-note">{{ note }}</p> }
+              @if (holder()) {
+                <p class="text-sm text-ink/80" data-testid="refund-holder-note">You may refund, so nobody else has to approve it. It is recorded with your name.</p>
+              } @else {
+                <div data-testid="refund-authoriser">
+                  <p class="mb-2 text-sm text-ink/80">Refunding money needs a manager or an administrator who may refund. They type their own details for this refund; it is recorded with their name.</p>
+                  <zp-void-authoriser role="manager" [clearSecret]="attempts()" (changed)="authorizer.set($event)" />
+                </div>
+              }
+              <p class="text-sm text-ink/80" data-testid="refund-stock-note">A refund gives money back only. It does not put the goods back in stock: if they come back, add them back on Stock Qty Adjustments.</p>
+              @if (problem()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="refund-problem">{{ problem() }}</p> }
+              <div class="flex justify-end gap-2">
+                <button type="button" class="btn-ghost touch-target" data-testid="refund-back" [disabled]="busy()" (click)="back()">Back</button>
+                <button type="submit" class="btn-primary touch-target" data-testid="refund-submit" [disabled]="!canSubmit(p)">{{ busy() ? 'Refunding...' : 'Refund' }}</button>
+              </div>
+            </form>
+          } @else {
+            <div class="space-y-3">
+              <p class="text-sm" [id]="uid + '-summary'" tabindex="-1" data-testid="refund-summary">Paid <strong>{{ o.amountPaid | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong>@if (o.refundedTotal > 0) {. Refunded so far <strong>{{ o.refundedTotal | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong>}.@if (o.status === 'Refunded') { This bill is fully refunded.}</p>
+              @if (done()) { <p class="sys-alert sys-alert-success" role="status" data-testid="refund-done">{{ done() }}</p> }
+              @if (o.giftCardAmount) {
+                <p class="sys-alert sys-alert-info" role="status" data-testid="refund-gift-sale">Money taken for a gift card that was sold cannot be refunded here. If the card was lost, a manager can cancel it and issue a new one (Gift Cards).</p>
+              } @else if (rows().length === 0) {
+                <p class="text-ink/70" data-testid="refund-no-payments">No payment has been taken on this bill, so there is nothing to refund.</p>
+              } @else {
+                <ul class="space-y-2" data-testid="refund-payments">
+                  @for (r of rows(); track r.payment.id; let i = $index) {
+                    <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink/15 p-3" [attr.data-testid]="'refund-payment-' + i" [attr.data-method]="r.payment.method" [attr.data-left]="r.left">
+                      <div class="min-w-0">
+                        <p class="font-medium">{{ methodName(r.payment) }}</p>
+                        <p class="text-sm text-ink/80">{{ r.payment.amount | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}@if (r.payment.refunded > 0) {, <span [attr.data-testid]="'refund-refunded-' + i">{{ r.payment.refunded | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }} refunded</span>}</p>
+                      </div>
+                      @if (r.left > 0) {
+                        <button type="button" class="btn-outline touch-target" [attr.data-testid]="'refund-open-' + i" [disabled]="!online() || o.status === 'Voided'" (click)="start(r.payment)">Refund</button>
+                      } @else {
+                        <span class="text-sm text-ink/80" [attr.data-testid]="'refund-full-' + i">Fully refunded</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+              <div class="flex justify-end"><button type="button" class="btn-ghost touch-target" data-testid="refund-close" (click)="closed.emit()">Close</button></div>
+            </div>
+          }
+        }
+      </div>
+    </zp-dialog>
+  `
+})
+export class RefundDialogComponent {
+  private static next = 0;
+  protected readonly uid = `zp-refund-${RefundDialogComponent.next++}`;
+
+  private readonly auth = inject(AuthService);
+  private readonly orders = inject(OrdersApi);
+  private readonly shifts = inject(ShiftStore);
+  private readonly sync = inject(SyncAgentService);
+  private readonly injector = inject(Injector);
+  private readonly currency = new CurrencyPipe(inject(LOCALE_ID));
+
+  /** The bill to refund on; null while the dialog is shut. */
+  readonly orderId = input<string | null>(null);
+  readonly closed = output<void>();
+  /** The bill as the server now holds it, after a refund was recorded. */
+  readonly refunded = output<OrderDto>();
+
+  protected readonly order = signal<OrderDto | null>(null);
+  protected readonly loading = signal(false);
+  protected readonly loadError = signal<string | null>(null);
+  private readonly selectedId = signal<string | null>(null);
+  protected readonly amount = signal<number | null>(null);
+  protected readonly reason = signal('');
+  protected readonly cashOut = signal(false);
+  protected readonly authorizer = signal<VoidAuthorizer | null>(null);
+  /** Raised after a refusal so the typed PIN or password is wiped and typed again, never left sitting in the box. */
+  protected readonly attempts = signal(0);
+  protected readonly busy = signal(false);
+  protected readonly problem = signal<string | null>(null);
+  protected readonly done = signal<string | null>(null);
+  private readonly amountTouched = signal(false);
+  private readonly reasonTouched = signal(false);
+  /** Whether the person's shift could be read (the cash goes back out of their drawer: see `shiftWarning`). */
+  private readonly shiftKnown = signal(false);
+  /** One key for one try: kept while the answer may have been lost, renewed once the server has read the request and answered. */
+  private key = '';
+
+  protected readonly online = this.sync.online;
+  protected readonly mayRefund = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
+  protected readonly holder = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_REFUND_PROCESS));
+
+  protected readonly title = computed(() => {
+    const o = this.order();
+    const name = o?.label ?? o?.tableLabel;
+    return o ? `Refund on bill ${o.number}${name ? ` (${name})` : ''}` : 'Refund';
+  });
+
+  /** The money taken on the bill: a payment that failed or is still pending holds none. */
+  protected readonly rows = computed(() => (this.order()?.payments ?? [])
+    .filter((p) => p.status === 'Succeeded' || p.status === 'Reversed')
+    .map((p) => ({ payment: p, left: round2(p.amount - p.refunded) })));
+
+  protected readonly selected = computed(() => {
+    const id = this.selectedId();
+    return id ? this.rows().find((r) => r.payment.id === id)?.payment ?? null : null;
+  });
+
+  protected readonly shiftWarning = computed(() => {
+    const p = this.selected();
+    return !!p && this.leavesDrawer(p) && this.shiftKnown() && this.shifts.current()?.status !== 'Open';
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.orderId();
+      untracked(() => {
+        this.reset();
+        if (id) void this.load(id);
+      });
+    });
+  }
+
+  protected methodName(p: PaymentDto): string {
+    const name = p.method === 'GiftCard' ? 'Gift card' : p.method;
+    return p.isDemo ? `${name} (demonstration)` : name;
+  }
+
+  /** Where the money goes back to, in the words of the phone's sheet where the phone has them. */
+  protected where(p: PaymentDto): string {
+    switch (p.method) {
+      case 'Cash': return 'The cash goes back from your drawer.';
+      case 'Points': return 'The points go back to the customer.';
+      case 'GiftCard': return this.cashOut() ? 'The money is paid out in cash, not put back on the card.' : 'The money goes back onto the gift card.';
+      default:
+        if (p.isDemo) return 'This was a demonstration payment: no money moved, and none will go back.';
+        if (p.provider === 'manual') return `ZestPoint only records the refund and moves no money. Give the money back ${p.method === 'Card' ? 'on your card machine' : p.method === 'Transfer' ? 'by bank transfer' : 'yourself'}.`;
+        return 'The money goes back through the payment provider.';
+    }
+  }
+
+  /** The points a customer earned on the bill go back in proportion to the money refunded (a payment made with points gives those points back instead). */
+  protected pointsNote(o: OrderDto, p: PaymentDto): string | null {
+    return o.customer && (o.pointsEarned ?? 0) > 0 && p.method !== 'Points'
+      ? `The points ${o.customer.name} earned on this bill are taken back in proportion to the money refunded.` : null;
+  }
+
+  protected left(p: PaymentDto): number {
+    return round2(p.amount - p.refunded);
+  }
+
+  private leavesDrawer(p: PaymentDto): boolean {
+    return p.method === 'Cash' || (p.method === 'GiftCard' && this.cashOut());
+  }
+
+  protected amountProblem(p: PaymentDto, currency: string): string | null {
+    if (!this.amountTouched()) return null;
+    const a = this.amount();
+    if (a === null || !(a > 0)) return 'Enter the amount to refund as a number, like 500.';
+    if (round2(a) > this.left(p) + 0.0001) return `At most ${this.money(this.left(p), currency)} can still be refunded on this payment.`;
+    return null;
+  }
+
+  protected reasonProblem(): boolean {
+    return this.reasonTouched() && this.reason().trim().length < 3;
+  }
+
+  protected canSubmit(p: PaymentDto): boolean {
+    const a = this.amount();
+    return this.online() && !this.busy() && a !== null && a > 0 && round2(a) <= this.left(p) + 0.0001
+      && this.reason().trim().length >= 3 && (this.holder() || this.authorizer() !== null);
+  }
+
+  protected amountChanged(value: number | null): void {
+    this.amount.set(value);
+    this.amountTouched.set(true);
+    this.problem.set(null);
+  }
+
+  protected reasonChanged(value: string): void {
+    this.reason.set(value);
+    this.reasonTouched.set(true);
+    this.problem.set(null);
+  }
+
+  protected start(p: PaymentDto): void {
+    this.selectedId.set(p.id);
+    this.amount.set(this.left(p));
+    this.reason.set('');
+    this.cashOut.set(false);
+    this.authorizer.set(null);
+    this.amountTouched.set(false);
+    this.reasonTouched.set(false);
+    this.problem.set(null);
+    this.done.set(null);
+    this.key = this.newKey();
+    afterNextRender(() => document.getElementById(`${this.uid}-reason`)?.focus(), { injector: this.injector });
+    if (p.method === 'Cash' || p.method === 'GiftCard') void this.checkShift();
+  }
+
+  protected back(): void {
+    this.selectedId.set(null);
+    this.problem.set(null);
+    afterNextRender(() => document.getElementById(`${this.uid}-summary`)?.focus(), { injector: this.injector });
+  }
+
+  protected async submit(): Promise<void> {
+    const p = this.selected();
+    const o = this.order();
+    if (!p || !o || !this.canSubmit(p)) return;
+    this.busy.set(true);
+    this.problem.set(null);
+    const sent = round2(this.amount()!);
+    try {
+      const next = await firstValueFrom(this.orders.refund(o.id, p.id, {
+        amount: sent, reason: this.reason().trim(), idempotencyKey: this.key,
+        ...(p.method === 'GiftCard' && this.cashOut() ? { payOutInCash: true } : {}),
+        ...(this.holder() ? {} : { authorizer: this.authorizer() })
+      }));
+      this.order.set(next);
+      this.selectedId.set(null);
+      this.done.set(`Refund of ${this.money(sent, next.currencyCode)} recorded.`);
+      this.authorizer.set(null);
+      this.attempts.update((n) => n + 1);
+      this.refunded.emit(next);
+      afterNextRender(() => document.getElementById(`${this.uid}-summary`)?.focus(), { injector: this.injector });
+    } catch (err) {
+      const e = toApiError(err);
+      if (e.status === 0) {
+        // The answer may have been lost after the server did it: the same key goes again, so a repeat is recorded once.
+        this.problem.set(`${e.message} Trying again is safe: the refund is recorded once.`);
+      } else {
+        this.problem.set(e.message);
+        this.key = this.newKey();   // the server read it and said no: the next try is a new refund
+        void this.reread(o.id);     // somebody else may have refunded in the meantime: the figures shown are read again
+      }
+      this.attempts.update((n) => n + 1);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** An amount written the way the page writes every other one. */
+  private money(amount: number, code: string): string {
+    return this.currency.transform(amount, code, 'symbol-narrow', '1.2-2') ?? String(amount);
+  }
+
+  private newKey(): string {
+    return `refund-${crypto.randomUUID()}`;
+  }
+
+  private reset(): void {
+    this.order.set(null);
+    this.loading.set(false);
+    this.loadError.set(null);
+    this.selectedId.set(null);
+    this.amount.set(null);
+    this.reason.set('');
+    this.cashOut.set(false);
+    this.authorizer.set(null);
+    this.busy.set(false);
+    this.problem.set(null);
+    this.done.set(null);
+    this.amountTouched.set(false);
+    this.reasonTouched.set(false);
+    this.shiftKnown.set(false);
+  }
+
+  private async load(id: string): Promise<void> {
+    this.loading.set(true);
+    try {
+      const o = await firstValueFrom(this.orders.get(id));
+      if (this.orderId() !== id) return;
+      this.order.set(o);
+    } catch (err) {
+      if (this.orderId() !== id) return;
+      this.loadError.set(toApiError(err).message);
+    } finally {
+      if (this.orderId() === id) this.loading.set(false);
+    }
+  }
+
+  /** Reads the bill again without a loading state or an error: what is on screen stays if the read fails. */
+  private async reread(id: string): Promise<void> {
+    try {
+      const o = await firstValueFrom(this.orders.get(id));
+      if (this.orderId() === id) this.order.set(o);
+    } catch { /* what is on screen stays; the sentence above says what the server refused */ }
+  }
+
+  private async checkShift(): Promise<void> {
+    try {
+      await this.shifts.load();
+      this.shiftKnown.set(!this.shifts.waitingToSync());
+    } catch { this.shiftKnown.set(false); }   // a person who may not read shifts is simply not told
+  }
+}

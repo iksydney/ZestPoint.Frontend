@@ -10,7 +10,7 @@ import { CameraScannerComponent, type ScanFeedback } from '../../shared/ui/camer
 import { TourService } from '../../core/tour/tour.service';
 import { GiftCardIssuedComponent } from '../customers/gift-card-issued.component';
 import { TableRequestsComponent } from './table-requests.component';
-import { BarLineState, LocalOrder, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
+import { BarLineState, LocalOrder, OrderDto, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
 import { lineKey, splitEvenly } from '../../core/offline/order-calc';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -26,6 +26,7 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 import { printReceipt } from '../../core/receipt/receipt-render';
 import { tableWording } from '../../core/table-wording';
 import { ReceiptShareComponent, ReceiptViewComponent } from '../../shared/ui/receipt.components';
+import { RefundDialogComponent } from './refund-dialog.component';
 import { VoidAuthoriserComponent } from './void-authoriser.component';
 
 /** One row of the bill: every active line that is the same thing at the same price. Sent lines cannot change; the unsent one carries the rest. */
@@ -80,7 +81,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
  */
 @Component({
     selector: 'zp-pos-billing',
-    imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, DialogComponent, GiftCardIssuedComponent, TableRequestsComponent, StatusBadgeComponent, BranchPickerComponent, SyncStatusComponent, VoidAuthoriserComponent, ReceiptViewComponent, ReceiptShareComponent, CameraScannerComponent, SearchSelectComponent],
+    imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, DialogComponent, GiftCardIssuedComponent, TableRequestsComponent, StatusBadgeComponent, BranchPickerComponent, SyncStatusComponent, VoidAuthoriserComponent, RefundDialogComponent, ReceiptViewComponent, ReceiptShareComponent, CameraScannerComponent, SearchSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -279,7 +280,10 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
               }
             }
             @if (canVoid() && !readOnly() && isOpen() && o.amountPaid === 0 && activeLines().length > 0) { <button type="button" class="btn-ghost col-span-2 text-sm" data-testid="void-bill" (click)="openVoid(null)">Void whole bill</button> }
-            @if (o.status === 'Paid' || o.amountPaid > 0) { <button type="button" class="btn-outline col-span-2" data-testid="receipt" (click)="openReceipt()">Receipt</button> }
+            @if (o.status === 'Paid' || o.amountPaid > 0) {
+              <button type="button" class="btn-outline" [class.col-span-2]="!canRefund()" data-testid="receipt" (click)="openReceipt()">Receipt</button>
+              @if (canRefund()) { <button type="button" class="btn-outline" data-testid="refund-open" (click)="refundFor.set(o.id)">Refund</button> }
+            }
           </div>
         } @else {
           <p class="py-10 text-center text-ink/70">Select a bill, or start a new one.</p>
@@ -687,6 +691,9 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
       } @else { <p class="text-ink/70">{{ receiptError() ?? 'Loading...' }}</p> }
     </zp-dialog>
 
+    <!-- Refund some or all of a payment on a bill that has been paid: who approves it, why, and where the money goes back to -->
+    <zp-refund-dialog [orderId]="refundFor()" (closed)="refundFor.set(null)" (refunded)="refunded($event)" />
+
     <!-- Bar man method: a supervisor or administrator allows payment before the bar has confirmed -->
     <zp-dialog [open]="dialog() === 'unlock'" title="Take payment before the bar confirms" (closed)="dialog.set(null)">
       <form class="space-y-3" (submit)="$event.preventDefault(); submitUnlock()" data-testid="unlock-dialog">
@@ -874,6 +881,16 @@ export class PosBillingComponent implements OnInit {
   protected readonly canEdit = computed(() => this.auth.hasPermission(this.perms.POS_ORDER_EDIT) && this.mine());
   /** Laybys and consignment bills are paid by anyone with the payment right; every other bill by its owner, a supervisor or a manager. */
   protected readonly canPay = computed(() => this.auth.hasPermission(this.perms.POS_PAYMENT_PROCESS) && (this.mine() || !!this.store.current()?.layby || !!this.store.current()?.consignmentSaleId));
+  /**
+   * A paid bill offers Refund to whoever takes payments, on any bill (the server asks only for the right and the branch, not whose bill it is; a person without the refund right has a manager
+   * approve it in the dialog). Not on a bill the server has not seen yet, one that sold a gift card (the server refuses those), or one whose money was all given back.
+   */
+  protected readonly canRefund = computed(() => {
+    const o = this.store.current();
+    return !!o && this.auth.hasPermission(this.perms.POS_PAYMENT_PROCESS) && !o.pendingSync && !o.numberPending && !o.giftCardAmount && o.status !== 'Voided' && o.amountPaid > 0 && o.refundedTotal < o.amountPaid;
+  });
+  /** The bill whose payments are being refunded; null while the dialog is shut. */
+  protected readonly refundFor = signal<string | null>(null);
   protected readonly canDiscount = computed(() => this.auth.hasPermission(this.perms.POS_DISCOUNT_APPLY));
   protected readonly canSplit = computed(() => this.auth.hasPermission(this.perms.POS_TAB_SPLIT) && this.mine());
   protected readonly canVoid = computed(() => this.auth.hasAnyPermission([this.perms.POS_VOID_REQUEST, this.perms.POS_VOID_APPROVE]) && this.mine());
@@ -1709,6 +1726,11 @@ export class PosBillingComponent implements OnInit {
       await this.syncAgent.flush();
       this.receipt.set(await firstValueFrom(this.ordersApi.receipt(o.id)));
     } catch (err) { this.receiptError.set(toApiError(err).message); }
+  }
+
+  /** A refund was recorded: the bill on screen takes the server's figures (and its status, if every payment was given back). */
+  protected async refunded(order: OrderDto): Promise<void> {
+    if (this.store.current()?.id === order.id) await this.store.reload(order.id);
   }
 
   protected async reprint(): Promise<void> {
