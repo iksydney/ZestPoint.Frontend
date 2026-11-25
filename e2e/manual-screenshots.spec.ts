@@ -451,12 +451,14 @@ test.describe('The manual\'s pictures', () => {
     await stage('a bill sent to the kitchen', async () => {
       await openBill('Table 2', 'Birthday party');
       await add('Jollof rice with chicken'); await add('Chocolate cake', 2);
+      await expect(page.getByTestId('send-order')).toBeEnabled();   // a click on a button that is not yet enabled does nothing (FND-181)
       await page.getByTestId('send-order').dispatchEvent('click');
       await expect(page.getByTestId('bar-state-Chocolate cake')).toBeVisible();
     });
     await stage('a bill sent to the kitchen and the bar', async () => {
       await openBill('Table 5', 'Chika');
       await add('Jollof rice with chicken'); await add('Lager', 2);
+      await expect(page.getByTestId('send-order')).toBeEnabled();   // a click on a button that is not yet enabled does nothing (FND-181)
       await page.getByTestId('send-order').dispatchEvent('click');
       await expect(page.getByTestId('bar-state-Lager')).toBeVisible();
     });

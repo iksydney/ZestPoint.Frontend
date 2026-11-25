@@ -12,6 +12,11 @@ import { BranchesApiService } from './staff.services';
  *
  * The list is filtered by what THIS person may use and the choice is this person's, so both belong to the person and not to the company: when
  * anyone else signs in (or out) on the same page they are dropped at once (`SessionScope`), and the next `load()` reads them again.
+ *
+ * It loads itself: the first time anything reads the list, the choice or the branch, for a signed-in person, the list is read (FND-166). Before
+ * that only a screen that called `load()` filled it, so a screen that did not (the Staff screen's Add staff form, Market runs, Production, Store
+ * issues) opened with no branch for a person nothing else had loaded it for. A screen that must wait for the answer (a form that starts with the
+ * branch) still awaits `load()`; every other screen simply reads, and is redrawn when the list arrives.
  */
 @Injectable({ providedIn: 'root' })
 export class BranchContextService {
@@ -25,9 +30,11 @@ export class BranchContextService {
   private loaded: Promise<void> | null = null;
   private loadedFor: string | null = null;
 
-  readonly branches = this._branches.asReadonly();
-  readonly activeId = this._activeId.asReadonly();
-  readonly active = computed(() => this._branches().find((b) => b.id === this._activeId()) ?? null);
+  /** The branches this person may use. Reading it starts the load when it has not been made (see the class comment). */
+  readonly branches = computed(() => { this.loadOnFirstRead(); return this._branches(); });
+  /** The branch the person is working at; null until the list has been read. Reading it starts the load when it has not been made. */
+  readonly activeId = computed(() => { this.loadOnFirstRead(); return this._activeId(); });
+  readonly active = computed(() => this.branches().find((b) => b.id === this.activeId()) ?? null);
 
   constructor() {
     this.scope.register('BranchContextService', () => {
@@ -47,6 +54,16 @@ export class BranchContextService {
       this.loaded = this.fetch(tenantId);
     }
     return this.loaded!;
+  }
+
+  /**
+   * Starts the load for whoever is signed in when nothing has asked for it yet. Called from the signals above, which may be read inside a
+   * `computed` or an effect where signals cannot be written and the request's own interceptors write some (the loading mark), so the load
+   * is begun on the next microtask. Reading the signed-in company here makes a reader that was drawn before sign-in start the load when it arrives.
+   */
+  private loadOnFirstRead(): void {
+    const tenantId = this.auth.tenantId();
+    if (tenantId && this.loadedFor !== tenantId) queueMicrotask(() => void this.load());
   }
 
   select(id: string): void {

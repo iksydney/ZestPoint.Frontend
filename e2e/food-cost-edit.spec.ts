@@ -257,6 +257,49 @@ test.describe('Food cost: single edits', () => {
     await expect(suggested(page, RICE)).toContainText('88.00');
   });
 
+  test('a price that falls exactly half way between two cents is rounded the way the server rounds it (to the even cent), before and after saving (FND-169)', async ({ page }) => {
+    test.slow();
+    await ownerInApp(page);
+    // Cost 0.09 at a target of 40% is 0.225; cost 0.07 is 0.175. The server rounds half to even (0.22 and 0.18); the page used to round half up (0.23 and 0.18).
+    await newItem(page, 'Half cent', '1', '0.09');
+    await newItem(page, 'Odd cent', '1', '0.07');
+    await page.goto('/app/inventory/food-cost');
+    await expect(page.getByTestId('dish-Half cent')).toBeVisible();
+
+    await target(page, 'Half cent').fill('40');
+    await target(page, 'Odd cent').fill('40');
+    await expect(suggested(page, 'Half cent')).toContainText('0.22');
+    await expect(suggested(page, 'Half cent')).not.toContainText('0.23');
+    await expect(suggested(page, 'Odd cent')).toContainText('0.18');
+
+    // Saved, the server's own figure is the one shown: the same.
+    await page.getByTestId('foodcost-save-all').click();
+    await page.getByTestId('confirm-ok').click();
+    await expect(page.getByText('Saved: Half cent, Odd cent.')).toBeVisible();
+    await page.reload();
+    await expect(target(page, 'Half cent')).toHaveValue('40');
+    await expect(suggested(page, 'Half cent')).toContainText('0.22');
+    await expect(suggested(page, 'Odd cent')).toContainText('0.18');
+
+    // With tax in the prices the half way case comes from the tax: cost 1.20 at 40% is 3.00 before tax, 3.225 with 7.5% put back: 3.22.
+    await page.goto('/app/settings/operations');
+    await page.getByTestId('tax-name').fill('VAT');
+    await page.getByTestId('tax-rate').fill('7.5');
+    await page.getByTestId('tax-inclusive').check();
+    await page.getByTestId('settings-save').click();
+    await expect(page.getByTestId('settings-msg')).toHaveText('Saved.');
+    await newItem(page, 'Tax half', '5', '1.2');
+    await page.goto('/app/inventory/food-cost');
+    await target(page, 'Tax half').fill('40');
+    await expect(suggested(page, 'Tax half')).toContainText('3.22');
+    await expect(suggested(page, 'Tax half')).not.toContainText('3.23');
+    await page.getByTestId('dish-save-Tax half').click();
+    await page.getByTestId('confirm-ok').click();
+    await expect(page.getByText('Tax half saved.')).toBeVisible();
+    await page.reload();
+    await expect(suggested(page, 'Tax half')).toContainText('3.22');
+  });
+
   test('a person who may see costs but not set prices sees the figures as plain text, with no boxes and no way to save', async ({ page, browser }) => {
     test.slow();
     const who = await threeDishes(page);

@@ -24,7 +24,12 @@ export const TROUBLESHOOTING: Chapter = {
         ['**Not included in your plan** or **Upgrade required**', 'The company\'s plan does not have that part', 'Ask whoever looks after the subscription'],
         ['A greyed-out button', 'Your role or plan does not allow it', 'The reason is in the tooltip'],
         ['**No access**', 'Your role cannot open that page. For example a store keeper opens the receiving screen, not the order itself.', 'Use the screen your job needs'],
-        ['The company is **locked**', 'The subscription is overdue past its grace period; only **Subscription** (and **Support**, for those who may) works', 'Ask the owner to settle the subscription']
+        ['The company is **locked**', 'The subscription is overdue past its grace period; only **Subscription**, **Support** (for those who may) and this manual (**Help**, **The manual**) work', 'Ask the owner to settle the subscription']
+      ])
+    ]),
+    section('ts-signed-out', 'The sign-in page came up by itself', [
+      table(['What you see', 'Why', 'What to do'], [
+        ['The sign-in page appears while you were working, and what you were looking at is gone', 'Someone else signed in on this same computer, in another window of the same browser, and this window found out. It does not carry on as that person, so nothing of yours is shown to them and nothing of theirs is done in your name. Their own window is not signed out.', 'Sign in again. Changes waiting to be sent from this device are kept, as after any sign-out.']
       ])
     ]),
     section('ts-pay', 'I cannot take payment', [

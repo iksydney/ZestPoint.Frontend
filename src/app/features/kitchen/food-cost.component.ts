@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { priceForTarget } from '../../core/food-cost-price';
 import { FoodCostChange, FoodCostDishDto, FoodCostDto, FoodCostFailure } from '../../core/models/kitchen.model';
 import { FEATURES } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
@@ -206,7 +207,7 @@ export class FoodCostComponent implements OnInit {
     let suggested = d.suggestedPrice;
     if (priceError) percent = null;
     else if (priceChanged && d.costAverage !== null && price > 0) percent = d.costAverage / (price / d.taxFactor) * 100;
-    if (worked && !targetError) suggested = d.costAverage !== null && d.costAverage > 0 ? round2(d.costAverage / (target / 100) * d.taxFactor) : null;
+    if (worked && !targetError) suggested = d.costAverage !== null && d.costAverage > 0 ? priceForTarget(d.costAverage, target, d.taxFactor) : null;   // the server's own sum and rounding (half to even), so the figure shown is the one saved
 
     let change: FoodCostChange | null = null;
     let summary: string | null = null;

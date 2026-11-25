@@ -55,6 +55,8 @@ export const PHONE: Chapter = {
       list(
         'Both the **Waiter** tab and the **Till** tab are held until you start a shift. The rest of the phone opens without one.',
         'The reminder to end your shift after six hours is a floating box shown on any phone screen.',
+        'While the reminder box is open the Back button does nothing; press **Still working** or **End my shift now**.',
+        'A company whose plan has no **Start / End of Day** screen is not asked to start a shift.',
         'A waiter who has no **Till** tab finds a **Your shift** card on the waiter\'s floor, with an **End my shift** button.'
       )
     ]),

@@ -5,7 +5,7 @@ import { Observable, Subject, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiEnvelope } from '../models/api.model';
 import { BarOrderDto, BarOrderNotice, KitchenBoardDto } from '../models/ops.model';
-import { SCREEN_PERMISSIONS } from '../models/rbac.model';
+import { FEATURES, SCREEN_PERMISSIONS } from '../models/rbac.model';
 import { onBarScreen } from '../station-screens';
 import { tableWording } from '../table-wording';
 import { AccessService } from './access.service';
@@ -14,6 +14,7 @@ import { AuthService } from './auth.service';
 import { BranchContextService } from './branch-context.service';
 import { OperationSettingsApi } from './ops.services';
 import { SessionScope } from './session-scope.service';
+import { StationsService } from './stations.service';
 
 /** The `screen` query parameter of the ticket lists: `bar` = the stations shown on Bar Orders, `kitchen` = those shown on the Kitchen Display. */
 export type TicketScreen = 'bar' | 'kitchen';
@@ -166,6 +167,7 @@ export class BarStore {
   private readonly branches = inject(BranchContextService);
   private readonly live = inject(FloorLiveService);
   private readonly scope = inject(SessionScope);
+  private readonly stations = inject(StationsService);
 
   private readonly _enabled = signal(false);
   private readonly _queue = signal<readonly BarOrderDto[]>([]);
@@ -185,12 +187,29 @@ export class BarStore {
 
   /** The company uses the bar man method. */
   readonly enabled = this._enabled.asReadonly();
-  /** UX only: the server re-checks the permission and the plan on every call. */
-  readonly isBarMan = computed(() => this._enabled() && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL)
+  /**
+   * The person works a ticket station that is shown on Bar Orders: the bar side of the method (the floating panel's queue, the bell's count, the prompts).
+   * A person whose stations are all on the Kitchen Display (a cook) is not one: the station list says which screen each is on (`screenInEffect`, `worksHere`),
+   * and the panel for them would be empty (FND-179). Until the list has been read it is not known, so a person who may open Bar Orders is taken to work there:
+   * a tool is never taken away on a guess. UX only: the server re-checks the permission and the plan on every call.
+   */
+  readonly isBarMan = computed(() => this.mayOpenBarOrders() && this.worksAtABarStation());
+  /** The person may open Bar Orders: the right, the plan, and the screen not withheld. */
+  private readonly mayOpenBarOrders = computed(() => this._enabled() && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL)
     && this.access.actionAllowed(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL) && this.access.screenAllowed('pos.bar') && this.auth.accessModeFor('core_pos') === 'full');
+  /** The person may open the Kitchen Display: the same right, the Kitchen display module not locked, and the screen not withheld. */
+  private readonly mayOpenKitchenDisplay = computed(() => this._enabled() && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL)
+    && this.access.actionAllowed(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL) && this.access.screenAllowed('pos.kitchen') && this.auth.accessModeFor(FEATURES.KDS) !== 'locked'
+    && this.auth.accessModeFor('core_pos') !== 'locked');
+  private readonly worksAtABarStation = computed(() => !this.stations.loaded() || this.stations.list().some((s) => s.worksHere && s.screenInEffect === 'BarOrders'));
   readonly isAttendant = computed(() => this._enabled() && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_ORDER_EDIT) && this.auth.accessModeFor('core_pos') !== 'locked');
-  /** A locked workspace keeps only its subscription screens, so nothing of the bar is offered there. */
+  /** A locked workspace keeps only its subscription screens, so nothing of the bar is offered there. The floating button, the bell and the room left for them follow this. */
   readonly active = computed(() => !this.auth.locked() && (this.isBarMan() || this.isAttendant()));
+  /**
+   * The live connection runs, and the lists and the change count are kept up to date, for a person who may open Bar Orders OR the Kitchen Display (or sends orders):
+   * the Kitchen Display follows `changes` too, so it must not depend on Bar Orders being allowed (FND-178). `active` is only what is SHOWN (the button and the bell).
+   */
+  readonly listening = computed(() => !this.auth.locked() && (this.mayOpenBarOrders() || this.mayOpenKitchenDisplay() || this.isAttendant()));
 
   /** Waiting and being prepared at the branch, oldest first. */
   readonly queue = this._queue.asReadonly();
@@ -230,8 +249,8 @@ export class BarStore {
     // Another branch has another bar: forget what was seen and read that branch's orders.
     effect(() => {
       const branch = this.branches.activeId();
-      const active = this.active();
-      untracked(() => { if (active && branch && branch !== this.loadedBranch) void this.refresh(); });
+      const listening = this.listening();
+      untracked(() => { if (listening && branch && branch !== this.loadedBranch) void this.refresh(); });
     }, { allowSignalWrites: true });
 
     // Another person signs in, or nobody: nothing of the previous person stays on screen (the orders they sent and the queue they saw are theirs).
@@ -273,7 +292,7 @@ export class BarStore {
   /** The operations settings screen calls this after saving, so the owner's own device follows the switch at once. */
   setEnabled(enabled: boolean): void {
     this._enabled.set(enabled);
-    if (enabled && this.active()) {
+    if (enabled && this.listening()) {
       this.live.start();
       void this.branches.load().then(() => this.refresh());
     } else if (!enabled) {
@@ -323,7 +342,7 @@ export class BarStore {
 
   private async load(): Promise<void> {
     const branch = this.branches.activeId();
-    if (!branch || !this.active()) return;
+    if (!branch || !this.listening()) return;
     const generation = this.scope.generation;
     if (branch !== this.loadedBranch) {
       this.seenQueue.clear();

@@ -112,6 +112,14 @@ export class AuthService {
             .post<ApiEnvelope<AuthSessionDto>>('/api/v1/auth/refresh', null, { headers: new HttpHeaders(CSRF_HEADERS) })
             .pipe(unwrap())
         );
+        // The cookie is shared by every tab of the browser: if another person signed in in another tab, this renewal is THEIR session. This tab was
+        // open for someone else and shows that person's data, so it is not handed over: it ends here (FND-193, owner's decision 2026-11-24).
+        const current = this._session();
+        if (current && identityOf(session) !== identityOf(current)) {
+          this.clear();   // not `logout`: that would end the other person's session on the server too
+          void this.router.navigate(['/login']);
+          return false;
+        }
         this.adopt(session);
         return true;
       } catch (err) {

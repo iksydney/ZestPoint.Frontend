@@ -14,6 +14,7 @@ async function sellBeans(page: Page, label: string, count: number, pay: boolean)
   await page.getByTestId('nb-label').fill(label);
   await page.getByTestId('nb-create').click();
   for (let i = 0; i < count; i++) await page.getByTestId('product-Demo Canned Beans').click();
+  await expect(page.getByTestId('line-Demo Canned Beans').getByTestId('line-qty')).toHaveValue(String(count));   // the bill shows every tap before Pay is pressed (FND-180)
   if (pay) {
     await page.getByTestId('pay').click();
     await page.getByTestId('pay-confirm').click();

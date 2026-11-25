@@ -30,6 +30,9 @@ async function sendBill(page: Page, label: string, burgers: number) {
   await page.getByTestId('nb-label').fill(label);
   await page.getByTestId('nb-create').click();
   for (let i = 0; i < burgers; i++) await page.getByTestId('product-Burger').click();
+  // The bill shows a tap a moment after it is made: wait until it says how many burgers it holds and Send is enabled (FND-180, FND-181), then press Send.
+  await expect(page.getByTestId('line-Burger').getByTestId('line-qty')).toHaveValue(String(burgers));
+  await expect(page.getByTestId('send-order')).toBeEnabled();
   // The owner is a bar man too, so a new-ticket prompt can float over Send: press it directly.
   await page.getByTestId('send-order').dispatchEvent('click');
   await expect(page.getByTestId('bar-state-Burger')).toHaveText(/waiting at the kitchen|being prepared/);

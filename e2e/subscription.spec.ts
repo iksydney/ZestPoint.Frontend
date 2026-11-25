@@ -117,6 +117,61 @@ test.describe('Subscriptions, entitlements and the platform interface (criteria 
     await operator.context.close();
   });
 
+  test('a company locked for non-payment can still open Help (the manual), and still cannot open any other screen (FND-155)', async ({ page, browser }) => {
+    test.slow();
+    const who = await newCompany(page);
+    await page.goto('/app/staff');
+    await page.getByTestId('add-staff').click();
+    await page.getByTestId('new-name').fill('Cora Cash');
+    await page.getByTestId('new-pin').fill('4826');
+    await page.getByTestId('new-role-cashier').check();
+    await page.getByTestId('create-staff').click();
+    const code = (await page.getByTestId('staff-added-code').innerText()).trim();
+    await page.getByTestId('staff-added-done').click();
+
+    const operator = await newContext(browser);
+    await operatorSignIn(operator.page);
+    await openCompany(operator.page, who.slug);
+    await operator.page.getByTestId('act-restrict').click();
+    await operator.page.getByTestId('action-reason').fill('Payment overdue');
+    await operator.page.getByTestId('action-confirm').click();
+    await expect(operator.page.getByTestId('detail-status')).toHaveText('Restricted');
+    await operator.context.close();
+
+    // The administrator: every other screen still goes to Subscription, but the manual opens, from its address and from the Help menu of the frame.
+    await page.goto('/app/pos');
+    await expect(page).toHaveURL(/\/app\/subscription$/);
+    await page.getByTestId('help-open').click();
+    await page.getByTestId('help-manual').click();
+    await expect(page).toHaveURL(/\/app\/help$/);
+    await expect(page.getByTestId('help-title')).toBeVisible();
+    await page.goto('/app/help/start');
+    await expect(page).toHaveURL(/\/app\/help\/start$/);
+    await expect(page.getByTestId('help-title')).toBeVisible();
+    await page.goto('/app/dashboard');
+    await expect(page).toHaveURL(/\/app\/subscription$/);                                    // a different screen is still locked
+    await page.goto('/app/help');
+    await expect(page).toHaveURL(/\/app\/help$/);
+    await expect(page.getByTestId('account-banner')).toHaveAttribute('data-code', 'restricted');   // and the account banner still says why
+
+    // A colleague who may not manage billing is told the company is restricted on every other screen, and may read the manual.
+    const cashier = await newContext(browser);
+    const c = cashier.page;
+    await c.goto('/login');
+    await c.getByTestId('login-slug').fill(who.slug);
+    await c.getByTestId('mode-pin').click();
+    await c.getByTestId('login-code').fill(code);
+    await c.getByTestId('login-pin').fill('4826');
+    await c.getByTestId('login-submit').click();
+    await expect(c.getByTestId('restricted-page')).toBeVisible();
+    await c.goto('/app/help');
+    await expect(c).toHaveURL(/\/app\/help$/);
+    await expect(c.getByTestId('help-title')).toBeVisible();
+    await c.goto('/app/pos');
+    await expect(c.getByTestId('restricted-page')).toBeVisible();
+    await cashier.context.close();
+  });
+
   test('a module outside the plan shows an upgrade prompt instead of failing silently', async ({ page, browser }) => {
     const who = await newCompany(page);
 

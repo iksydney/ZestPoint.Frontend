@@ -10,7 +10,7 @@ import { CameraScannerComponent, type ScanFeedback } from '../../shared/ui/camer
 import { TourService } from '../../core/tour/tour.service';
 import { GiftCardIssuedComponent } from '../customers/gift-card-issued.component';
 import { TableRequestsComponent } from './table-requests.component';
-import { BarLineState, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
+import { BarLineState, LocalOrder, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
 import { lineKey, splitEvenly } from '../../core/offline/order-calc';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -165,7 +165,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
           <div class="mb-2 flex items-start justify-between gap-2">
             <div>
               <h2 class="font-semibold">{{ o.label ?? 'Bill' }} <span class="text-sm font-normal text-ink/70">{{ o.numberPending ? '(not synced yet)' : '#' + o.number }}</span></h2>
-              <p class="text-xs text-ink/70">{{ o.kind }}@if (o.tableLabel) { , {{ tableWording(o.tableLabel) }} } @if (o.ownerName) { , {{ o.ownerName }} }</p>
+              <p class="text-xs text-ink/70" data-testid="bill-subtitle">{{ billSubtitle(o) }}</p>
               @if (o.layby; as lb) {
                 <p class="mt-1 text-sm font-semibold" data-testid="bill-layby">Layby #{{ lb.number }}@if (lb.status === 'Active') { , due {{ lb.dueDate }}@if (o.amountPaid === 0) { . First payment at least {{ lb.minimumDeposit | currency: store.currency() : 'symbol-narrow' : '1.2-2' }} } } @else { : {{ lb.status.toLowerCase() }} }</p>
                 @if (lb.status === 'Active') { <p class="text-xs text-ink/70">Its items are fixed. Take payments here or on the Laybys screen.</p> }
@@ -419,7 +419,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
 
           <div class="grid gap-3 sm:grid-cols-2">
             @if (!parts().length) {
-              <div><label class="app-label" for="pay-amount">Amount</label><input id="pay-amount" type="number" step="0.01" min="0" class="app-input" data-testid="pay-amount" [ngModel]="payAmount()" (ngModelChange)="payAmount.set(+$event)" /></div>
+              <div><label class="app-label" for="pay-amount">Amount</label><input id="pay-amount" type="number" step="0.01" min="0" class="app-input" data-testid="pay-amount" [ngModel]="payAmount()" (ngModelChange)="setPayAmount(+$event)" /></div>
             }
             <div><label class="app-label" for="pay-tip">Tip (optional)</label><input id="pay-tip" type="number" step="0.01" min="0" class="app-input" data-testid="pay-tip" [ngModel]="payTip()" (ngModelChange)="setPayTip(+$event)" />
               @if (payTip() > 0) { <p class="mt-1 text-xs text-ink/70" data-testid="pay-tip-note">The tip is added to the amount to collect. It is kept for {{ store.current()?.ownerName ?? 'whoever served this bill' }}.</p> }</div>
@@ -1370,6 +1370,21 @@ export class PosBillingComponent implements OnInit {
       this.codeError.set(toApiError(err).message);
       this.codeAuthAttempts.update((n) => n + 1);
     } finally { this.codeBusy.set(false); }
+  }
+
+  /** The line under a bill's title: its kind, its table and who opened it, each only when there is something to say, joined by commas (FND-156). */
+  protected billSubtitle(o: LocalOrder): string {
+    return [o.kind, o.tableLabel ? tableWording(o.tableLabel) : '', o.ownerName ?? ''].filter((part) => part !== '').join(', ');
+  }
+
+  /**
+   * An amount typed in the pay box for a single payment: the cash handed over follows it, as it follows a tip, so the change shown is only what is really owed
+   * (it stayed at the whole balance, showing change that was not owed: FND-101). More cash than the amount can still be typed after, and is change.
+   * The split box is another matter (the owner's decision on FND-101: its parts add up to the balance by themselves) and is not changed here.
+   */
+  protected setPayAmount(amount: number): void {
+    this.payAmount.set(amount);
+    this.tendered.set(amount);
   }
 
   /** A tip is collected with the payment, so the amount to take (and the cash expected) goes up by it. */

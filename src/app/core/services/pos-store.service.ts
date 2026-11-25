@@ -70,6 +70,13 @@ export class PosStore {
   readonly currency = computed(() => this._current()?.currencyCode ?? this._settings()?.currencyCode ?? 'USD');
 
   private branchId: string | null = null;
+  /**
+   * How many changes have been made to each bill on this device. What the server says about a bill is a picture of the bill at the moment it was
+   * read: an answer to a read that began before the latest change is older than the screen, and must not replace it (FND-180). Every read of a bill
+   * notes this number before it asks and drops its answer if the number has gone up since; the change's own sync brings a newer answer.
+   */
+  private readonly edits = new Map<string, number>();
+  private editsOf(orderId: string): number { return this.edits.get(orderId) ?? 0; }
 
   constructor() {
     // When the server confirms changes to an order, take its figures.
@@ -87,6 +94,7 @@ export class PosStore {
     this._current.set(null);
     this._catalogOffline.set(false);
     this.branchId = null;
+    this.edits.clear();
     this.editing = Promise.resolve();
   }
 
@@ -171,18 +179,20 @@ export class PosStore {
 
   async open(id: string): Promise<void> {
     const generation = this.scope.generation;
+    const seen = this.editsOf(id);
     const row = await this.db.orders.get(id);
-    if (!this.scope.isCurrent(generation)) return;
+    if (!this.scope.isCurrent(generation) || this.editsOf(id) !== seen) return;   // changed since the look began: the screen already has the newer bill
     if (row?.dirty) {
       this._current.set(row.order);
       return;
     }
     try {
       const server = fromServer(await firstValueFrom(this.ordersApi.get(id)));
+      if (this.editsOf(id) !== seen) return;   // a change was made while the server was answering: its answer is older than the bill on screen
       await this.save(server, false);
-      if (this.scope.isCurrent(generation)) this._current.set(server);
+      if (this.scope.isCurrent(generation) && this.editsOf(id) === seen) this._current.set(server);
     } catch (err) {
-      if (!this.scope.isCurrent(generation)) return;
+      if (!this.scope.isCurrent(generation) || this.editsOf(id) !== seen) return;
       if (row) this._current.set(row.order);
       else throw toApiError(err);
     }
@@ -194,7 +204,7 @@ export class PosStore {
 
   /** A bill the server made (a gift card sale): it is kept like any bill and made the current one. */
   async openServerBill(server: OrderDto): Promise<void> {
-    await this.adopt(server);
+    await this.adopt(server, this.editsOf(server.id));
     await this.open(server.id);
   }
 
@@ -377,13 +387,14 @@ export class PosStore {
   /** Card / transfer: needs the network and a bill the server already knows. Throws an ApiError with a plain message otherwise. */
   async payOnline(input: { method: PaymentMethod; amount: number; tip: number; token: string | null; customerCode?: string | null; authorizer?: VoidAuthorizer | null; giftCardCode?: string | null; cashTendered?: number | null }): Promise<OrderDto> {
     const o = this.requireEditable();
+    const seen = this.editsOf(o.id);
     await this.ensureSynced(o.id, 'Card, transfer and points payments');
     const body: PayRequest = {
       method: input.method, amount: input.amount, tip: input.tip, cashTendered: input.cashTendered ?? null, token: input.token, customerCode: input.customerCode ?? null, authorizer: input.authorizer ?? null, giftCardCode: input.giftCardCode ?? null, idempotencyKey: `pay-${crypto.randomUUID()}`, rowVersion: null
     };
     try {
       const server = await firstValueFrom(this.ordersApi.pay(o.id, body));
-      await this.adopt(server);
+      await this.adopt(server, seen);
       return server;
     } catch (err) {
       const e = toApiError(err);
@@ -398,10 +409,11 @@ export class PosStore {
   async serverAction(run: (id: string) => Promise<OrderDto>, what: string): Promise<OrderDto> {
     const o = this._current();
     if (!o) throw new Error('Open a bill first.');
+    const seen = this.editsOf(o.id);
     await this.ensureSynced(o.id, what);
     try {
       const server = await run(o.id);
-      await this.adopt(server);
+      await this.adopt(server, seen);
       return server;
     } catch (err) {
       const e = toApiError(err);
@@ -411,8 +423,9 @@ export class PosStore {
   }
 
   async reload(id: string): Promise<void> {
+    const seen = this.editsOf(id);
     try {
-      await this.adopt(await firstValueFrom(this.ordersApi.get(id)));
+      await this.adopt(await firstValueFrom(this.ordersApi.get(id)), seen);
     } catch { /* keep what we have */ }
   }
 
@@ -427,6 +440,7 @@ export class PosStore {
 
   /** Applies a change locally, stores it, and queues the matching operation. */
   private async commit(order: LocalOrder, kind: Parameters<SyncAgentService['enqueue']>[0], payload: unknown, summary: string): Promise<void> {
+    this.edits.set(order.id, this.editsOf(order.id) + 1);   // before anything is awaited: a read that began earlier now knows it is out of date
     const next = { ...order, pendingSync: true };
     const generation = this.scope.generation;
     await this.save(next, true);
@@ -460,12 +474,17 @@ export class PosStore {
     await this.reload(orderId);
   }
 
-  private async adopt(server: OrderDto): Promise<void> {
+  /**
+   * Takes the server's version of a bill. `seen` is the number of changes made to the bill (`edits`) when the question that this answers was
+   * asked: if the bill has been changed on this device since, the answer cannot know about the change and is dropped (the change is on its way to
+   * the server, and its own sync is followed by a read that does). The same when changes are still waiting in the queue.
+   */
+  private async adopt(server: OrderDto, seen: number): Promise<void> {
     const local = fromServer(server);
     const generation = this.scope.generation;
-    if (await this.hasQueued(server.id)) return; // newer local edits are still waiting; the next sync will bring the server's answer
+    if (await this.hasQueued(server.id) || this.editsOf(server.id) !== seen) return; // newer local edits are still waiting; the next sync will bring the server's answer
     await this.save(local, false);
-    if (this.scope.isCurrent(generation) && this._current()?.id === server.id) this._current.set(local);
+    if (this.scope.isCurrent(generation) && this._current()?.id === server.id && this.editsOf(server.id) === seen) this._current.set(local);
     await this.refreshBills();
   }
 }

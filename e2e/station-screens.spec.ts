@@ -55,9 +55,8 @@ async function sendBill(page: Page, label: string, items: string[]): Promise<voi
   await page.getByTestId('nb-label').fill(label);
   await page.getByTestId('nb-create').click();
   for (const item of items) await page.getByTestId(`product-${item}`).click();
-  // The till adds a line on the device first and tells the server a moment later; a Send fired in that moment can be lost (findings FND-180 and FND-181: a person who presses Send again gets
-  // it). Wait for the add to be told, as a person's pause does, so this spec is about the screens and not about that race.
-  await expect(page.getByTestId('sync-pending')).toHaveCount(0, { timeout: 30_000 });
+  // The bill shows a tap a moment after it is made: wait until every item is on it and Send is enabled (FND-180, FND-181), then press Send.
+  for (const item of new Set(items)) await expect(page.getByTestId(`line-${item}`).getByTestId('line-qty')).toHaveValue(String(items.filter((i) => i === item).length));
   // The owner is a bar man too: a new-ticket prompt can float over Send, so it is pressed directly.
   await expect(page.getByTestId('send-order')).toBeEnabled();
   await page.getByTestId('send-order').dispatchEvent('click');

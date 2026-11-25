@@ -41,6 +41,7 @@ export const CASHIER: Chapter = {
         'To pay one bill several ways, choose **Split into 2 parts** (or 3, 4 or 5). Each part has its own way of paying. Type the amount of each as the customer pays it, for example 5,500 cash and 3,000 card. The last part takes whatever is left, so the parts always add up. **Confirm** records them all together, and the receipt lists each one.',
         'Add a **tip** first if the customer leaves one. It belongs to whoever served the bill.'
       ),
+      tip('To take only part of the bill now, type a smaller **Amount**. **Cash handed over** follows the amount, so the change shown is only what is really owed, and the rest stays on the bill for the next payment.'),
       careful('**Card and transfer are recorded, not charged.** The customer pays on your own card machine or by bank transfer. You press confirm only once the money has been paid, and you may type a reference such as the slip number. ZestPoint checks nothing with a bank.'),
       p('A customer can also pay part of a bill with **loyalty points** (if your company has given a point a value) or a **gift card**. See the sections below.'),
       shot('pos-till', 'The till: open bills on the left, products in the middle, the bill on the right.', 'The Point of Sale screen with the list of open bills on the left, the product grid in the middle, and the current bill on the right with its lines, total, and Pay button.')
