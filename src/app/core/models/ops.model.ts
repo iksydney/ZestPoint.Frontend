@@ -3,6 +3,7 @@
  * CatalogModels.cs, InventoryModels.cs); change both together (constitution Article 4). Enums travel as their names.
  */
 import type { IssuedGiftCardDto, OrderGiftCardDto } from './gift-card.model';
+import type { TaxInfoDto } from './tax.model';
 import { PagedResult } from './staff.model';
 
 export type { PagedResult };
@@ -27,9 +28,15 @@ export type AuditStatus = 'Open' | 'Completed';
 // ---- Settings ---------------------------------------------------------------------------------
 
 export interface CompanySettingsDto {
+  /** A mirror of the default rate (its name and percentage now): the fields old clients read. The default rate itself is `defaultTaxRateId` / `defaultTax`. */
   taxName: string;
   taxRatePercent: number;
+  /** Prices include tax unless an item says otherwise (an item's own choice is `pricesIncludeTax` on its card). */
   taxInclusive: boolean;
+  /** The company's default tax rate: what an item with no rate of its own is charged. Sent on a save to choose another; left out, the default stays. */
+  defaultTaxRateId?: string | null;
+  /** The default rate as it is now, with its next change. Read only: a save ignores it. */
+  defaultTax?: TaxInfoDto;
   varianceWarnPercent: number;
   varianceInvestigatePercent: number;
   varianceEscalatePercent: number;
@@ -66,7 +73,7 @@ export interface CompanySettingsDto {
   rowVersion: string;
 }
 
-export type UpdateCompanySettingsRequest = Omit<CompanySettingsDto, 'currencyCode' | 'paymentProvider' | 'paymentProviderIsDemo' | 'barManMethodAvailable'>;
+export type UpdateCompanySettingsRequest = Omit<CompanySettingsDto, 'currencyCode' | 'paymentProvider' | 'paymentProviderIsDemo' | 'barManMethodAvailable' | 'defaultTax'>;
 
 // ---- Catalogue --------------------------------------------------------------------------------
 
@@ -661,7 +668,13 @@ export interface InventoryItemDto {
   printOnInvoice?: boolean;
   editQtyOnSales?: boolean;
   blockDiscount?: boolean;
+  /** The old tick. It is true exactly when the item has the Exempt rate; the card shows the rate (`taxRateId`) and no longer offers the tick. */
   taxExempt?: boolean;
+  /** The item's tax rate from the company's list; null: the company's default rate. */
+  taxRateId?: string | null;
+  taxRateName?: string | null;
+  /** Whether this item's price includes its tax; null: as the company says (Settings). */
+  pricesIncludeTax?: boolean | null;
   pointsValue?: number;
   /** The item's own ledger accounts; null = as its stock group says, else the company's Sales / Stock account. */
   salesAccountId?: string | null;
@@ -758,7 +771,12 @@ export interface SaveInventoryItemRequest {
   printOnInvoice?: boolean;
   editQtyOnSales?: boolean;
   blockDiscount?: boolean;
+  /** The old tick, for clients that do not know rates. The card does not send it: it sends `taxRateId`, which the server believes whatever this says. */
   taxExempt?: boolean;
+  /** Sent on every save of the card. Null: the company's default rate. Left out: the item keeps the rate it has. */
+  taxRateId?: string | null;
+  /** Sent on every save of the card. Null: as the company says. Left out: the item keeps what it has. */
+  pricesIncludeTax?: boolean | null;
   pointsValue?: number;
   /** The item's own ledger accounts; null = as its stock group says, else the company's Sales / Stock account. */
   salesAccountId?: string | null;

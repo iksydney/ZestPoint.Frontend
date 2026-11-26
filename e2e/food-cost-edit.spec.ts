@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
-import { Registered, newContext, registerViaUi, signInViaUi } from './helpers';
+import { Registered, newContext, registerViaUi, setCompanyTax, signInViaUi } from './helpers';
 
 /**
  * Food cost: single edits (owner's decisions, 2026-11-22). A person who may set prices can type a price for a dish, give one dish a food cost target of its own, and edit several dishes
@@ -298,12 +298,7 @@ test.describe('Food cost: single edits', () => {
   test('with tax in the prices, the page follows a typed price the way the server does', async ({ page }) => {
     test.slow();
     await ownerInApp(page);
-    await page.goto('/app/settings/operations');
-    await page.getByTestId('tax-name').fill('VAT');
-    await page.getByTestId('tax-rate').fill('10');
-    await page.getByTestId('tax-inclusive').check();
-    await page.getByTestId('settings-save').click();
-    await expect(page.getByTestId('settings-msg')).toHaveText('Saved.');
+    await setCompanyTax(page, 'VAT', 10, true);
     await newItem(page, RICE, '110', '20');                                                       // 100 without the tax: 20%
     await openFoodCost(page);
     await expect(percent(page, RICE)).toHaveText('20%');
@@ -349,12 +344,7 @@ test.describe('Food cost: single edits', () => {
     await expect(suggested(page, 'Odd cent')).toContainText('0.18');
 
     // With tax in the prices the half way case comes from the tax: cost 1.20 at 40% is 3.00 before tax, 3.225 with 7.5% put back: 3.22.
-    await page.goto('/app/settings/operations');
-    await page.getByTestId('tax-name').fill('VAT');
-    await page.getByTestId('tax-rate').fill('7.5');
-    await page.getByTestId('tax-inclusive').check();
-    await page.getByTestId('settings-save').click();
-    await expect(page.getByTestId('settings-msg')).toHaveText('Saved.');
+    await setCompanyTax(page, 'VAT', 7.5, true);
     await newItem(page, 'Tax half', '5', '1.2');
     await page.goto('/app/inventory/food-cost');
     await target(page, 'Tax half').fill('40');

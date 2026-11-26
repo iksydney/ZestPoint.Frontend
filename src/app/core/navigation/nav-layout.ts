@@ -44,7 +44,7 @@ export const NAV_AREAS: readonly NavArea[] = [
   { key: 'purchasing', label: 'Purchasing', icon: 'truck', blurb: 'Order from suppliers, receive goods and pay for them.', screens: ['purchasing.orders', 'purchasing.receiving', 'purchasing.marketruns', 'purchasing.suppliers', 'purchasing.payments'] },
   { key: 'finance', label: 'Finance', icon: 'wallet', blurb: 'The ledger: accounts, the entries typed by hand, and the entries posted from sales, purchases and stock.', screens: ['ledger.accounts', 'ledger.entries'], setup: ['ledger.lock'] },
   { key: 'head', label: 'Head Office', icon: 'branch', blurb: 'All your branches together: how each is doing side by side, and the prices and menus they share.', screens: [], setup: ['stock.prices'] },
-  { key: 'admin', label: 'Admin', icon: 'settings', blurb: 'People, branches, settings, your brand and your subscription.', screens: ['staff', 'subscription', 'support'], setup: ['branches', 'pos.tables', 'pos.stations', 'pos.printers', 'operations', 'dailysummary', 'messages', 'branding'] }
+  { key: 'admin', label: 'Admin', icon: 'settings', blurb: 'People, branches, tax rates, settings, your brand and your subscription.', screens: ['staff', 'subscription', 'support'], setup: ['branches', 'pos.tables', 'pos.stations', 'pos.printers', 'pos.taxrates', 'operations', 'dailysummary', 'messages', 'branding'] }
 ];
 
 /** Reports that belong to another area than their key prefix suggests. */
@@ -187,11 +187,12 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'ledger.report.statement': 'One account over a period: where each movement came from, and the balance after it.',
 
   'staff': 'The people who work here, their roles and their sign-in.',
-  'branches': 'Your branches and their details. A new branch is shown only to the people you add to it.',
+  'branches': 'Your branches and their details, including how each rounds tax and the bill total. A new branch is shown only to the people you add to it.',
   'pos.tables': 'The tables at each branch. The till offers them and shows which have a bill running.',
   'pos.stations': 'The bar, the kitchen and other places orders are prepared: which items go where, which screen shows each one\'s tickets (Bar Orders or the Kitchen Display), and whether payment and stock wait for them. Who works at each is set on their role.',
+  'pos.taxrates': 'The tax rates you charge: each with the percentage now and any change set for a date, the branches that have a percentage of their own, and which rate is protected. Each item takes one on its stock card.',
   'pos.printers': 'The printers your phones print to: receipts and gift card slips, shift reports, labels, and kitchen and bar tickets for the stations you choose, for each branch or all of them.',
-  'operations': 'Tax, payments, shifts, layby rules and other settings for how you trade.',
+  'operations': 'The default tax rate, payments, shifts, layby rules and other settings for how you trade.',
   'dailysummary': 'Whether the daily summary is sent, at what time, and to whom: staff or anyone with an e-mail address or a number, for every branch or one.',
   'messages': 'What the system has sent to your people in the app, by e-mail, SMS or WhatsApp, whether it arrived, and what is left of the paid messages.',
   'branding': 'Your name, logo and colours, on screen and on receipts.',

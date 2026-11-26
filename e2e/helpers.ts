@@ -156,6 +156,26 @@ export async function openPos(page: Page, float = '0'): Promise<void> {
   await passShiftGate(page, float);
 }
 
+/**
+ * Sets the company's tax the way the old Settings boxes did (the default rate's name and percentage, and whether prices include tax), through the settings call that the old screen and
+ * the old phones still use and that still moves the default rate (backend architecture.md section 69). For the specs that are about something other than the tax screens and need a company
+ * with a tax; the tax screens have their own spec (`tax-rates.spec.ts`). The page must be on a screen of the application (it holds the sign-in).
+ */
+export async function setCompanyTax(page: Page, name: string, percent: number, inclusive = false): Promise<void> {
+  const result = await page.evaluate(async ([n, p, inc]) => {
+    const auth = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'ZestPoint' } });
+    const token = (await auth.json()).result.accessToken as string;
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const current = (await (await fetch('/api/v1/settings/operations', { headers })).json()).result as Record<string, unknown>;
+    // Left out, the default rate stays as it is and the one name and percentage move it, as they always did.
+    const { defaultTaxRateId, defaultTax, ...rest } = current;
+    void defaultTaxRateId; void defaultTax;
+    const response = await fetch('/api/v1/settings/operations', { method: 'PUT', headers, body: JSON.stringify({ ...rest, taxName: n, taxRatePercent: p, taxInclusive: inc }) });
+    return { status: response.status, body: await response.json() };
+  }, [name, percent, inclusive] as const);
+  expect(result.status, JSON.stringify(result.body).slice(0, 300)).toBe(200);
+}
+
 /** WCAG contrast of the words in an element against the colours really behind them (every layer blended). */
 export async function contrastOf(page: Page, selector: string): Promise<number> {
   return page.evaluate((sel) => {

@@ -111,6 +111,7 @@ const TOUR_IN_MANUAL: Readonly<Record<string, { readonly section: string; readon
   'purchasing.marketruns': { section: 'kd-buy', screen: 'Market Runs' },
   'pos.tables': { section: 'fd-tables', screen: 'Tables' },
   'pos.printers': { section: 'fd-stations', screen: 'Printers' },
+  'pos.taxrates': { section: 'fd-tax', screen: 'Tax Rates' },
   'pos.sales': { section: 'cashier-receipt', screen: 'My Sales' },
   'pos.tips': { section: 'owner-money', screen: 'Tips' },
   'pos.laybys': { section: 'cashier-points-cards', screen: 'Laybys' },

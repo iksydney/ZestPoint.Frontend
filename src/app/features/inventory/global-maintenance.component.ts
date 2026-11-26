@@ -2,15 +2,19 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { BulkChangeResultDto, BulkField, BulkStockChangeRequest, StockGroupDto } from '../../core/models/nav-ops.model';
-import { FEATURES } from '../../core/models/rbac.model';
+import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { TaxRateDto } from '../../core/models/tax.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { GlobalStockApi, StockGroupApi } from '../../core/services/nav-ops.services';
+import { TaxRatesApi } from '../../core/services/tax-rates.service';
+import { rateLabel } from '../../core/tax-rates';
 import { ConfirmService, ToastService } from '../../shared/ui/feedback';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { EntitledActionDirective } from '../../shared/directives/entitled-action.directive';
 
-interface FieldSpec { readonly key: BulkField; readonly label: string; readonly kind: 'number' | 'bool' | 'group'; readonly help: string }
+/** `needsItemRight`: a tax change is an item change, so the server also asks for the right to edit items (the property is not offered without it). */
+interface FieldSpec { readonly key: BulkField; readonly label: string; readonly kind: 'number' | 'bool' | 'group' | 'rate' | 'inclusive'; readonly help: string; readonly needsItemRight?: boolean }
 
 const FIELDS: readonly FieldSpec[] = [
   { key: 'group', label: 'Stock group', kind: 'group', help: 'Moves the chosen items into another group. Sales already made keep the group they were sold under.' },
@@ -19,7 +23,9 @@ const FIELDS: readonly FieldSpec[] = [
   { key: 'reorder_quantity', label: 'Reorder quantity', kind: 'number', help: 'How much to order when below the threshold.' },
   { key: 'target_stock', label: 'Target stock', kind: 'number', help: 'Must not be below each item\'s reorder threshold.' },
   { key: 'active', label: 'Active / inactive', kind: 'bool', help: 'Deactivating keeps all history. An item that still has stock on hand cannot be deactivated.' },
-  { key: 'web_store', label: 'Flagged for web store', kind: 'bool', help: 'Only sets the marker; nothing is published.' }
+  { key: 'web_store', label: 'Flagged for web store', kind: 'bool', help: 'Only sets the marker; nothing is published.' },
+  { key: 'tax_rate', label: 'Tax rate', kind: 'rate', needsItemRight: true, help: 'Gives the chosen items one of your tax rates (see Tax Rates), or puts them back on the default rate of the company. Needs the right to edit items.' },
+  { key: 'prices_include_tax', label: 'Prices include tax', kind: 'inclusive', needsItemRight: true, help: 'Says whether the prices of the chosen items already include their tax, or puts them back to what the company says in Settings. Needs the right to edit items.' }
 ];
 
 /**
@@ -39,12 +45,14 @@ const FIELDS: readonly FieldSpec[] = [
 
     <section class="app-card mt-4 grid gap-4 lg:grid-cols-2" aria-label="What to change">
       <div class="space-y-3"><h2 class="font-semibold">1. What to change</h2>
-        <div><label class="app-label" for="g-field">Property</label><select id="g-field" class="app-input" data-testid="global-field" [ngModel]="field()" (ngModelChange)="setField($event)">@for (f of fields; track f.key) { <option [value]="f.key">{{ f.label }}</option> }</select>
+        <div><label class="app-label" for="g-field">Property</label><select id="g-field" class="app-input" data-testid="global-field" [ngModel]="field()" (ngModelChange)="setField($event)">@for (f of fields(); track f.key) { <option [value]="f.key">{{ f.label }}</option> }</select>
           <p class="mt-1 text-xs text-ink/70">{{ spec().help }}</p></div>
         <div><label class="app-label" for="g-value">New value</label>
           @switch (spec().kind) {
             @case ('group') { <zp-search-select inputId="g-value" testId="global-value" emptyLabel="Choose a group..." noun="group" placeholder="Search groups" [options]="groupOptions()" [value]="value()" (valueChange)="value.set($event); dirty()" /> }
             @case ('bool') { <select id="g-value" class="app-input" data-testid="global-value" [ngModel]="value()" (ngModelChange)="value.set($event); dirty()"><option value="">Choose...</option><option value="true">Yes</option><option value="false">No</option></select> }
+            @case ('rate') { <select id="g-value" class="app-input" data-testid="global-value" [ngModel]="value()" (ngModelChange)="value.set($event); dirty()"><option value="">Choose...</option><option value="default">The company's default rate</option>@for (r of activeRates(); track r.id) { <option [value]="r.id">{{ rateText(r) }}</option> }</select> }
+            @case ('inclusive') { <select id="g-value" class="app-input" data-testid="global-value" [ngModel]="value()" (ngModelChange)="value.set($event); dirty()"><option value="">Choose...</option><option value="true">Yes: the price already has the tax in it</option><option value="false">No: the tax is added to the price</option><option value="default">As the company says</option></select> }
             @default { <input id="g-value" type="number" min="0" step="any" class="app-input" data-testid="global-value" [ngModel]="value()" (ngModelChange)="value.set($event === null ? '' : '' + $event); dirty()" /> }
           }</div>
       </div>
@@ -86,7 +94,12 @@ export class GlobalMaintenanceComponent implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
 
-  protected readonly fields = FIELDS;
+  private readonly taxApi = inject(TaxRatesApi);
+  protected readonly rates = signal<readonly TaxRateDto[]>([]);
+  protected readonly activeRates = computed(() => this.rates().filter((r) => r.isActive));
+  protected readonly rateText = rateLabel;
+  /** The properties this person may change: the two tax ones only with the right to edit items. */
+  protected readonly fields = computed(() => FIELDS.filter((f) => !f.needsItemRight || this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_ITEMS_MANAGE)));
   protected readonly field = signal<BulkField>('reorder_level');
   protected readonly value = signal('');
   protected readonly scopeGroup = signal('');
@@ -108,6 +121,7 @@ export class GlobalMaintenanceComponent implements OnInit {
 
   ngOnInit(): void {
     void firstValueFrom(this.groupApi.list(true)).then((g) => this.groups.set(g)).catch(() => undefined);
+    void firstValueFrom(this.taxApi.list()).then((r) => this.rates.set(r)).catch(() => undefined);
   }
 
   protected setField(f: BulkField): void {

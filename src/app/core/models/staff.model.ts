@@ -1,4 +1,5 @@
 /** Staff, roles, branches and audit contracts (ZestPoint.Data/ViewModel/StaffModels.cs). Enums travel as string names. */
+import type { BranchRoundingDto } from './tax.model';
 
 export type MembershipStatus = 'Invited' | 'Active' | 'Deactivated';
 export type CredentialType = 'Pin' | 'Rfid';
@@ -49,6 +50,8 @@ export interface BranchDto {
   readonly timeZoneId: string | null;
   readonly isHeadOffice: boolean;
   readonly isActive: boolean;
+  /** How the branch rounds tax and the bill's total. */
+  readonly rounding?: BranchRoundingDto;
   /** Only on the answer to creating a branch: the people who worked at every branch and now work only at the branches they had. */
   readonly limitedStaff?: readonly LimitedStaffDto[] | null;
 }
@@ -95,6 +98,8 @@ export interface SaveBranchRequest {
   address: string | null;
   timeZoneId: string | null;
   isActive: boolean;
+  /** Left out: the branch keeps its rule (a new branch starts with the standard one). Changing it needs the branches right and that the caller works at the branch. */
+  rounding?: BranchRoundingDto;
 }
 
 export interface StaffListItemDto {

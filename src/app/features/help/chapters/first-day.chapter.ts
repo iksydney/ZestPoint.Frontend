@@ -19,7 +19,7 @@ export const FIRST_DAY: Chapter = {
       table(['#', 'Step', 'Where to click', 'You are done when'], [
         ['1', 'Register your business', '**Register** on the website', 'You are signed in and the set-up wizard opens'],
         ['2', 'Choose your brand', 'The **Brand** step of the wizard', 'Your name, logo and colours show'],
-        ['3', 'Settings: tax, payments, shifts', '**Admin**, **Set-up**, **Settings**', 'Tax and the payment methods are right'],
+        ['3', 'Tax rates and settings: tax, payments, shifts', '**Admin**, **Set-up**, **Tax Rates** and **Settings**', 'The rates you charge exist, the default is chosen and the payment methods are right'],
         ['4', 'Branches', '**Admin**, **Set-up**, **Branches**', 'Every place you trade from is listed'],
         ['5', 'Stations and printers', '**Admin**, **Set-up**, **Preparation Stations** and **Printers**', 'The bar and the kitchen exist'],
         ['6', 'Tables', '**Admin**, **Set-up**, **Tables**', 'Each branch has its tables'],
@@ -58,7 +58,7 @@ export const FIRST_DAY: Chapter = {
     section('fd-settings', '3. Settings: tax, payments and shifts', [
       p('Open **Admin**, then **Set-up**, then **Settings**. Set these before the first bill, because a bill keeps the tax it was opened with.'),
       list(
-        '**Tax:** its name, the rate, and whether prices already include tax. There is one tax setting for the company.',
+        '**Default tax:** the rate an item follows when its stock card gives it none of its own, and whether prices already include tax. The rates themselves are kept on **Tax Rates**, in the next section.',
         '**Discount needing manager approval above (%):** a discount over this needs a supervisor. 0 means anyone who may give discounts can give any.',
         '**Cash, Card, Bank transfer:** the ways of paying you accept. Card and transfer are recorded, not charged.',
         '**Send orders to preparation stations:** tick this if the bar or kitchen prepares what you sell. See step 5.',
@@ -70,9 +70,24 @@ export const FIRST_DAY: Chapter = {
       ),
       tip('To try ZestPoint before you set up for real, press **Load demonstration data** at the bottom of Settings. It adds sample items, stock and a supplier, all named "Demo", and **Remove demonstration data** takes them out again in one click.')
     ]),
+    section('fd-tax', '3b. Tax rates', [
+      p('Open **Admin**, **Set-up**, **Tax Rates**. A **rate** is a name and a percentage, such as VAT 7.5% or Reduced 5%. Every company has two to begin with: **Exempt**, which charges nothing and can never be changed, and a **default rate**, made from the tax you had set up. Add the others you need.'),
+      steps(
+        'Press **Add a rate**, give it a name and a percentage from 0 to 100 (at most four decimals). The percentage starts now. A rate at 0% is yours to use where an item is zero-rated; it is not the same thing as Exempt.',
+        'To change a percentage, press **Change percentage** and choose when it starts: now, or a date and time in your own time zone. The old percentage stays in the history with the date it ended, and a change set for a later date can be cancelled until it starts. **Next change** in the list shows what is coming.',
+        'Press **History** on a rate to see every percentage it has had. There you can also give a branch **its own percentage** for the rate (another state, say) and, later, make it **follow the company again**. You see the branches you work at.',
+        'Press **Edit** to rename a rate or switch it off. A switched-off rate is not offered for new items, and the items that hold it keep it. A rate that no item, bill or refund uses can be **removed**; any other is only switched off.'
+      ),
+      careful('ZestPoint refuses a name that is the same as another rate\'s or looks the same (capitals, a plural, a slipped letter); names with different numbers in them, such as Reduced 5 and Reduced 6, are different. **Exempt** cannot be renamed or changed, and the **default rate** cannot be switched off or removed until you choose another default in **Settings**.'),
+      p('Each item takes one rate on its stock card (**Tax rate**) and says whether its price already includes the tax (**Prices include tax**). The same two choices are the columns **Tax rate** and **Prices include tax** of a file of items, and properties of **Bulk Changes**. On a purchase order, each line\'s tax percentage can be picked from these rates; the percentage on the line is still typed and kept as before. The old tick for tax exempt is gone: the Exempt rate takes its place, and every item that had the tick has it.'),
+      notYet('**Bills do not follow the rates yet.** The rates, the rate you give an item, whether its price includes the tax, a branch\'s own percentage and a branch\'s rounding are all kept, but the till still works out every bill with the company\'s default rate and its choice of whether prices include tax. The one thing it takes from an item is the Exempt rate, which leaves the item untaxed. Receipts still show one tax line, and the reports and the ledger still use one tax figure. A percentage set for a later date is kept and shown, and does not change a bill when it starts.'),
+      shot('tax-rates', 'Tax Rates: each rate with its percentage now, its next change and the branches that charge their own.', 'The Tax Rates screen listing the default rate, Exempt, a zero rate and a reduced rate whose percentage will change on a date, with the history of one rate open and a branch that has its own percentage.')
+    ]),
     section('fd-branches', '4. Branches', [
       p('A branch is a place you trade from: a bar, a restaurant, a shop. Open **Admin**, **Set-up**, **Branches**, press **Add branch**, and give it a name, a code and an address. Staff are given the branches they work at, and what they see follows. Registration made your first one for you, called **Main branch**, at the main location you typed. If you have only one branch, you only need to rename it if you wish.'),
       p('**A new branch is not visible to your staff until you give it to them.** The moment you save a new branch, everyone who worked at "every branch" (except you, the owner, and the person who made the branch) is switched to the branches they had, so they do not see the new one. A window then asks **Who works at** the new branch: you can **add people who already work for you**, or **create a new person for this branch**, as many times as you like, and press **Done**. You can skip it and come back later with the **Staff of this branch** button on the branch\'s row.'),
+      p('Each branch also has a **Rounding** rule, in the same window as its name. It says whether tax is worked out once for each rate on the whole bill or on each line, how tax is rounded (to the nearest with half up, to the nearest with half going to the even one, always down or always up), and whether the bill\'s total is rounded to the nearest 0.05, 0.10, 0.50 or 1.00, and how. The window shows what the rule you chose does to an example. Most branches keep the standard rule, which does not round the total. You can change a branch\'s rounding only if you work at that branch.'),
+      notYet('A branch\'s rounding rule and its own percentages are kept, but no bill follows them yet: see **Tax Rates**, above.'),
       careful('Paying suppliers and setting up printers need a person who works at **every branch**. If an accountant or a regional manager should keep seeing every branch, tick them in the first step of that window, or give them "All branches" later on the Staff screen.'),
       shot('branches', 'Branches and outlets.', 'The Branches and outlets screen listing the demonstration company\'s branches, each with a code and an address, and an Add branch button.')
     ]),
@@ -111,7 +126,8 @@ export const FIRST_DAY: Chapter = {
       p('Open **Stock**, **Items** and press **New stock item**. This opens the **stock card**: the one place for everything about an item. You need an item for what you sell and for what you cook with.'),
       list(
         '**Stock group.** A box you can type in: type part of a group\'s name to find it, or choose **No group**. If the group you want does not exist yet, press **Create a new stock group** under the box (or choose the last entry of the list). A window opens over the card: type the name, choose a **Parent group** and **Prepared at** if you want, and press **Create group**. The new group is chosen for the item at once, and you can pick another afterwards. Only people who may manage stock groups are offered this.',
-        '**Name, group, unit and prices.** The retail price is what the till charges. Nobody can type a different price at the till. The card also has a special price with its dates, an item discount, tax, loyalty points, the ledger accounts and the rules the till follows.',
+        '**Name, group, unit and prices.** The retail price is what the till charges. Nobody can type a different price at the till. The card also has a special price with its dates, an item discount, its tax rate, loyalty points, the ledger accounts and the rules the till follows.',
+        '**Tax rate and Prices include tax.** Choose one of your rates from **Tax Rates** (Exempt is in the list), or leave the box on the company default. Say yes under **Prices include tax** for an item whose price already has its tax in it, or leave it as the company says. A rate that was switched off still shows on an item that holds it, until you change it.',
         '**Last cost per unit.** What you last paid for one unit. Only people who may see costs see this.',
         '**Prepared at.** Leave it as the stock group says (the box names that station in brackets), or pick a station for this one item.',
         '**For things that go off:** **Shelf life (days)** fills the expiry date when stock arrives, and **Warn before expiry (days)** says how early to warn.',
@@ -123,7 +139,7 @@ export const FIRST_DAY: Chapter = {
       careful('Creating an item adds no stock. A new item starts with none. Stock comes in through receiving, an adjustment, a stock take or an opening quantity.'),
       tip('A long list is shown 200 items at a time: use **Previous page** and **Next page** under it, or search. On an item\'s card, **Previous** and **Next** walk the whole list, over the page edges too.'),
       tip('A box that asks you to choose a stock item (on Adjustments, Labels, Stock Take, a recipe, a purchase order line and others) finds it as you type: part of its name, its part number or its barcode. With nothing typed it lists only the first few, however many items you have.'),
-      tip('Adding many items? Press **Add many from a file**, download the template, fill it in a spreadsheet and choose the file. It is checked first: every problem is listed by row, and nothing is added until the file is right. The file can carry an **Opening quantity** for each item.'),
+      tip('Adding many items? Press **Add many from a file**, download the template, fill it in a spreadsheet and choose the file. It is checked first: every problem is listed by row, and nothing is added until the file is right. The file can carry an **Opening quantity** for each item, the name of a **Tax rate** (such as Exempt; empty means the default rate) and whether **Prices include tax** (yes or no; empty means as the company says). An older file with a **Tax exempt** column still works: yes means the Exempt rate.'),
       shot('items-list', 'Items: search, add, import and edit.', 'The Items screen listing demonstration items with their groups, prices and units, with a search box, a New stock item button and an Add many from a file button.'),
       shot('stock-card', 'The stock card, Details tab, with the shelf life and portions per batch for a cake.', 'The stock card of a chocolate cake, showing its name, group, prices, and the fields for shelf life, warning before expiry and portions per batch.')
     ]),

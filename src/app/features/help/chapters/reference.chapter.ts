@@ -1,4 +1,4 @@
-import { Chapter, careful, list, p, section, table, tip } from '../manual.types';
+import { Chapter, careful, list, notYet, p, section, table, tip } from '../manual.types';
 
 /**
  * What ZestPoint does not do yet (every line is from the findings and architecture notes of the three repositories: Hard stop 9, never claim what
@@ -16,7 +16,7 @@ export const NOT_YET: Chapter = {
     section('ny-money', 'Money and the books', [
       list(
         '**Card and bank transfer are recorded, not charged.** ZestPoint talks to no bank, card machine or payment provider. The customer pays on your own card machine or by transfer, and the cashier confirms it. A refund is recorded the same way.',
-        '**One tax setting for the company:** one name, one rate, inclusive or exclusive. An item can be marked tax exempt, but per-item rates are not there.',
+        '**Bills do not follow the rates yet.** The rates, the rate you give an item, whether its price includes the tax, a branch\'s own percentage and a branch\'s rounding are all kept, but the till still works out every bill with the company\'s default rate and its choice of whether prices include tax. The one thing it takes from an item is the Exempt rate, which leaves the item untaxed. Receipts still show one tax line, and the reports and the ledger still use one tax figure. A percentage set for a later date is kept and shown, and does not change a bill when it starts.',
         '**No exchange rates.** The Multi-Currency Report shows each currency as it is and does not convert one into another.',
         '**The Balance Sheet is management accounts, not audited statements.** It has one **Profit since the books began** line: there is no year-end close, no comparison with an earlier year and no tax return.',
         '**A refund is posted whole.** It goes to **Refunds given** for the full amount, not split into the goods, the tax and the tip, so **Tax collected** and **Tips owed** do not fall when a bill is refunded.',
@@ -104,6 +104,8 @@ export const GLOSSARY: Chapter = {
         ['**Bin**', 'A place stock is kept: a shelf, a cage, a cellar. A **high-security** bin needs a second person to confirm goods going in. A station can have a bin of its own.'],
         ['**Branch**', 'A place you trade from.'],
         ['**Bump**', 'Press **Bump: ready** on the kitchen display to say an order is ready.'],
+        ['**Default rate**', 'The tax rate an item follows when its stock card gives it none of its own. It is chosen in **Settings**, and cannot be switched off or removed.'],
+        ['**Exempt**', 'The tax rate every company has: nothing is charged on an item that holds it, and it can never be changed. It is not the same as a rate you set at 0%.'],
         ['**Float**', 'The cash you start a shift with.'],
         ['**Food cost %**', 'What a dish costs, as a share of its price without tax.'],
         ['**Goods without an order**', 'Goods that arrived with no purchase order, booked in one step.'],
@@ -125,10 +127,12 @@ export const GLOSSARY: Chapter = {
         ['**Post**', 'Send a purchase order to an approver. You cannot edit it afterwards.'],
         ['**Prep list**', 'What to prepare today.'],
         ['**Production**', 'Recording a batch the kitchen made.'],
+        ['**Rate (tax)**', 'A name and a percentage, such as VAT 7.5%. A percentage changes from a date you choose, and the old one stays in the history. Rates are kept on **Tax Rates**.'],
         ['**Recipe**', 'What one sale of a dish uses from stock.'],
         ['**Refund**', 'Giving back part or all of one payment of a paid bill. It needs a reason, a connection and, unless your own role holds the refund right, a manager who may refund typing their own staff code and PIN. It is recorded.'],
         ['**Right**', 'One thing a role may do, such as taking payment. A role is a set of rights.'],
         ['**Role**', 'A named set of rights given to people, such as Cashier.'],
+        ['**Rounding**', 'How a branch rounds tax (on the whole bill or on each line) and the bill\'s total (to the nearest 0.05, 0.10, 0.50 or 1.00). It is set for each branch on **Branches**.'],
         ['**Second key**', 'A second person\'s confirmation before goods in a secure bin count as stock.'],
         ['**Server**', 'The computer that runs ZestPoint for everyone. The website and the phone app talk to it, and it decides prices, totals and who may do what.'],
         ['**Shift**', 'One person\'s working period at a till, from a counted float to a counted drawer. Everyone who sells or takes orders starts one when they open the Point of Sale.'],
@@ -159,6 +163,10 @@ export const FAQ: Chapter = {
   sections: [
     section('faq-prices', 'Can I change a price at the till?', [
       p('No. Nobody can. The price is the one on the item\'s stock card. To change it, change the stock card (or **Prices and Menus**, for a branch, or type the new price on **Kitchen**, **Food Cost**, for a dish). A discount is given with the discount button, within the limit, by someone who may.')
+    ]),
+    section('faq-tax', 'How do I charge a different tax on one item?', [
+      p('Add the rate on **Admin**, **Set-up**, **Tax Rates**, then open the item\'s stock card and choose it in **Tax rate**. For an item whose price already includes its tax, say yes under **Prices include tax**.'),
+      notYet('Today the till still works out every bill with the company\'s default rate, except that an item with the Exempt rate is left untaxed. See **What ZestPoint does not do yet**.')
     ]),
     section('faq-card', 'A customer paid by card. Did ZestPoint charge it?', [
       p('No. ZestPoint records that the customer paid. The money moves on your own card machine or by bank transfer, and the cashier confirms it. Check it against your card machine or bank statement.')

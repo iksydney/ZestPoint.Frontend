@@ -1,9 +1,9 @@
 import { Page, expect, test } from '@playwright/test';
-import { choose, PNG, registerViaUi, openPos } from './helpers';
+import { choose, PNG, registerViaUi, openPos, setCompanyTax } from './helpers';
 
 /**
  * The Stock Card: the one card to add or change a stock item, opened from Add / Modify Stock and from "Add SKU" on a purchase order.
- * Its sale rules (special price, minimum price, tax exempt, no discount, whole units) are followed by the till and enforced by the server.
+ * Its sale rules (special price, minimum price, the Exempt tax rate, no discount, whole units) are followed by the till and enforced by the server.
  */
 
 async function ownerInApp(page: Page) {
@@ -66,7 +66,7 @@ test.describe('Stock card', () => {
 
     await page.getByTestId('item-block-fractions').check();
     await page.getByTestId('item-block-discount').check();
-    await page.getByTestId('item-tax').selectOption('exempt');
+    await page.getByTestId('item-tax').selectOption({ label: 'Exempt' });
     await page.getByTestId('item-points').fill('5');
     await choose(page, 'item-sales-ac', '4000 Sales');      // accounts come from the ledger's list now
     await choose(page, 'item-purchase-ac', '1200 Stock');
@@ -93,7 +93,7 @@ test.describe('Stock card', () => {
     await expect(page.getByTestId('item-block-fractions')).toBeChecked();
     await expect(page.getByTestId('item-block-discount')).toBeChecked();
     await expect(page.getByTestId('item-edit-qty')).toHaveCount(0);                      // every item has a quantity box at the till now
-    await expect(page.getByTestId('item-tax')).toHaveValue('exempt');
+    await expect(page.getByTestId('item-tax').locator('option:checked')).toHaveText('Exempt');
     await expect(page.getByTestId('item-points')).toHaveValue('5');
     await expect(page.getByTestId('item-sales-ac')).toHaveValue('4000 Sales');
     await expect(page.getByTestId('item-prompt')).toHaveValue('Offer the cable too');
@@ -192,11 +192,7 @@ test.describe('Stock card', () => {
 
   test('the till sells at the special price, shows what is tax free, and refuses what the card forbids', async ({ page }) => {
     await ownerInApp(page);
-    await page.goto('/app/settings/operations');
-    await page.getByTestId('tax-name').fill('VAT');
-    await page.getByTestId('tax-rate').fill('10');
-    await page.getByTestId('settings-save').click();
-    await expect(page.getByTestId('settings-msg')).toHaveText('Saved.');
+    await setCompanyTax(page, 'VAT', 10);
 
     await page.goto('/app/inventory/items');
     // Bread: tax exempt, on special at 800 (normally 1,000), no discount allowed.
@@ -206,7 +202,7 @@ test.describe('Stock card', () => {
     await page.getByTestId('item-special').fill('800');
     await page.getByTestId('item-special-from').fill(localDateTime(-1));
     await page.getByTestId('item-special-to').fill(localDateTime(1));
-    await page.getByTestId('item-tax').selectOption('exempt');
+    await page.getByTestId('item-tax').selectOption({ label: 'Exempt' });
     await page.getByTestId('item-block-discount').check();
     await page.getByTestId('item-save').click();
     await expect(page.getByTestId('item-Bread')).toBeVisible();
@@ -242,7 +238,7 @@ test.describe('Stock card', () => {
     await page.getByTestId('item-name').fill('Lager');
     await page.getByTestId('item-barcode').fill('6001000000017');
     await page.getByTestId('item-price').fill('1000');
-    await page.getByTestId('item-tax').selectOption('exempt');
+    await page.getByTestId('item-tax').selectOption({ label: 'Exempt' });
     // Units need a saved item: the tab saves the new item by itself and opens, with the card still on screen.
     await page.getByTestId('sc-tab-units').click();
     await expect(page.getByTestId('stock-card-title')).toHaveText('Stock card: Lager');
@@ -298,18 +294,14 @@ test.describe('Stock card', () => {
 
   test('a package is built on the Package content tab and the till sells it for the total of its contents, taxing only the taxable part', async ({ page }) => {
     await ownerInApp(page);
-    await page.goto('/app/settings/operations');
-    await page.getByTestId('tax-name').fill('VAT');
-    await page.getByTestId('tax-rate').fill('10');
-    await page.getByTestId('settings-save').click();
-    await expect(page.getByTestId('settings-msg')).toHaveText('Saved.');
+    await setCompanyTax(page, 'VAT', 10);
 
     await page.goto('/app/inventory/items');
     for (const [name, price, exempt] of [['Wine', '3000', false], ['Chocolate', '500', true], ['Ribbon', '', false], ['Gift hamper', '', false]] as const) {
       await page.getByTestId('item-new').click();
       await page.getByTestId('item-name').fill(name);
       if (price) await page.getByTestId('item-price').fill(price);
-      if (exempt) await page.getByTestId('item-tax').selectOption('exempt');
+      if (exempt) await page.getByTestId('item-tax').selectOption({ label: 'Exempt' });
       await page.getByTestId('item-save').click();
       await expect(page.getByTestId('item-' + name)).toBeVisible();
     }

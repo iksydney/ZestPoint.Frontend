@@ -252,7 +252,7 @@ export const ACCOUNTANT: Chapter = {
       p('Reports can be exported to a file (a CSV that a spreadsheet opens) and printed, if your role allows it. Export is recorded in the activity log.')
     ]),
     section('acc-limits', 'What to know about the figures', [
-      notYet('There is **one tax setting** for the company: one name, one rate, inclusive or exclusive. Per-product tax rates are not there yet, apart from marking an item exempt.'),
+      notYet('Tax is kept as a list of rates on **Tax Rates**, but **bills, receipts, the reports and the ledger do not follow them yet**: the till works out every bill with the company\'s default rate, and the reports and the ledger use one tax figure. Only an item with the Exempt rate is left untaxed. See **Your first day**, **Tax rates**.'),
       notYet('The **Multi-Currency Report** shows sales and payments in each currency and uses no exchange rates: it does not convert one currency into another.'),
       notYet('The **Balance Sheet** is management accounts, not audited statements. It has one **Profit since the books began** line: ZestPoint does not close a year, compare with an earlier year, write notes or work out a tax return.'),
       notYet('A refund is posted to **Refunds given** for the whole amount. It is not yet split into the goods, the tax and the tip, so **Tax collected** and **Tips owed** do not fall when a bill is refunded.'),

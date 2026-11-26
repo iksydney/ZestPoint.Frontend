@@ -45,7 +45,7 @@ export const START: Chapter = {
         ['**Purchasing**', 'Order from suppliers, receive goods and pay for them', 'Purchase Orders, Goods Receiving, Market Runs, Suppliers, Supplier Payments'],
         ['**Finance**', 'The ledger: accounts, entries typed by hand, and the entries posted from sales, purchases and stock', 'Chart of Accounts, Entries; Period Lock under Set-up'],
         ['**Head Office**', 'All your branches together: side by side, and the prices and menus they share', 'Reports (overview, comparison, loss prevention); Prices and Menus under Set-up'],
-        ['**Admin**', 'People, branches, settings, your brand and your subscription', 'Staff, Subscription, Support; under Set-up: Branches, Tables, Preparation Stations, Printers, Settings, Daily Summary Set-up, Messages, Branding']
+        ['**Admin**', 'People, branches, tax rates, settings, your brand and your subscription', 'Staff, Subscription, Support; under Set-up: Branches, Tables, Preparation Stations, Printers, Tax Rates, Settings, Daily Summary Set-up, Messages, Branding']
       ]),
       shot('dashboard', 'The Dashboard, with the menu on the left. The speech-bubble button at the top is the bell, where ZestPoint tells you things.', 'The ZestPoint dashboard for a demonstration lounge: the menu of areas on the left, the bell and Help at the top, and shortcut tiles for what the person uses most.')
     ]),

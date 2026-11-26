@@ -9,6 +9,7 @@ import {
   AnalyseDto, BinDto, DOCUMENT_TYPES, PurchaseDocumentType, STATUS_TEXT, SaveWorkstationOrderRequest, SupplierStandingDto, WorkstationLineRequest, WorkstationOrderDto
 } from '../../core/models/purchasing.model';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { TaxRateDto } from '../../core/models/tax.model';
 import { lineAmounts, quantityFromPacks, round2, sumLines } from '../../core/purchase-math';
 import { ApiError, toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -16,6 +17,8 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { PurchasingApi } from '../../core/services/nav-ops.services';
 import { InventoryApi, OperationSettingsApi } from '../../core/services/ops.services';
 import { BinApi, PurchasingWorkstationApi, ReceivingApi } from '../../core/services/purchasing.services';
+import { TaxRatesApi } from '../../core/services/tax-rates.service';
+import { percentText, purchaseTaxPercent, rateMatching, ratePercentAt } from '../../core/tax-rates';
 import { CameraScannerComponent, type ScanFeedback } from '../../shared/ui/camera-scanner.component';
 import { ConfirmService, DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
@@ -206,7 +209,7 @@ interface DirectLine { key: string; name: string; qty: number; binId: string | n
           <table class="w-full min-w-[60rem] text-left" data-testid="po-lines">
             <thead><tr class="bg-ink/10 font-data text-[11px] uppercase tracking-wider text-ink/70">
               <th class="w-8 px-2 py-2"></th><th class="w-8 px-2 py-2 text-center">#</th><th class="w-32 px-2 py-2">Part / SKU</th><th class="px-2 py-2">Item details &amp; category</th><th class="w-32 px-2 py-2">{{ type() === 'VendorReturn' ? 'From bin' : 'Bin / loc' }}</th>
-              <th class="w-32 px-2 py-2 text-right">Quantity</th><th class="w-24 px-2 py-2 text-right">Cost</th><th class="w-20 px-2 py-2 text-right">Disc %</th><th class="w-28 px-2 py-2 text-center">Expiry</th><th class="w-24 px-2 py-2 text-right">Tax %</th><th class="w-28 px-2 py-2 text-right">Total</th></tr></thead>
+              <th class="w-32 px-2 py-2 text-right">Quantity</th><th class="w-24 px-2 py-2 text-right">Cost</th><th class="w-20 px-2 py-2 text-right">Disc %</th><th class="w-28 px-2 py-2 text-center">Expiry</th><th class="w-36 px-2 py-2 text-right">Tax %</th><th class="w-28 px-2 py-2 text-right">Total</th></tr></thead>
             <tbody class="divide-y divide-ink/10 text-sm">
               @for (l of lines(); track l.key; let i = $index) {
                 @let r = results()[i];
@@ -226,6 +229,12 @@ interface DirectLine { key: string; name: string; qty: number; binId: string | n
                   <td class="px-2 py-2"><input type="number" min="0" max="100" step="any" class="po-cell" [attr.aria-label]="'Discount percent of ' + l.name" [attr.data-testid]="'line-disc-' + i" [disabled]="!editable() || type() === 'StockTransfer'" [ngModel]="l.disc" (ngModelChange)="patchLine(l.key, { disc: +$event })" /></td>
                   <td class="px-2 py-2"><input type="date" class="w-full rounded bg-canvas px-1 py-1 font-data text-[11px] focus:outline-none focus:ring-1 focus:ring-primary" [attr.aria-label]="'Expiry of ' + l.name" [disabled]="!editable() || type() === 'VendorReturn'" [ngModel]="l.expiry" (ngModelChange)="patchLine(l.key, { expiry: $event })" /></td>
                   <td class="px-2 py-2"><input type="number" min="0" max="100" step="any" class="po-cell" [attr.aria-label]="'Tax percent of ' + l.name" [attr.data-testid]="'line-tax-' + i" [disabled]="!editable() || type() === 'StockTransfer'" [ngModel]="l.tax" (ngModelChange)="patchLine(l.key, { tax: +$event })" />
+                    @if (editable() && type() !== 'StockTransfer' && taxChoices().length) {
+                      <select class="po-cell mt-1 text-[11px]" [attr.aria-label]="'Tax rate of ' + l.name" [attr.data-testid]="'line-tax-rate-' + i" [ngModel]="matchingRate(l.tax)" (ngModelChange)="pickRate(l.key, $event)">
+                        <option value="">Own percentage</option>
+                        @for (c of taxChoices(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
+                      </select>
+                    }
                     <span class="mt-1 block text-right font-data text-[10px] text-ink/60">{{ r.tax | number: '1.2-2' }}</span></td>
                   <td class="px-2 py-2 text-right font-data text-sm font-bold text-success" [attr.data-testid]="'line-total-' + i">{{ r.total | number: '1.2-2' }}</td>
                 </tr>
@@ -408,6 +417,15 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
   protected readonly standing = signal<SupplierStandingDto | null>(null);
   protected readonly analysis = signal<AnalyseDto | null>(null);
   protected readonly defaultTax = signal(0);
+  private readonly taxApi = inject(TaxRatesApi);
+  /** The company's tax rates, offered on each line as a quick pick. The percentage on the line is still typed and stored as it always was: the tax a supplier charged is not always the tax the shop charges. */
+  private readonly rates = signal<readonly TaxRateDto[]>([]);
+  protected readonly taxChoices = computed(() => this.rates().filter((r) => r.isActive).map((r) => ({ id: r.id, label: r.isExempt ? 'Exempt (0%)' : `${r.name} ${percentText(ratePercentAt(r, this.branchId() || null))}` })));
+  protected matchingRate(percent: number): string { return rateMatching(this.rates(), percent, this.branchId() || null)?.id ?? ''; }
+  protected pickRate(key: string, id: string): void {
+    const r = this.rates().find((x) => x.id === id);
+    if (r) this.patchLine(key, { tax: ratePercentAt(r, this.branchId() || null) });
+  }
   protected readonly taxName = signal('Tax');
 
   protected readonly loading = signal(false);
@@ -507,9 +525,10 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
     await this.branches.load();
     try {
       const s = await firstValueFrom(this.settings.get());
-      this.defaultTax.set(s.taxRatePercent);
-      this.taxName.set(s.taxName || 'Tax');
+      this.defaultTax.set(s.defaultTax?.percent ?? s.taxRatePercent);
+      this.taxName.set(s.defaultTax?.name || s.taxName || 'Tax');
     } catch { /* the buyer may not see company settings: tax defaults to 0 and can be typed on each line */ }
+    void firstValueFrom(this.taxApi.list()).then((r) => this.rates.set(r)).catch(() => undefined);   // without the list the box is simply not offered: the percentage is typed. Not awaited: the screen opens as fast as it always did
 
     const id = this.route.snapshot.paramMap.get('id');
     if (id && id !== 'new') {
@@ -703,7 +722,7 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
     const packSize = item.purchaseUnitSize ?? null;
     const vm: LineVm = {
       key: crypto.randomUUID(), itemId: item.id, name: item.name, sku: item.sku, barcode: item.barcode, group: item.groupName, unit: item.baseUnit, qty: packSize ?? 1, cost: this.type() === 'StockTransfer' ? 0 : (item.lastPurchaseCost ?? item.averageCost ?? 0),
-      disc: 0, tax: this.type() === 'StockTransfer' ? 0 : this.defaultTax(), expiry: '', binId: null, note: '', packName: item.purchaseUnitName, packSize, packCount: packSize ? 1 : null, onHand: item.onHand, lastCost: item.lastPurchaseCost ?? null,
+      disc: 0, tax: this.type() === 'StockTransfer' ? 0 : (purchaseTaxPercent(this.rates(), item.taxRateId, this.branchId() || null) ?? this.defaultTax()), expiry: '', binId: null, note: '', packName: item.purchaseUnitName, packSize, packCount: packSize ? 1 : null, onHand: item.onHand, lastCost: item.lastPurchaseCost ?? null,
       defaultBin: null, tracksBatches: item.tracksBatches, tracksSerials: item.tracksSerials, selected: false
     };
     this.lines.update((ls) => [...ls, vm]);

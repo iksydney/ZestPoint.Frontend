@@ -248,7 +248,7 @@ export interface RecordCountsRequest { lines: { inventoryItemId: string; counted
 
 // ---- Global maintenance ------------------------------------------------------------------------
 
-export type BulkField = 'group' | 'reorder_level' | 'minimum_level' | 'reorder_quantity' | 'target_stock' | 'active' | 'web_store';
+export type BulkField = 'group' | 'reorder_level' | 'minimum_level' | 'reorder_quantity' | 'target_stock' | 'active' | 'web_store' | 'tax_rate' | 'prices_include_tax';
 
 export interface BulkStockChangeRequest {
   field: BulkField; value: string; groupId: string | null; search: string | null; itemIds: string[] | null; activeOnly: boolean | null; expectedCount: number | null; reason: string | null;

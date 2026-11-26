@@ -7,8 +7,11 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { DialogComponent } from '../../shared/ui/feedback';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 
-/** The columns of an items file: the heading people see, the field it fills, and the other headings that mean the same. */
-const COLUMNS: readonly { head: string; field: string; also: readonly string[]; hint: string }[] = [
+/**
+ * The columns of an items file: the heading people see, the field it fills, and the other headings that mean the same. A `legacy` column is still understood in a file people already have, but the
+ * template and the list of columns no longer offer it: "Tax exempt" became the Exempt rate (the Tax rate column).
+ */
+const COLUMNS: readonly { head: string; field: string; also: readonly string[]; hint: string; legacy?: boolean }[] = [
   { head: 'Name', field: 'name', also: ['item', 'item name', 'product', 'description of goods'], hint: 'Required' },
   { head: 'SKU', field: 'sku', also: ['part number', 'code', 'item code'], hint: 'Your own code for the item' },
   { head: 'Barcode', field: 'barcode', also: ['ean', 'upc'], hint: '' },
@@ -19,11 +22,16 @@ const COLUMNS: readonly { head: string; field: string; also: readonly string[]; 
   { head: 'Cost', field: 'cost', also: ['cost price', 'unit cost'], hint: '' },
   { head: 'Minimum level', field: 'minimumLevel', also: ['minimum', 'min level'], hint: '' },
   { head: 'Reorder level', field: 'reorderLevel', also: ['reorder', 're-order level'], hint: '' },
-  { head: 'Tax exempt', field: 'taxExempt', also: ['no tax'], hint: 'yes or no' },
+  { head: 'Tax rate', field: 'taxRate', also: ['vat rate'], hint: 'The name of a rate on Tax Rates, such as Exempt. Empty: the default rate of the company' },
+  { head: 'Prices include tax', field: 'pricesIncludeTax', also: ['price includes tax'], hint: 'yes or no. Empty: as the company says in Settings' },
+  { head: 'Tax exempt', field: 'taxExempt', also: ['no tax'], hint: 'yes means the Exempt rate (the old column; use Tax rate instead)', legacy: true },
   { head: 'Discount %', field: 'discountPercent', also: ['discount', 'discount percent'], hint: '0 to 100' },
   { head: 'Opening quantity', field: 'openingQuantity', also: ['opening stock', 'quantity', 'qty', 'stock'], hint: 'Stock you already hold' },
   { head: 'Description', field: 'description', also: ['other details', 'notes'], hint: '' }
 ];
+
+/** What the template and the list of columns offer. */
+const OFFERED = COLUMNS.filter((c) => !c.legacy);
 
 type Row = Record<string, string>;
 interface ImportResult { rows: number; imported: boolean; withOpeningStock: number; newGroups: string[]; errors: { row: number; column: string; message: string }[] }
@@ -74,7 +82,7 @@ export function parseCsv(text: string): string[][] {
             <p>Download the template, open it in Excel or Google Sheets, and put one item on each row. Only <strong>Name</strong> is required.</p>
             <button type="button" class="btn-outline mt-1" data-testid="import-template" (click)="template()">Download the template (CSV)</button>
             <details class="mt-1 text-xs text-ink/80"><summary class="cursor-pointer">What each column means</summary>
-              <ul class="mt-1 grid gap-x-4 sm:grid-cols-2">@for (c of columns; track c.field) { <li><strong>{{ c.head }}</strong>@if (c.hint) { : {{ c.hint }} }</li> }</ul>
+              <ul class="mt-1 grid gap-x-4 sm:grid-cols-2" data-testid="import-columns">@for (c of columns; track c.field) { <li><strong>{{ c.head }}</strong>@if (c.hint) { : {{ c.hint }} }</li> }</ul>
             </details>
           </li>
           <li>
@@ -137,7 +145,7 @@ export class ItemImportComponent {
   /** Items were added: the list behind should be read again. */
   readonly imported = output<void>();
 
-  protected readonly columns = COLUMNS;
+  protected readonly columns = OFFERED;
   protected readonly rows = signal<readonly Row[]>([]);
   protected readonly branchId = signal<string>(this.branches.activeId() ?? '');
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => this.branches.branches().map((b) => ({ value: b.id, label: b.name })));
@@ -154,10 +162,11 @@ export class ItemImportComponent {
 
   protected template(): void {
     const example = [
-      ['Coca-Cola 50cl', 'COK-50', '5449000000996', 'Soft drinks', 'each', 'stock item', '500', '350', '12', '24', 'no', '', '48', ''],
-      ['Gin (per ml)', 'GIN-ML', '', 'Spirits', 'ml', 'ingredient', '', '6', '700', '1400', 'no', '', '2100', 'Poured into cocktails']
+      ['Coca-Cola 50cl', 'COK-50', '5449000000996', 'Soft drinks', 'each', 'stock item', '500', '350', '12', '24', '', 'yes', '', '48', ''],
+      ['Gin (per ml)', 'GIN-ML', '', 'Spirits', 'ml', 'ingredient', '', '6', '700', '1400', '', '', '', '2100', 'Poured into cocktails'],
+      ['Bread loaf', 'BRD-1', '', 'Bakery', 'each', 'stock item', '800', '500', '', '', 'Exempt', 'no', '', '', '']
     ];
-    const csv = [COLUMNS.map((c) => c.head), ...example].map((r) => r.map((v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(',')).join('\r\n');
+    const csv = [OFFERED.map((c) => c.head), ...example].map((r) => r.map((v) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;

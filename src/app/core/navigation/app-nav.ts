@@ -207,6 +207,8 @@ export const APP_NAV: readonly NavDefinition[] = [
     load: () => import('../../features/settings/stations.component').then((m) => m.StationsComponent), description: 'The bar, the kitchen and other places orders are prepared, which screen shows each, and how each behaves.' },
   { key: 'pos.tables', label: 'Tables', route: '/app/settings/tables', icon: 'grid', permission: P.POS_TABLES_MANAGE, feature: FEATURES.CORE_POS, kind: 'screen', needsBranch: true,
     load: () => import('../../features/settings/tables.component').then((m) => m.TablesComponent), description: 'The tables at each branch, offered by the till when a table bill is opened.' },
+  { key: 'pos.taxrates', label: 'Tax Rates', route: '/app/settings/tax-rates', icon: 'tag', permission: P.SETTINGS_COMPANY_MANAGE, feature: FEATURES.CORE_POS, kind: 'screen',
+    load: () => import('../../features/settings/tax-rates.component').then((m) => m.TaxRatesComponent), description: 'The tax rates you charge, what each is now, changes set for a date, and a branch\'s own percentage.' },
   { key: 'pos.printers', label: 'Printers', route: '/app/settings/printers', icon: 'grid', permission: P.POS_PRINTERS_MANAGE, feature: FEATURES.CORE_POS, kind: 'screen',
     load: () => import('../../features/settings/printers.component').then((m) => m.PrintersComponent), description: 'The printers your phones print to: receipts, reports and labels.' }
 ];

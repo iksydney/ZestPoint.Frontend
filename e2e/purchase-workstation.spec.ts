@@ -134,9 +134,15 @@ test.describe('Purchase order workstation and goods receiving', () => {
     await expect(page.getByTestId('po-units')).toHaveText('30');
 
     // Switching tax-inclusive pricing changes the arithmetic at once: the tax is taken out of the prices instead of added.
-    await page.getByTestId('po-inclusive').check({ force: true });
+    // The tick is a one pixel box hidden inside its label (the switch a person sees), and a forced click on it only reaches the label when the page happens to be laid out to the pixel the way it was
+    // when this was written: a line a little taller (the tax quick pick) was enough to make it miss. A person presses the switch, so the label is pressed, and Playwright checks that it is not covered.
+    const inclusive = page.getByTestId('po-inclusive');
+    const switchOf = page.locator('label', { has: inclusive });
+    await switchOf.click();
+    await expect(inclusive).toBeChecked();
     await expect(page.getByTestId('po-total')).toHaveText('1,909.80');
-    await page.getByTestId('po-inclusive').uncheck({ force: true });
+    await switchOf.click();
+    await expect(inclusive).not.toBeChecked();
     await expect(page.getByTestId('po-total')).toHaveText('2,100.78');
 
     await page.getByTestId('po-invoice').fill('INV-883921');

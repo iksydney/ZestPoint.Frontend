@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AliasKind, ItemAliasDto, StockGroupDto } from '../../core/models/nav-ops.model';
 import { InventoryItemDto, MovementDto, PackageContentDto, PackageDto, SaveInventoryItemRequest, SellingUnitDto, StockUnit, SupplierDto } from '../../core/models/ops.model';
+import { TaxRateDto } from '../../core/models/tax.model';
 import { BinDto } from '../../core/models/purchasing.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
@@ -15,7 +16,9 @@ import { AccessService } from '../../core/services/access.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { StockExtrasApi, StockGroupApi } from '../../core/services/nav-ops.services';
-import { InventoryApi } from '../../core/services/ops.services';
+import { InventoryApi, OperationSettingsApi } from '../../core/services/ops.services';
+import { TaxRatesApi } from '../../core/services/tax-rates.service';
+import { percentText, rateLabel, rateOfItem } from '../../core/tax-rates';
 import { BinApi } from '../../core/services/purchasing.services';
 import { utcToZoned, zonedToUtc } from '../../core/time-zone';
 import { ItemFollowUpService } from '../../core/services/item-follow-up.service';
@@ -40,7 +43,7 @@ const blank = (): SaveInventoryItemRequest => ({
   averageCost: 0, supplierId: null, tracksBatches: false, tracksSerials: false, groupId: null, barcode: null, description: null, purchaseUnitName: null, purchaseUnitSize: null,
   reorderQuantity: 0, targetStock: null, listedOnWebStore: false, onCustomerMenu: false, sellingPrice: null, tradePrice: null, wholesalePrice: null, resellerPrice: null, bundlePrice: null,
   specialPrice: null, specialFromUtc: null, specialToUtc: null, discountPercent: null, discountFromUtc: null, discountToUtc: null, minimumPrice: null, suggestedRetailPrice: null, lastCost: null, specialCost: null, specialCostFrom: null, specialCostTo: null,
-  blockQtyFractions: false, useScale: false, printOnInvoice: true, editQtyOnSales: true, blockDiscount: false, taxExempt: false, pointsValue: 0, salesAccountId: null, purchaseAccountId: null, stationId: null, shelfLifeDays: null, expiryAlertDays: null, portionsPerBatch: null,
+  blockQtyFractions: false, useScale: false, printOnInvoice: true, editQtyOnSales: true, blockDiscount: false, taxRateId: null, pricesIncludeTax: null, pointsValue: 0, salesAccountId: null, purchaseAccountId: null, stationId: null, shelfLifeDays: null, expiryAlertDays: null, portionsPerBatch: null,
   userPrompt: null, notes: null, isActive: true, rowVersion: null
 });
 
@@ -178,7 +181,21 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
                 <div class="space-y-3">
                   <div class="grid gap-2 sm:grid-cols-2">
                     <div><label class="app-label" for="sc-points">Points value</label><input id="sc-points" type="number" min="0" step="0.01" class="app-input" data-testid="item-points" [ngModel]="f().pointsValue" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ pointsValue: n($event) ?? 0 })" /><p class="app-hint">Loyalty points a customer earns per unit when their bill is paid.</p></div>
-                    <div><label class="app-label" for="sc-tax">Tax</label><select id="sc-tax" class="app-input" data-testid="item-tax" [ngModel]="f().taxExempt ? 'exempt' : 'taxable'" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ taxExempt: $event === 'exempt' })"><option value="taxable">Taxable (company rate)</option><option value="exempt">Tax exempt</option></select></div>
+                    <div><label class="app-label" for="sc-tax">Tax rate</label>
+                      <select id="sc-tax" class="app-input" data-testid="item-tax" [ngModel]="f().taxRateId ?? ''" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ taxRateId: $event || null })">
+                        <option value="">{{ defaultOptionText() }}</option>
+                        @for (r of rateChoices(); track r.id) { <option [value]="r.id">{{ rateOptionText(r) }}</option> }
+                      </select>
+                      @if (chosenRate(); as r) {
+                        <p class="app-hint" data-testid="item-tax-note">@if (r.isExempt) { Nothing is charged on an item with the Exempt rate. } @else { @if (!f().taxRateId) { Follows the company's default rate. } {{ r.name }} is {{ pct(r.percent) }} now@if (r.nextFromUtc !== null && r.nextPercent !== null) { , and {{ pct(r.nextPercent) }} from {{ r.nextFromUtc | tenantTime }} }. @if (r.branches.length) { Some branches have a percentage of their own. } }</p>
+                      }
+                      @if (fe('taxRateId')) { <p class="app-error" role="alert">{{ fe('taxRateId') }}</p> }</div>
+                    <div><label class="app-label" for="sc-tax-inc">Prices include tax</label>
+                      <select id="sc-tax-inc" class="app-input" data-testid="item-tax-inclusive" [ngModel]="inclusiveChoice()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ pricesIncludeTax: $event === '' ? null : $event === 'yes' })">
+                        <option value="">As the company says</option><option value="yes">Yes: the price already has the tax in it</option><option value="no">No: the tax is added to the price</option>
+                      </select>
+                      <p class="app-hint" data-testid="item-tax-inclusive-note">Say yes for an item whose shelf price already includes its tax. Leave it as the company says for the rest{{ companyModeText() }}.</p>
+                      @if (fe('pricesIncludeTax')) { <p class="app-error" role="alert">{{ fe('pricesIncludeTax') }}</p> }</div>
                     <div><label class="app-label" for="sc-station">Prepared at</label><zp-search-select inputId="sc-station" testId="item-station" [emptyLabel]="stationBlank()" noun="station" placeholder="Search stations" [options]="stationOptions()" [value]="f().stationId" [error]="fe('stationId')" (valueChange)="patch({ stationId: $event || null })" /></div>
                     <div><label class="app-label" for="sc-shelf">Shelf life (days)</label><input id="sc-shelf" type="number" min="1" max="3650" step="1" class="app-input" data-testid="item-shelf-life" [ngModel]="f().shelfLifeDays" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ shelfLifeDays: n($event) })" />
                       <p class="app-hint">How long it keeps once it arrives or is made. Receiving fills the expiry date from this, and the item keeps batches. Leave empty if it has none.</p>
@@ -468,6 +485,20 @@ export class StockCardComponent implements OnDestroy {
   protected readonly f = signal<SaveInventoryItemRequest>(blank());
   protected readonly groups = signal<readonly StockGroupDto[]>([]);
   protected readonly suppliers = signal<readonly SupplierDto[]>([]);
+  private readonly taxApi = inject(TaxRatesApi);
+  private readonly settingsApi = inject(OperationSettingsApi);
+  /** The company's tax rates (read by anyone signed in) and whether the company's prices include tax, for the Tax rate and Prices include tax boxes. */
+  protected readonly rates = signal<readonly TaxRateDto[]>([]);
+  private readonly companyIncludesTax = signal<boolean | null>(null);
+  protected readonly pct = percentText;
+  /** A switched-off rate is not offered for a new choice, but an item that holds one still shows it until it is changed. */
+  protected readonly rateChoices = computed(() => this.rates().filter((r) => r.isActive || r.id === this.f().taxRateId));
+  protected readonly chosenRate = computed(() => rateOfItem(this.rates(), this.f().taxRateId));
+  protected readonly inclusiveChoice = computed(() => { const v = this.f().pricesIncludeTax; return v === null || v === undefined ? '' : v ? 'yes' : 'no'; });
+  protected readonly defaultOptionText = computed(() => { const d = this.rates().find((r) => r.isDefault); return d ? `Company default (${rateLabel(d)})` : 'Company default'; });
+  /** What the company says, for the line under the box ("... for the rest (the company's prices include tax)"); nothing until Settings has been read. */
+  protected readonly companyModeText = computed(() => { const c = this.companyIncludesTax(); return c === null ? '' : c ? ' (the company\'s prices include tax)' : ' (the company adds tax to its prices)'; });
+  protected rateOptionText(r: TaxRateDto): string { return r.isActive ? rateLabel(r) : `${rateLabel(r)} (switched off)`; }
   protected readonly bins = signal<readonly BinDto[]>([]);
   protected readonly binId = signal<string | null>(null);
   private binAtLoad: string | null = null;
@@ -605,6 +636,8 @@ export class StockCardComponent implements OnDestroy {
     this.follow.dismiss();   // a card is open: the box about the last item added has done its job
     void firstValueFrom(this.groupApi.list(true)).then((g) => this.groups.set(g)).catch(() => undefined);
     void firstValueFrom(this.inventory.suppliers()).then((s) => this.suppliers.set(s)).catch(() => undefined);
+    void firstValueFrom(this.taxApi.list()).then((r) => this.rates.set(r)).catch(() => undefined);
+    void firstValueFrom(this.settingsApi.get()).then((s) => this.companyIncludesTax.set(s.taxInclusive)).catch(() => undefined);
     void this.branches.load().then(() => this.loadBins());
     // Opening another item (Previous / Next, or a different row) reloads the card.
     effect(() => {
@@ -698,7 +731,7 @@ export class StockCardComponent implements OnDestroy {
       resellerPrice: i.resellerPrice ?? null, bundlePrice: i.bundlePrice ?? null, specialPrice: i.specialPrice ?? null, specialFromUtc: i.specialFromUtc ?? null, specialToUtc: i.specialToUtc ?? null, discountPercent: i.discountPercent ?? null, discountFromUtc: i.discountFromUtc ?? null, discountToUtc: i.discountToUtc ?? null,
       minimumPrice: i.minimumPrice ?? null, suggestedRetailPrice: i.suggestedRetailPrice ?? null, lastCost: i.lastPurchaseCost ?? null, specialCost: i.specialCost ?? null,
       specialCostFrom: i.specialCostFrom ?? null, specialCostTo: i.specialCostTo ?? null, blockQtyFractions: !!i.blockQtyFractions, useScale: !!i.useScale, printOnInvoice: i.printOnInvoice !== false,
-      editQtyOnSales: i.editQtyOnSales !== false, blockDiscount: !!i.blockDiscount, taxExempt: !!i.taxExempt, pointsValue: i.pointsValue ?? 0, salesAccountId: i.salesAccountId ?? null,
+      editQtyOnSales: i.editQtyOnSales !== false, blockDiscount: !!i.blockDiscount, taxRateId: i.taxRateId ?? null, pricesIncludeTax: i.pricesIncludeTax ?? null, pointsValue: i.pointsValue ?? 0, salesAccountId: i.salesAccountId ?? null,
       purchaseAccountId: i.purchaseAccountId ?? null, stationId: i.stationId ?? null, shelfLifeDays: i.shelfLifeDays ?? null, expiryAlertDays: i.expiryAlertDays ?? null, portionsPerBatch: i.portionsPerBatch ?? null, userPrompt: i.userPrompt ?? null, notes: i.notes ?? null, isActive: i.isActive, rowVersion: i.rowVersion
     });
     if (i.hasPicture) void this.loadPicture(i.id); else this.revokePicture();

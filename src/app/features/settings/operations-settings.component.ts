@@ -1,16 +1,21 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CompanySettingsDto } from '../../core/models/ops.model';
+import { TaxRateDto } from '../../core/models/tax.model';
+import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { toApiError } from '../../core/services/api.util';
 import { BarStore } from '../../core/services/bar.services';
 import { OperationSettingsApi } from '../../core/services/ops.services';
+import { TaxRatesApi } from '../../core/services/tax-rates.service';
+import { percentText } from '../../core/tax-rates';
 import { ConfirmService, ToastService } from '../../shared/ui/feedback';
 
-/** Tax, discount approval, payment methods, pour-variance thresholds and demonstration data. Existing bills keep the tax they were opened with. */
+/** The default tax rate, discount approval, payment methods, pour-variance thresholds and demonstration data. The rates themselves are on the Tax Rates screen. */
 @Component({
     selector: 'zp-operations-settings',
-    imports: [FormsModule],
+    imports: [FormsModule, RouterLink, TenantTimePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <h1 class="text-2xl font-bold">Operations settings</h1>
@@ -19,12 +24,20 @@ import { ConfirmService, ToastService } from '../../shared/ui/feedback';
 
     @if (s(); as v) {
       <form class="mt-4 space-y-6" (submit)="$event.preventDefault(); save()">
-        <section class="app-card space-y-3"><h2 class="font-semibold">Tax</h2>
-          <p class="text-sm text-ink/70">One tax applies to every item. Changing it affects new bills only; bills already open keep the rate they started with.</p>
-          <div class="grid gap-3 sm:grid-cols-3">
-            <div><label class="app-label" for="s-tn">Tax name</label><input id="s-tn" class="app-input" data-testid="tax-name" [ngModel]="v.taxName" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ taxName: $event })" /></div>
-            <div><label class="app-label" for="s-tr">Rate (%)</label><input id="s-tr" type="number" min="0" max="100" step="0.01" class="app-input" data-testid="tax-rate" [ngModel]="v.taxRatePercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ taxRatePercent: +$event })" /></div>
-            <div class="flex items-end"><label class="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="tax-inclusive" [checked]="v.taxInclusive" (change)="patch({ taxInclusive: !v.taxInclusive })" /> Prices already include tax</label></div>
+        <section class="app-card space-y-3" data-testid="tax-section"><h2 class="font-semibold">Default tax</h2>
+          <p class="text-sm text-ink/70">The rate an item follows when its stock card gives it none of its own. The rates themselves, their percentages and the dates they change are kept on <a routerLink="/app/settings/tax-rates" class="font-semibold underline underline-offset-2 hover:no-underline" data-testid="tax-rates-link">Tax Rates</a>.</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div><label class="app-label" for="s-dt">Default rate</label>
+              <select id="s-dt" class="app-input" data-testid="default-tax-rate" [ngModel]="defaultId()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ defaultTaxRateId: $event })">
+                @for (r of defaultChoices(); track r.id) { <option [value]="r.id">{{ r.name }}</option> }
+              </select>
+              @if (defaultRate(); as d) {
+                <p class="mt-1 text-xs text-ink/70" data-testid="default-tax-now">{{ d.name }} is {{ pct(d.percent) }} now@if (d.nextFromUtc !== null && d.nextPercent !== null) { , and {{ pct(d.nextPercent) }} from {{ d.nextFromUtc | tenantTime }} }.</p>
+              } @else if (v.defaultTax; as d) {
+                <p class="mt-1 text-xs text-ink/70" data-testid="default-tax-now">{{ d.name }} is {{ pct(d.percent) }} now.</p>
+              }
+              @if (fe()['defaultTaxRateId']) { <p class="app-error" role="alert" data-testid="default-tax-error">{{ fe()['defaultTaxRateId'] }}</p> }</div>
+            <div class="flex items-start sm:pt-6"><label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="tax-inclusive" [checked]="v.taxInclusive" (change)="patch({ taxInclusive: !v.taxInclusive })" /> <span>Prices already include tax (an item can say otherwise on its stock card)</span></label></div>
           </div></section>
 
         <section class="app-card space-y-3"><h2 class="font-semibold">Discounts and payments</h2>
@@ -135,9 +148,27 @@ export class OperationsSettingsComponent implements OnInit {
   protected readonly msg = signal('');
   protected readonly demoMsg = signal('');
   protected readonly fe = signal<Readonly<Record<string, string>>>({});
+  private readonly taxApi = inject(TaxRatesApi);
+  /** The company's rates, for the default choice. Read-only here; Tax Rates changes them. Empty if they could not be read: the choice then shows the default the settings name. */
+  protected readonly rates = signal<readonly TaxRateDto[]>([]);
+  protected readonly pct = percentText;
+  protected readonly defaultId = computed(() => this.s()?.defaultTaxRateId ?? this.s()?.defaultTax?.rateId ?? '');
+  /** What can be made the default: a rate that is switched on and not Exempt. With no list read, only the default the settings name. */
+  protected readonly defaultChoices = computed<readonly { id: string; name: string }[]>(() => {
+    const list = this.rates().filter((r) => r.isActive && !r.isExempt);
+    if (list.length) return list;
+    const d = this.s()?.defaultTax;
+    return d?.rateId ? [{ id: d.rateId, name: d.name }] : [];
+  });
+  protected readonly defaultRate = computed(() => this.rates().find((r) => r.id === this.defaultId()) ?? null);
 
   async ngOnInit(): Promise<void> {
     try { this.s.set(await firstValueFrom(this.api.get())); } catch (err) { this.error.set(toApiError(err).message); }
+    void this.readRates();
+  }
+
+  private async readRates(): Promise<void> {
+    try { this.rates.set(await firstValueFrom(this.taxApi.list())); } catch { /* the choice still shows the default the settings name */ }
   }
 
   protected patch(p: Partial<CompanySettingsDto>): void { this.s.update((v) => (v ? { ...v, ...p } : v)); }
@@ -151,6 +182,7 @@ export class OperationsSettingsComponent implements OnInit {
     try {
       const saved = await firstValueFrom(this.api.update(v));
       this.s.set(saved);
+      void this.readRates();
       this.bar.setEnabled(saved.barManMethodEnabled); // this device follows the switch at once; others pick it up when they next open the app
       this.msg.set('Saved.');
       this.toast.success('Settings saved.');

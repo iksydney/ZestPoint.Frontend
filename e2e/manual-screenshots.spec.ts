@@ -564,6 +564,37 @@ test.describe('The manual\'s pictures', () => {
     });
     await shoot(page, 'branches', async () => { await page.goto('/app/settings/branches'); await expect(page.getByText('Lekki Terrace')).toBeVisible(); });
 
+    // ---- Tax rates: a zero rate, a reduced rate that changes in the new year, and a branch that charges its own percentage -------------------------------------------
+    await stage('tax rates', async () => {
+      await page.goto('/app/settings/tax-rates');
+      await expect(page.getByTestId('rates-table')).toBeVisible();
+      for (const [name, percent] of [['Zero rated', '0'], ['Reduced', '5']] as const) {
+        await page.getByTestId('rate-add').click();
+        await page.getByTestId('add-rate-name').fill(name);
+        await page.getByTestId('add-rate-percent').fill(percent);
+        await page.getByTestId('add-rate-save').click();
+        await expect(page.getByTestId(`rate-row-${name}`)).toBeVisible();
+      }
+      await page.getByTestId('rate-change-Reduced').click();
+      await page.getByTestId('change-percent').fill('7.5');
+      await page.getByTestId('change-date').check();
+      await page.getByTestId('change-from').fill(`${new Date().getUTCFullYear() + 1}-01-01T00:00`);
+      await page.getByTestId('change-save').click();
+      await expect(page.getByTestId('rate-next-Reduced')).toContainText('7.5%');
+      await page.getByTestId('rate-details-Reduced').click();
+      await page.getByTestId('rate-branch-add-Reduced').click();
+      await page.getByTestId('branch-pick').selectOption({ label: 'Lekki Terrace' });
+      await page.getByTestId('branch-percent').fill('6');
+      await page.getByTestId('branch-save').click();
+      await expect(page.getByTestId('rate-branches-Reduced')).toContainText('Lekki Terrace');
+    });
+    await shoot(page, 'tax-rates', async () => {
+      await page.goto('/app/settings/tax-rates');
+      await expect(page.getByTestId('rate-row-Reduced')).toBeVisible();
+      await page.getByTestId('rate-details-Reduced').click();
+      await expect(page.getByTestId('rate-panel-Reduced')).toBeVisible();
+    });
+
     await shoot(page, 'dashboard', async () => { await page.goto('/app/dashboard'); await expect(page.getByTestId('main-nav')).toBeVisible(); });
 
     // ---- What was taken ------------------------------------------------------------------------------------------------------------------------
