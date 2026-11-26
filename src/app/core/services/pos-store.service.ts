@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { itemDiscountOf, itemDiscountPerUnit, lineKey, recalculate, round2 } from '../offline/order-calc';
+import { itemDiscountOf, itemDiscountPerUnit, lineKey, percentOf2, recalculate, round2, sum2, times2 } from '../offline/order-calc';
 import {
   CategoryDto, CompanySettingsDto, LocalOrder, OrderDto, OrderKind, OrderLineDto, PayRequest, PaymentMethod, ProductDto, SellingUnitDto, VoidAuthorizer
 } from '../models/ops.model';
@@ -305,16 +305,16 @@ export class PosStore {
     const mods = product.modifiers.filter((m) => modifierIds.includes(m.id) && m.isActive);
     const line: OrderLineDto = {
       id: crypto.randomUUID(), productId: product.id, productName: unit ? `${product.name} (${unit.name} of ${unit.size})` : product.name,
-      unitPrice: unit ? round2(product.price * unit.size) : product.price, sellingUnitId: unit?.id ?? null, unitSize: unit?.size ?? null, quantity, seat, serialNumber, notes: null,
-      modifiers: mods.map((m) => ({ id: m.id, name: m.name, priceDelta: m.priceDelta })), modifierTotal: round2(mods.reduce((s, m) => s + m.priceDelta, 0)),
+      unitPrice: unit ? times2(product.price, unit.size) : product.price, sellingUnitId: unit?.id ?? null, unitSize: unit?.size ?? null, quantity, seat, serialNumber, notes: null,
+      modifiers: mods.map((m) => ({ id: m.id, name: m.name, priceDelta: m.priceDelta })), modifierTotal: sum2(...mods.map((m) => m.priceDelta)),
       discountAmount: 0, lineTotal: 0, status: 'Active', confirmed: false, voidReason: null, voidPending: false,
       taxExempt: product.taxExempt ?? false, onSpecial: product.onSpecial ?? false, blockDiscount: product.blockDiscount ?? false, package: product.package ?? null
     };
     // The item's own discount, as the server will set it: a percentage off the price charged, never below the minimum price.
-    const perUnit = product.package ? 0 : itemDiscountPerUnit(line.unitPrice, product.discountPercent ?? 0, product.minimumPrice == null ? null : product.minimumPrice * (unit?.size ?? 1));
+    const perUnit = product.package ? 0 : itemDiscountPerUnit(line.unitPrice, product.discountPercent ?? 0, product.minimumPrice ?? null, unit?.size ?? 1);
     line.itemDiscountPerUnit = perUnit;
     line.itemDiscountPercent = perUnit > 0 ? product.discountPercent ?? 0 : 0;
-    line.discountAmount = round2(perUnit * quantity);
+    line.discountAmount = times2(perUnit, quantity);
 
     // The same thing again joins the line it is already on, unless that line has been sent or carries a serial number.
     const mate = serialNumber ? undefined
@@ -335,7 +335,7 @@ export class PosStore {
     const line = o.lines.find((l) => l.id === lineId);
     if (!line || line.confirmed) return;
     // The item's own discount follows the quantity; a discount given at the till on this line stays as it was (same rule as the server).
-    const discountAmount = round2(itemDiscountOf(line, quantity) + Math.max(0, line.discountAmount - itemDiscountOf(line, line.quantity)));
+    const discountAmount = sum2(itemDiscountOf(line, quantity), Math.max(0, sum2(line.discountAmount, -itemDiscountOf(line, line.quantity))));
     await this.commit(
       recalculate({ ...o, lines: o.lines.map((l) => (l.id === lineId ? { ...l, quantity, discountAmount } : l)) }), 'order.line.update',
       { orderId: o.id, lineId, quantity, seat: line.seat, notes: line.notes }, `Change ${line.productName} to x${quantity}`
@@ -376,8 +376,8 @@ export class PosStore {
 
   async setOrderDiscount(input: { amount?: number; percent?: number; reason: string }): Promise<void> {
     const o = this.requireEditable();
-    const basis = o.subtotal - o.discountTotal;
-    const amount = input.amount ?? round2((basis * (input.percent ?? 0)) / 100);
+    const basis = sum2(o.subtotal, -o.discountTotal);
+    const amount = input.amount ?? percentOf2(basis, input.percent ?? 0);
     await this.commit(
       recalculate({ ...o, orderDiscount: amount }), 'order.discount',
       { orderId: o.id, amount: input.amount ?? null, percent: input.percent ?? null, reason: input.reason }, 'Apply discount'
@@ -388,14 +388,14 @@ export class PosStore {
   async payCash(amount: number, tendered: number, tip: number): Promise<void> {
     const o = this.requireEditable();
     const key = `pay-${crypto.randomUUID()}`;
-    const withTip = tip > 0 ? { ...o, tipAmount: round2(o.tipAmount + tip) } : o;
+    const withTip = tip > 0 ? { ...o, tipAmount: sum2(o.tipAmount, tip) } : o;
     const payment = {
       id: crypto.randomUUID(), method: 'Cash' as PaymentMethod, status: 'Succeeded' as const, amount, tipAmount: tip, cashTendered: tendered,
-      changeGiven: round2(tendered - amount), provider: 'cash', providerReference: null, failureReason: null, isDemo: false,
+      changeGiven: sum2(tendered, -amount), provider: 'cash', providerReference: null, failureReason: null, isDemo: false,
       completedAtUtc: new Date().toISOString(), refunded: 0
     };
     const next = recalculate({
-      ...withTip, amountPaid: round2(o.amountPaid + amount), payments: [...o.payments, payment],
+      ...withTip, amountPaid: sum2(o.amountPaid, amount), payments: [...o.payments, payment],
       lines: o.lines.map((l) => (l.status === 'Active' ? { ...l, confirmed: true } : l))
     });
     await this.commit(next, 'payment.cash', { orderId: o.id, method: 'Cash', amount, tip, cashTendered: tendered, idempotencyKey: key }, `Cash payment ${amount.toFixed(2)}`);
