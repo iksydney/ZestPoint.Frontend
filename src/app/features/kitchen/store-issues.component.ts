@@ -3,17 +3,17 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { StockIssueDto } from '../../core/models/kitchen.model';
-import { InventoryItemDto } from '../../core/models/ops.model';
 import { BinDto } from '../../core/models/purchasing.model';
 import { FEATURES } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { KitchenApi } from '../../core/services/kitchen.services';
-import { InventoryApi } from '../../core/services/ops.services';
 import { BinApi } from '../../core/services/purchasing.services';
 import { StationsService } from '../../core/services/stations.service';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 
 interface AskLine { inventoryItemId: string; quantity: number }
@@ -27,7 +27,7 @@ interface ReceiveLine { lineId: string; itemName: string; issued: number; receiv
  */
 @Component({
     selector: 'zp-store-issues',
-    imports: [DatePipe, DecimalPipe, FormsModule, DialogComponent, SearchSelectComponent],
+    imports: [DatePipe, DecimalPipe, FormsModule, DialogComponent, SearchSelectComponent, ItemSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="flex flex-col gap-4" data-testid="store-issues">
@@ -78,7 +78,7 @@ interface ReceiveLine { lineId: string; itemName: string; issued: number; receiv
             <zp-search-select inputId="ask-station" testId="ask-station" noun="station" placeholder="Search stations" [options]="stationChoices()" [value]="a.stationId" (valueChange)="patchAsk({ stationId: $event })" /></div>
           @for (l of a.lines; track $index) {
             <div class="grid grid-cols-[1fr_6rem_auto] items-end gap-2">
-              <zp-search-select ariaLabel="Item" [testId]="'ask-item-' + $index" emptyLabel="Choose an item" noun="item" placeholder="Search items" [options]="itemOptions()" [value]="l.inventoryItemId" (valueChange)="patchAskLine($index, { inventoryItemId: $event })" />
+              <zp-item-select ariaLabel="Item" [testId]="'ask-item-' + $index" emptyLabel="Choose an item" placeholder="Search items" [finder]="finder" [value]="l.inventoryItemId" (valueChange)="patchAskLine($index, { inventoryItemId: $event })" />
               <input type="number" min="0" step="any" class="app-input" aria-label="Quantity" [attr.data-testid]="'ask-qty-' + $index" [ngModel]="l.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchAskLine($index, { quantity: +$event })" />
               <button type="button" class="btn-ghost px-2" aria-label="Remove" (click)="removeAskLine($index)">x</button>
             </div>
@@ -135,7 +135,6 @@ interface ReceiveLine { lineId: string; itemName: string; issued: number; receiv
 })
 export class StoreIssuesComponent {
   private readonly api = inject(KitchenApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly binApi = inject(BinApi);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -143,7 +142,8 @@ export class StoreIssuesComponent {
   protected readonly branches = inject(BranchContextService);
 
   protected readonly issues = signal<readonly StockIssueDto[]>([]);
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
+  /** The stock items that can be asked for, found by the server for what is typed (more than 500 in a large company: FND-209). */
+  protected readonly finder = itemFinder();
   protected readonly storeBins = signal<readonly BinDto[]>([]);
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
@@ -162,7 +162,6 @@ export class StoreIssuesComponent {
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly stationOptions = computed(() => this.stationsService.list().filter((s) => s.isActive && s.worksHere));
   protected readonly stationChoices = computed<readonly SelectOption[]>(() => this.stationOptions().map((s) => ({ value: s.id, label: s.name })));
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.items().map((i) => ({ value: i.id, label: i.name })));
   protected readonly binOptions = computed<readonly SelectOption[]>(() => this.storeBins().map((b) => ({ value: b.id, label: b.code })));
   protected readonly validAsk = computed(() => (this.ask()?.lines ?? []).filter((l) => l.inventoryItemId && l.quantity > 0));
 
@@ -181,7 +180,6 @@ export class StoreIssuesComponent {
     this.error.set(null);
     try {
       this.issues.set(await firstValueFrom(this.api.issues(branch, !this.showAll())));
-      if (this.items().length === 0) this.items.set((await firstValueFrom(this.inventory.items({ pageSize: 500 }))).items);
       this.storeBins.set((await firstValueFrom(this.binApi.list({ branchId: branch, includeInactive: false }))).filter((b) => !b.stationId && !b.isHighSecurity));
     } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
   }

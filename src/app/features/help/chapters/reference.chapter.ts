@@ -64,6 +64,7 @@ export const NOT_YET: Chapter = {
       list(
         '**Not tried on a real phone or a real printer yet.** It has been tested by computer and on an Android emulator, and notifications have been seen on an emulator only.',
         '**No iPhone app.**',
+        '**Screen readers:** TalkBack has been checked by tests only, not on a real phone. A very pale main colour of a company is made darker where it draws words, but not where it draws a line or a switch, so those can be hard to see.',
         '**The phone has no screens for batches, store issues or market runs.** Use the website.',
         '**The Station tab** cannot tick off single items or call back a ticket marked ready, and needs a signal.',
         '**Offline:** a first sign-in needs a signal; card, transfer, points, gift cards, discounts, splitting an amount evenly, merging or moving a bill, splitting a bill and voids need one; a sent item cannot be corrected offline; **nothing reaches the kitchen or bar until the signal is back.**',

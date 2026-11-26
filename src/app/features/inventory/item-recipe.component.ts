@@ -2,12 +2,13 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { InventoryItemDto, ProductDto, RecipeDto, SaveProductRequest } from '../../core/models/ops.model';
+import { ProductDto, RecipeDto, SaveProductRequest } from '../../core/models/ops.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
-import { CatalogApi, InventoryApi } from '../../core/services/ops.services';
-import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
+import { CatalogApi } from '../../core/services/ops.services';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 
 interface IngredientRow { inventoryItemId: string; quantity: number; usablePercent: number; substituteItemId: string | null; substituteRatio: number | null }
 type OptionRow = SaveProductRequest['modifiers'][number];
@@ -24,7 +25,7 @@ type OptionRow = SaveProductRequest['modifiers'][number];
  */
 @Component({
     selector: 'zp-item-recipe',
-    imports: [DecimalPipe, FormsModule, SearchSelectComponent],
+    imports: [DecimalPipe, FormsModule, ItemSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="space-y-4" data-testid="recipe-tab">
@@ -43,10 +44,10 @@ type OptionRow = SaveProductRequest['modifiers'][number];
               @if (current(); as c) { <span data-testid="recipe-current">Current: version {{ c.version }}, cost per sale {{ c.costPerUnit | number: '1.2-2' }}.</span> } @else { No recipe yet: the item is sold as it is. }</p>
             @for (r of rows(); track $index) {
               <div class="mb-2 grid grid-cols-[1fr_6rem_5rem_1fr_5rem_auto] items-end gap-2">
-                <zp-search-select ariaLabel="Ingredient" [testId]="'ing-item-' + $index" emptyLabel="Ingredient..." noun="item" placeholder="Search items" [options]="itemOptions()" [value]="r.inventoryItemId" (valueChange)="patchIng($index, { inventoryItemId: $event })" />
+                <zp-item-select ariaLabel="Ingredient" [testId]="'ing-item-' + $index" emptyLabel="Ingredient..." placeholder="Search items" [finder]="finder" [value]="r.inventoryItemId" (valueChange)="patchIng($index, { inventoryItemId: $event })" />
                 <input type="number" min="0" step="any" class="app-input" aria-label="Quantity per sale" [attr.data-testid]="'ing-qty-' + $index" [ngModel]="r.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchIng($index, { quantity: +$event })" />
                 <input type="number" min="1" max="100" step="any" class="app-input" aria-label="Usable percent" title="How much of what you buy is usable once trimmed (tomato 85). The quantity is the usable amount; the shelf gives up more." [attr.data-testid]="'ing-usable-' + $index" [ngModel]="r.usablePercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchIng($index, { usablePercent: +$event || 100 })" />
-                <zp-search-select ariaLabel="Allowed substitute" [testId]="'ing-sub-' + $index" emptyLabel="No substitute" noun="item" placeholder="Search items" [options]="itemOptions()" [value]="r.substituteItemId" (valueChange)="patchIng($index, { substituteItemId: $event || null, substituteRatio: $event ? 1 : null })" />
+                <zp-item-select ariaLabel="Allowed substitute" [testId]="'ing-sub-' + $index" emptyLabel="No substitute" placeholder="Search items" [finder]="finder" [value]="r.substituteItemId" (valueChange)="patchIng($index, { substituteItemId: $event || null, substituteRatio: $event ? 1 : null })" />
                 <input type="number" min="0" step="any" class="app-input" aria-label="Substitute ratio" [disabled]="!r.substituteItemId" [ngModel]="r.substituteRatio" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchIng($index, { substituteRatio: $event ? +$event : null })" />
                 <button type="button" class="btn-ghost px-2" aria-label="Remove ingredient" (click)="removeIng($index)">x</button>
               </div>
@@ -64,7 +65,7 @@ type OptionRow = SaveProductRequest['modifiers'][number];
             <div class="mb-2 grid grid-cols-[1fr_6rem_1fr_6rem_auto] items-end gap-2">
               <input class="app-input" aria-label="Option name" placeholder="e.g. Double shot" [attr.data-testid]="'mod-name-' + $index" [ngModel]="m.name" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchOpt($index, { name: $event })" />
               <input type="number" step="0.01" class="app-input" aria-label="Extra price" [attr.data-testid]="'mod-price-' + $index" [ngModel]="m.priceDelta" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchOpt($index, { priceDelta: +$event })" />
-              <zp-search-select ariaLabel="Uses stock item" [testId]="'mod-item-' + $index" emptyLabel="No stock" noun="item" placeholder="Search items" [options]="itemOptions()" [value]="m.inventoryItemId" (valueChange)="patchOpt($index, { inventoryItemId: $event || null })" />
+              <zp-item-select ariaLabel="Uses stock item" [testId]="'mod-item-' + $index" emptyLabel="No stock" placeholder="Search items" [finder]="finder" [value]="m.inventoryItemId" (valueChange)="patchOpt($index, { inventoryItemId: $event || null })" />
               <input type="number" min="0" step="any" class="app-input" aria-label="Stock used" [ngModel]="m.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchOpt($index, { quantity: +$event })" />
               <button type="button" class="btn-ghost px-2" aria-label="Remove option" (click)="removeOpt($index)">x</button>
             </div>
@@ -79,7 +80,6 @@ type OptionRow = SaveProductRequest['modifiers'][number];
 })
 export class ItemRecipeComponent {
   private readonly catalog = inject(CatalogApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly auth = inject(AuthService);
 
   /** The product the item is sold as; null while the item has no price (it is not sold yet). */
@@ -89,8 +89,8 @@ export class ItemRecipeComponent {
   protected readonly recipesEnabled = computed(() => this.auth.accessModeFor(FEATURES.RECIPE_DEPLETION) === 'full');
 
   protected readonly product = signal<ProductDto | null>(null);
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.items().map((i) => ({ value: i.id, label: i.name })));
+  /** The stock items an ingredient, a substitute or an option can use, found by the server for what is typed (more than 500 in a large company: FND-209). The item the product is sold as is left out. */
+  protected readonly finder = itemFinder({ leave: (i) => i.id === this.product()?.inventoryItemId });
   protected readonly current = signal<RecipeDto | null>(null);
   protected readonly rows = signal<readonly IngredientRow[]>([]);
   protected readonly options = signal<readonly OptionRow[]>([]);
@@ -122,17 +122,19 @@ export class ItemRecipeComponent {
     this.loaded.set(false);
     if (!productId || !this.canManage()) return;
     try {
-      const [product, items] = await Promise.all([firstValueFrom(this.catalog.product(productId)), firstValueFrom(this.inventory.items({ pageSize: 500 }))]);
+      const product = await firstValueFrom(this.catalog.product(productId));
       if (this.productId() !== productId) return;
       this.product.set(product);
-      this.items.set(items.items.filter((i) => i.id !== product.inventoryItemId));
       this.options.set(product.modifiers.map((m) => ({ id: m.id, name: m.name, priceDelta: m.priceDelta, inventoryItemId: m.inventoryItemId, quantity: m.quantity, isActive: m.isActive })));
       if (this.recipesEnabled()) {
         const cur = (await firstValueFrom(this.catalog.recipes(productId))).find((v) => v.isCurrent) ?? null;
         if (this.productId() !== productId) return;
         this.current.set(cur);
         this.rows.set(cur?.ingredients.map((i) => ({ inventoryItemId: i.inventoryItemId, quantity: i.quantity, usablePercent: i.usablePercent ?? 100, substituteItemId: i.substituteItemId, substituteRatio: i.substituteRatio })) ?? []);
+        for (const i of cur?.ingredients ?? []) this.finder.name(i.inventoryItemId, i.itemName);
       }
+      // Only the ingredients arrive with their names: the substitutes and the items the options use are read, so each box can say what it holds.
+      void this.finder.ensure([...this.rows().map((r) => r.substituteItemId), ...this.options().map((m) => m.inventoryItemId)]);
       this.loaded.set(true);
     } catch (err) { this.error.set(toApiError(err).message); }
   }

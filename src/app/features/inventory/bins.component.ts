@@ -2,16 +2,17 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { InventoryItemDto, StockUnit } from '../../core/models/ops.model';
+import { StockUnit } from '../../core/models/ops.model';
 import { BinDto, BinStockRowDto, ItemBinDefaultDto } from '../../core/models/purchasing.model';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
-import { InventoryApi } from '../../core/services/ops.services';
 import { StationsService } from '../../core/services/stations.service';
 import { BinApi } from '../../core/services/purchasing.services';
 import { ConfirmService, DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { ZpIconComponent } from '../../shared/ui/zp-icon.component';
@@ -29,7 +30,7 @@ interface BinForm { id: string | null; code: string; name: string; isHighSecurit
  */
 @Component({
     selector: 'zp-bins',
-    imports: [EntitledActionDirective, DecimalPipe, FormsModule, BranchPickerComponent, DialogComponent, SearchSelectComponent, ZpIconComponent],
+    imports: [ItemSelectComponent, EntitledActionDirective, DecimalPipe, FormsModule, BranchPickerComponent, DialogComponent, SearchSelectComponent, ZpIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="flex flex-col gap-4 font-jakarta" data-testid="bins">
@@ -70,7 +71,7 @@ interface BinForm { id: string | null; code: string; name: string; isHighSecurit
           <h2 class="font-syne text-lg font-semibold">Where each item normally goes</h2>
           <p class="text-sm text-ink/70">Receiving pre-selects the default bin, so the receiver only changes it when something is different.</p>
           <div class="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-            <div><label class="app-label" for="df-item">Item</label><zp-search-select inputId="df-item" testId="default-item" emptyLabel="Choose an item" noun="item" placeholder="Search items" [options]="itemOptions()" [value]="defaultItem()" (valueChange)="defaultItem.set($event)" /></div>
+            <div><label class="app-label" for="df-item">Item</label><zp-item-select inputId="df-item" testId="default-item" emptyLabel="Choose an item" placeholder="Search items" [finder]="finder" [value]="defaultItem()" (valueChange)="defaultItem.set($event)" /></div>
             <div><label class="app-label" for="df-bin">Bin</label><zp-search-select inputId="df-bin" testId="default-bin" emptyLabel="Choose a bin" noun="bin" placeholder="Search bins" [options]="binOptions()" [value]="defaultBin()" (valueChange)="defaultBin.set($event)" /></div>
             <button type="button" class="btn-primary" data-testid="default-save" [disabled]="!defaultItem() || !defaultBin() || busy()" (click)="saveDefault()">Set default</button>
           </div>
@@ -114,7 +115,6 @@ interface BinForm { id: string | null; code: string; name: string; isHighSecurit
 })
 export class BinsComponent implements OnInit {
   private readonly api = inject(BinApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
@@ -124,7 +124,6 @@ export class BinsComponent implements OnInit {
 
   protected readonly bins = signal<readonly BinDto[]>([]);
   protected readonly stock = signal<readonly BinStockRowDto[]>([]);
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
   protected readonly defaults = signal<readonly ItemBinDefaultDto[]>([]);
   protected readonly loading = signal(false);
   protected readonly loadingStock = signal(false);
@@ -142,7 +141,8 @@ export class BinsComponent implements OnInit {
   protected readonly canManage = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_BINS_MANAGE));
   protected readonly canMove = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST));
   protected readonly activeBins = computed(() => this.bins().filter((b) => b.isActive));
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.items().map((i) => ({ value: i.id, label: i.name })));
+  /** The items in use, found by the server for what is typed (a company may have more than the 500 one read could hold: FND-209). */
+  protected readonly finder = itemFinder({ ask: () => ({ active: true }) });
   protected readonly binOptions = computed<readonly SelectOption[]>(() => this.activeBins().map((b) => ({ value: b.id, label: b.code, description: b.name })));
   protected readonly stationOptions = computed<readonly SelectOption[]>(() => this.stations().map((s) => ({ value: s.id, label: s.name })));
   /** The bin filter: the bins, and the stock that sits in none. Switched-off bins stay listed, as stock may still be in them. */
@@ -166,11 +166,10 @@ export class BinsComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.branches.load();
-    try { this.items.set((await firstValueFrom(this.inventory.items({ pageSize: 500, active: true }))).items); } catch { /* the names fall back to ids */ }
   }
 
   protected unit = (u: StockUnit): string => UNIT[u];
-  protected itemName(id: string): string { return this.items().find((i) => i.id === id)?.name ?? id; }
+  protected itemName(id: string): string { return this.finder.nameOf(id) ?? id; }
   protected binCode(id: string | null): string { return this.bins().find((b) => b.id === id)?.code ?? '-'; }
 
   private async reload(): Promise<void> {
@@ -180,9 +179,16 @@ export class BinsComponent implements OnInit {
     this.error.set(null);
     try {
       this.bins.set(await firstValueFrom(this.api.list({ branchId: branch, includeInactive: true })));
-      this.defaults.set(await firstValueFrom(this.api.defaults(branch)));
+      await this.readDefaults(branch);
     } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
     await this.loadStock();
+  }
+
+  /** The defaults carry only the id of their item, so the names of the ones the finder has not listed are read (a few at a time) and appear as they come. */
+  private async readDefaults(branch: string): Promise<void> {
+    const defaults = await firstValueFrom(this.api.defaults(branch));
+    this.defaults.set(defaults);
+    void this.finder.ensure(defaults.map((d) => d.inventoryItemId));
   }
 
   protected showBin(id: string): void { this.stockBin.set(id); void this.loadStock(); }
@@ -245,7 +251,7 @@ export class BinsComponent implements OnInit {
       await firstValueFrom(this.api.setDefault(this.defaultItem(), branch, this.defaultBin()));
       this.defaultItem.set('');
       this.defaultBin.set('');
-      this.defaults.set(await firstValueFrom(this.api.defaults(branch)));
+      await this.readDefaults(branch);
       this.toast.success('Default bin set.');
     } catch (err) { this.error.set(toApiError(err).message); } finally { this.busy.set(false); }
   }
@@ -255,7 +261,7 @@ export class BinsComponent implements OnInit {
     if (!branch || !(await this.confirm.ask({ title: 'Clear the default bin?', message: `${this.itemName(d.inventoryItemId)} will no longer be pre-assigned.`, confirmLabel: 'Clear' }))) return;
     try {
       await firstValueFrom(this.api.setDefault(d.inventoryItemId, branch, null));
-      this.defaults.set(await firstValueFrom(this.api.defaults(branch)));
+      await this.readDefaults(branch);
     } catch (err) { this.error.set(toApiError(err).message); }
   }
 }

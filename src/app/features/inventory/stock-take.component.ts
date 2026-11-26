@@ -15,6 +15,8 @@ import { StockGroupApi, StockTakeApi } from '../../core/services/nav-ops.service
 import { InventoryApi } from '../../core/services/ops.services';
 import { CameraScannerComponent, type ScanFeedback } from '../../shared/ui/camera-scanner.component';
 import { ConfirmService, DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
@@ -29,7 +31,7 @@ interface Edit { counted: string; explanation: string }
  */
 @Component({
     selector: 'zp-stock-take',
-    imports: [DecimalPipe, FormsModule, TenantTimePipe, DialogComponent, StatusBadgeComponent, BranchPickerComponent, SearchSelectComponent, ReportViewComponent, CameraScannerComponent],
+    imports: [DecimalPipe, FormsModule, TenantTimePipe, DialogComponent, StatusBadgeComponent, BranchPickerComponent, SearchSelectComponent, ItemSelectComponent, ReportViewComponent, CameraScannerComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -88,7 +90,7 @@ interface Edit { counted: string; explanation: string }
                 <button type="button" class="btn-outline max-md:min-h-11" aria-label="Scan with the camera" data-testid="take-scan-camera" (click)="openCamera()">Camera</button>
               </div>
             }
-            @if (t.status === 'Counting' && canPerform()) { <div class="w-72"><zp-search-select label="Add an item not on the list" [options]="extraOptions()" [value]="null" placeholder="Search items" testId="take-extra" (valueChange)="addExtra($event)" /></div> }
+            @if (t.status === 'Counting' && canPerform()) { <div class="w-72"><zp-item-select label="Add an item not on the list" [finder]="finder" [value]="null" placeholder="Search items" testId="take-extra" (valueChange)="addExtra($event)" /></div> }
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="onlyDiff()" (change)="onlyDiff.set(!onlyDiff())" /> Only differences</label></div>
           @if (scanNote(); as n) { <p class="mb-2 text-sm font-semibold" role="status" data-testid="take-scan-note" [class]="n.ok ? '' : 'text-danger'">{{ n.ok ? 'Found: ' : '' }}{{ n.text }}</p> }
           @if (unlisted(); as u) {
@@ -178,7 +180,11 @@ export class StockTakeComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly groups = signal<readonly StockGroupDto[]>([]);
   protected readonly groupOptions = computed<readonly SelectOption[]>(() => this.groups().map((g) => ({ value: g.id, label: g.name })));
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
+  /** The items that can still be added to the count (the ones in use and not already on it), found by the server for what is typed (more than 500 in a large company: FND-209). */
+  protected readonly finder = itemFinder({
+    ask: () => ({ branchId: this.branches.activeId() ?? undefined, active: true }),
+    leave: (i) => (this.open()?.lines ?? []).some((l) => l.inventoryItemId === i.id)
+  });
   protected readonly edits = signal<ReadonlyMap<string, Edit>>(new Map());
   protected readonly filter = signal('');
   protected readonly onlyDiff = signal(false);
@@ -206,10 +212,6 @@ export class StockTakeComponent implements OnInit {
   protected readonly lines = computed(() => {
     const q = this.filter().trim().toLowerCase();
     return (this.open()?.lines ?? []).filter((l) => (!q || l.itemName.toLowerCase().includes(q) || (l.sku ?? '').toLowerCase().includes(q)) && (!this.onlyDiff() || (this.diff(l) ?? 0) !== 0));
-  });
-  protected readonly extraOptions = computed<readonly SelectOption[]>(() => {
-    const have = new Set((this.open()?.lines ?? []).map((l) => l.inventoryItemId));
-    return this.items().filter((i) => !have.has(i.id) && i.isActive).map((i) => ({ value: i.id, label: i.name, description: i.sku ?? undefined }));
   });
 
   constructor() {
@@ -307,21 +309,21 @@ export class StockTakeComponent implements OnInit {
 
   /**
    * Finds the line for a barcode or part number and goes to it: the card on a phone, the count box in the table on a wide screen. An item that exists but is not
-   * on this count is offered for adding (counted as found on the shelf); the item list on the screen is the first 500, so anything else is asked of the server.
+   * on this count is offered for adding (counted as found on the shelf). An item that is on the count is found among its lines; anything else is asked of the server.
    */
   private async jump(raw: string): Promise<ScanFeedback> {
     const code = raw.trim();
     const t = this.open();
     this.unlisted.set(null);
     if (!code || !t?.lines) return { text: 'Nothing to look for.', ok: false };
-    let item = this.items().find((i) => i.barcode === code || i.sku === code);
-    if (!item) {
-      try {
-        const found = (await firstValueFrom(this.inventory.items({ branchId: this.branches.activeId() ?? undefined, search: code, pageSize: 10, active: true }))).items;
-        item = found.find((i) => i.barcode === code || i.sku === code) ?? (found.length === 1 ? found[0] : undefined);   // one result is an alias or part of a code the person meant
-      } catch { /* offline: only what is already on the screen can be found */ }
-    }
-    const line = t.lines.find((l) => (item !== undefined && l.inventoryItemId === item.id) || (l.sku !== null && l.sku === code));
+    const here = t.lines.find((l) => l.barcode === code || (l.sku !== null && l.sku === code));
+    if (here) { this.goTo(here); return { text: here.itemName, ok: true }; }
+    let item: InventoryItemDto | undefined;
+    try {
+      const found = (await firstValueFrom(this.inventory.items({ branchId: this.branches.activeId() ?? undefined, search: code, pageSize: 10, active: true }))).items;
+      item = found.find((i) => i.barcode === code || i.sku === code) ?? (found.length === 1 ? found[0] : undefined);   // one result is an alias or part of a code the person meant
+    } catch { /* offline: only what is already on the screen can be found */ }
+    const line = t.lines.find((l) => item !== undefined && l.inventoryItemId === item.id);
     if (line) { this.goTo(line); return { text: line.itemName, ok: true }; }
     if (item) { this.unlisted.set(item); return { text: `${item.name} is not on this count.`, ok: false }; }
     return { text: `No item has the code ${code}.`, ok: false };
@@ -361,7 +363,7 @@ export class StockTakeComponent implements OnInit {
     this.unlisted.set(null);
     try {
       this.open.set(await firstValueFrom(this.api.get(id)));
-      if (this.canPerform() && this.items().length === 0) void firstValueFrom(this.inventory.items({ branchId: this.branches.activeId() ?? undefined, pageSize: 500, active: true })).then((p) => this.items.set(p.items)).catch(() => undefined);
+      this.finder.reset();
     } catch (err) { this.error.set(toApiError(err).message); }
   }
 

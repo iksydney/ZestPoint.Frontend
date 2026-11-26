@@ -29,7 +29,7 @@ export const PHONE: Chapter = {
       careful('What is recorded when you sign in: the phone\'s make and model, its Android version, the app\'s version, its time zone, how far its clock is from the server\'s, and how it is connected. Never a serial number, your phone number, your contacts or where you are. The owner, managers and supervisors can see this in the activity log.')
     ]),
     section('phone-tabs', 'The bottom bar', [
-      p('The bar at the bottom shows only the parts your role may use: **Home** first, **More** last. A waiter has three tabs; the owner has seven.'),
+      p('The bar at the bottom has **Home** first, **More** last, and between them up to three of the parts your role may use, so it never has more than five tabs. The parts come in this order: Waiter, Till, Station, Stock, Owner. A waiter has three tabs. A person who may use more than three parts, such as the owner, has the first three in the bar and finds the rest on **More**, under **More of ZestPoint**, one tap away. **Home** has a card for every part you may use.'),
       table(['Tab', 'For', 'Needs'], [
         ['**Home**', 'The company\'s mark, who you are, the notifications bell, the branch, and a card for each part you may use', 'Anyone'],
         ['**Waiter**', 'The floor, bills, the menu, and guests\' requests', 'The right to open the POS or create orders'],
@@ -37,10 +37,11 @@ export const PHONE: Chapter = {
         ['**Station**', 'A station\'s tickets: take, mark ready, say what cannot be made', 'The right to work station orders'],
         ['**Stock**', 'Look up an item, adjust stock, count a stock take, receive a delivery', 'A stock right, and stock in your plan'],
         ['**Owner**', 'The daily summary, branches side by side, loss-prevention alerts, what waits for approval', 'The matching right, and the module in your plan'],
-        ['**More**', 'Lock the phone and sign out', 'Anyone']
+        ['**More**', 'The parts that do not fit in the bar, your notifications, what is waiting to be sent, locking the phone and signing out', 'Anyone']
       ]),
+      p('If your role has more than three parts, the last ones in the order above (usually Stock and Owner) are on **More**, not in the bar. In this chapter, "the Stock tab" or "the Owner tab" means the part of the app with that name, wherever you open it from.'),
       p('A bill, a payment, a receipt or a stock take takes the whole screen with a back arrow, so nobody is one tap from walking out of something half done.'),
-      p('The app uses your company\'s colours and logo, in light or dark as your phone\'s own setting says.')
+      p('The app uses your company\'s colours and logo, in light or dark as your phone\'s own setting says. If your company\'s main colour is too faint to read as words, the words in that colour (for example text buttons and tabs) are shown in a deeper tone of the same colour on a light page, and a lighter tone on a dark page. The coloured buttons, the logo mark and the lines are not changed by this; only words change.')
     ]),
     section('phone-waiter', 'Waiter: floor, bill and menu', [
       list(
@@ -96,6 +97,7 @@ export const PHONE: Chapter = {
         'When the signal returns, the changes are sent in the order they were made. The strip says "Sending 3 changes..." and then goes away.',
         'If ZestPoint cannot accept a change, the strip says "1 change was not accepted by the server. Tap to read why." Open **Waiting to be sent** and read the reason. When you have read it, and put it right on the bill if it needs that, press **Discard**: the bill goes back to what the server has.'
       ),
+      p('**When the server will not take what the phone is holding.** If the server will not take what your phone is holding (for example your company\'s plan has ended, or your right to sell was taken away), the strip at the top says so in the server\'s own words, for example "1 change waits to be sent. The server would not take the last send:" and then the server\'s sentence, and **Waiting to be sent** shows the same words in a box. Nothing is lost: the changes stay on the phone and it keeps trying, and when the reason is gone they are sent. There is no button to throw these changes away; that is on purpose, so a sale cannot be thrown away by a mistaken tap.'),
       p('**A change the server refused**, such as a payment or an item added to a bill, can be thrown away from **Waiting to be sent**. The screen says what each one was, on which bill, and why the server refused it. **Discard** asks first, and so does **Discard all**. Everything you throw away stays listed under **Discarded** on that screen, with the reason and the times, and only you see it. Changes that are still waiting to be sent are never touched.'),
       p('**A stock take counted without a signal** can be refused too: if someone else had already sent or cancelled it, the server does not take your counts, but they are not lost. On **Waiting to be sent** each refused count shows the item and the figure you counted. Press **Dismiss** (it asks first): the stock take goes back to what the server has, and your counts are kept, for you only, under **Stock takes**, in **Counts not accepted**, until you delete them. There, **Put on another stock take** (for a person who may count stock) puts each count on the stock take you choose when that item is on it; an item that is not on it stays in your list and the phone says so. **Delete** asks first, and leaves a note under **Discarded**.'),
       careful('**Nothing reaches the kitchen or the bar until the phone has a signal.** An item sent offline says "Saved, waiting for the signal", never "Sent". Tell the kitchen another way.'),
@@ -122,7 +124,7 @@ export const PHONE: Chapter = {
       list(
         'On a locked screen a notification shows **what and where**, never a name or an amount.',
         'Tapping it opens the screen it is about. If the app is locked, it waits for your PIN and then opens it.',
-        'While the app is open, a notification shows as a bar at the bottom with **Open**, and the phone plays its own alert sound.',
+        'While the app is open, a notification shows as a bar of its own at the bottom of the screen, under the screen\'s buttons, so it never covers them. It has the words, **Open** when the notification is about a screen, and a cross (**Close**). **Open** and **Close** are as big as every other button. The bar goes when you press **Close**, swipe it sideways, press **Open**, or after eight seconds. If TalkBack or switch access is on, it stays until you close it, and TalkBack reads it out when it appears. Notifications that arrive close together are shown one after another. The phone plays its own alert sound as each one arrives, except for the daily summary.',
         'Press the **bell** on Home to open **Notifications**. It has a switch for each kind your role could ever be sent, kept on the server so it follows you to a new phone, and **Quiet hours** (a start and an end): notifications wait until the window ends, and alerts always come through. In Android\'s own settings you can choose the sound of each kind, or silence it.',
         'A manager sees **Send a test to this phone** to check it works.',
         'Several notifications with the same words replace each other in the tray, so three asks from one table are one entry.'
@@ -156,8 +158,20 @@ export const PHONE: Chapter = {
     section('phone-owner', 'The Owner tab', [
       p('**Daily summary** (the finished days, and a day in full, with **Send to me**), **Branches side by side** (today, yesterday, the last 7 or 30 days), **Loss-prevention alerts** (open ones first; review one with no concern, or followed up with a note) and **Waiting for your approval** (stock adjustments, stock takes and purchase orders, each approved or sent back with a note). Everything here is read and decided online, and nothing is saved for later. With no signal a screen says so in words and never says that nothing is waiting.')
     ]),
+    section('phone-access', 'Big buttons, big text and screen readers', [
+      p('58 screens and sheets of the app (the sign-in, Home, More, the Waiter and Till screens and what opens from them, Stock, the Owner pages, the Station and the screens that tell you about waiting changes) were checked by computer tests for the things below.'),
+      list(
+        '**Size of buttons.** Every button, chip and tappable icon on the selling screens (Waiter, Till and what opens from them) is at least 56 pixels, about the size of a fingertip. On the other screens that were checked it is at least 48. One thing is 48 pixels, because the phone draws it and the app cannot resize it: the grey handle at the top of a pane that slides up from the bottom.',
+        '**Large text.** With the phone\'s text on the largest size, nothing is cut off on the screens that were checked. To make room, the buttons at the bottom of a bill scroll if they do not fit, a table\'s tile on the floor grows taller, and on **Gift cards**, when the text is very large, the search and the filters move into the list.',
+        '**Screen readers.** On the screens that were checked, a screen reader reads each button by name, for example **One more**, **One fewer**, **Look again**, **Find** and **Delete the last digit**, and a photo of a problem with a delivery as "Photo 1 of 2".',
+        '**Errors and notices.** An error, a refusal or a notice that appears after you do something (a wrong PIN, a payment that was refused, a notice on a bill), the strip at the top about the signal, and a notification that arrives while the app is open are marked so that a screen reader says them when they appear. The lists on **Waiting to be sent** are not read out as they appear, because the strip says it first.'
+      )
+    ]),
     section('phone-wrong', 'Known things on the phone', [
-      notYet('On very small phones some screens have not been looked at by eye. The app has been checked on the sizes of small phones by test, with no part of a screen cut off, but not on a real small phone.')
+      notYet('On very small phones some screens have not been looked at by eye. The app has been checked on the sizes of small phones by test, with no part of a screen cut off, but not on a real small phone.'),
+      notYet('TalkBack has been checked by tests only, not on a real phone.'),
+      notYet('A very pale main colour of a company is made darker where it draws words, but not where it draws a line or a switch (the line round a box you type in, a switch that is on, the line under the lit tab), so those can be hard to see.'),
+      notYet('Short messages such as Link copied float over the bottom of the screen for a few seconds and can cover the buttons there.')
     ])
   ]
 };

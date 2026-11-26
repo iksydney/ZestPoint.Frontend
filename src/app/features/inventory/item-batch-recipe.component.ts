@@ -3,13 +3,15 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { BatchRecipeDto } from '../../core/models/kitchen.model';
-import { InventoryItemDto } from '../../core/models/ops.model';
+import { StockUnit } from '../../core/models/ops.model';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { KitchenApi } from '../../core/services/kitchen.services';
-import { InventoryApi } from '../../core/services/ops.services';
-import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
+
+const unitWord = (u: StockUnit): string => (u === 'Milliliter' ? 'ml' : u === 'Gram' ? 'g' : 'each');
 
 interface BatchRow { inventoryItemId: string; quantity: number; usablePercent: number }
 
@@ -20,7 +22,7 @@ interface BatchRow { inventoryItemId: string; quantity: number; usablePercent: n
  */
 @Component({
     selector: 'zp-item-batch-recipe',
-    imports: [DecimalPipe, FormsModule, SearchSelectComponent],
+    imports: [DecimalPipe, FormsModule, ItemSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <fieldset class="mb-4 rounded-lg border border-ink/15 p-3" data-testid="batch-editor"><legend class="px-1 text-sm font-semibold">Made in batches (what one batch takes)</legend>
@@ -35,7 +37,7 @@ interface BatchRow { inventoryItemId: string; quantity: number; usablePercent: n
         <p class="mb-2 text-xs text-ink/70">One batch gives {{ portions() }} portion{{ portions() === 1 ? '' : 's' }}. The cook records each batch on the Production screen: these ingredients leave stock and the portions are added, so selling a portion takes it from them.</p>
         @for (r of rows(); track $index) {
           <div class="mb-2 grid grid-cols-[1fr_7rem_5rem_auto] items-end gap-2">
-            <zp-search-select ariaLabel="Ingredient" [testId]="'batch-item-' + $index" emptyLabel="Choose an ingredient" noun="ingredient" placeholder="Search ingredients" [options]="itemOptions()" [value]="r.inventoryItemId" (valueChange)="patch($index, { inventoryItemId: $event })" />
+            <zp-item-select ariaLabel="Ingredient" [testId]="'batch-item-' + $index" emptyLabel="Choose an ingredient" noun="ingredient" placeholder="Search ingredients" [finder]="finder" [value]="r.inventoryItemId" (valueChange)="patch($index, { inventoryItemId: $event })" />
             <input type="number" min="0" step="any" class="app-input" aria-label="Quantity per batch" [attr.data-testid]="'batch-qty-' + $index" [ngModel]="r.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch($index, { quantity: +$event })" />
             <input type="number" min="1" max="100" step="any" class="app-input" aria-label="Usable percent" title="How much of what you buy is usable once trimmed" [attr.data-testid]="'batch-usable-' + $index" [ngModel]="r.usablePercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch($index, { usablePercent: +$event || 100 })" />
             <button type="button" class="btn-ghost px-2" aria-label="Remove ingredient" (click)="remove($index)">x</button>
@@ -54,14 +56,13 @@ interface BatchRow { inventoryItemId: string; quantity: number; usablePercent: n
 })
 export class ItemBatchRecipeComponent {
   private readonly kitchen = inject(KitchenApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly auth = inject(AuthService);
 
   readonly itemId = input<string | null>(null);
   readonly portions = input<number | null>(null);
 
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.items().map((i) => ({ value: i.id, label: `${i.name} (${this.unit(i)})` })));
+  /** The stock items an ingredient can be, found by the server for what is typed (more than 500 in a large company: FND-209). The item that is made is left out. */
+  protected readonly finder = itemFinder({ entry: (i) => ({ value: i.id, label: `${i.name} (${unitWord(i.baseUnit)})` }), leave: (i) => i.id === this.itemId() });
   protected readonly rows = signal<BatchRow[]>([]);
   protected readonly recipe = signal<BatchRecipeDto | null>(null);
   protected readonly loaded = signal(false);
@@ -80,8 +81,6 @@ export class ItemBatchRecipeComponent {
     }, { allowSignalWrites: true });
   }
 
-  protected unit(i: InventoryItemDto): string { return i.baseUnit === 'Milliliter' ? 'ml' : i.baseUnit === 'Gram' ? 'g' : 'each'; }
-
   private async load(id: string | null): Promise<void> {
     this.rows.set([]);
     this.recipe.set(null);
@@ -90,10 +89,10 @@ export class ItemBatchRecipeComponent {
     this.loaded.set(false);
     if (!id || !this.canManage() || !this.portions()) return;
     try {
-      const [recipe, items] = await Promise.all([firstValueFrom(this.kitchen.batchRecipe(id)), firstValueFrom(this.inventory.items({ pageSize: 500 }))]);
+      const recipe = await firstValueFrom(this.kitchen.batchRecipe(id));
       if (this.itemId() !== id) return;
-      this.items.set(items.items.filter((i) => i.id !== id));
       this.recipe.set(recipe);
+      for (const i of recipe.ingredients) this.finder.name(i.inventoryItemId, `${i.itemName} (${unitWord(i.unit)})`);
       this.rows.set(recipe.ingredients.map((i) => ({ inventoryItemId: i.inventoryItemId, quantity: i.quantity, usablePercent: i.usablePercent })));
       this.loaded.set(true);
     } catch (err) { this.error.set(toApiError(err).message); }

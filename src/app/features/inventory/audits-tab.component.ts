@@ -4,14 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ScaleService } from '../../core/hardware/scale';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
-import { AuditDto, AuditKind, InventoryItemDto, MeasurementDto, MeasurementSource } from '../../core/models/ops.model';
+import { AuditDto, AuditKind, MeasurementDto, MeasurementSource } from '../../core/models/ops.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
-import { AuditsApi, InventoryApi } from '../../core/services/ops.services';
+import { AuditsApi } from '../../core/services/ops.services';
 import { SyncAgentService } from '../../core/services/sync-agent.service';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
-import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 
 type Method = 'manual' | 'scale' | 'demo';
@@ -24,7 +25,7 @@ const TONE = { None: 'success', Warning: 'warning', Investigate: 'warning', Esca
  */
 @Component({
     selector: 'zp-audits-tab',
-    imports: [DecimalPipe, FormsModule, DialogComponent, SearchSelectComponent, StatusBadgeComponent],
+    imports: [DecimalPipe, FormsModule, DialogComponent, ItemSelectComponent, StatusBadgeComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     @if (error()) { <p class="sys-alert sys-alert-danger mb-3" role="alert">{{ error() }}</p> }
@@ -50,7 +51,7 @@ const TONE = { None: 'success', Warning: 'warning', Investigate: 'warning', Esca
             @if (!sync.online()) { <p class="sys-alert sys-alert-info mb-3" role="status">You are offline. Measurements are saved on this device and sent when you reconnect.</p> }
             <div class="grid gap-3 sm:grid-cols-2">
               <div><label class="app-label" for="m-item">Item</label>
-                <zp-search-select inputId="m-item" testId="measure-item" emptyLabel="Choose..." noun="item" placeholder="Search items" [options]="itemOptions()" [value]="itemId()" (valueChange)="itemId.set($event)" /></div>
+                <zp-item-select inputId="m-item" testId="measure-item" emptyLabel="Choose..." placeholder="Search items" [finder]="finder" [value]="itemId()" (valueChange)="itemId.set($event)" /></div>
               <div><label class="app-label" for="m-method">How is it measured?</label>
                 <select id="m-method" class="app-input" data-testid="measure-method" [ngModel]="method()" (ngModelChange)="setMethod($event)">
                   <option value="manual">Counted / estimated by hand (Manual)</option>
@@ -123,7 +124,6 @@ const TONE = { None: 'success', Warning: 'warning', Investigate: 'warning', Esca
 })
 export class AuditsTabComponent {
   private readonly api = inject(AuditsApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   protected readonly branches = inject(BranchContextService);
@@ -132,7 +132,12 @@ export class AuditsTabComponent {
 
   protected readonly audits = signal<readonly AuditDto[]>([]);
   protected readonly current = signal<AuditDto | null>(null);
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
+  /**
+   * The items of the branch that can be measured, found by the server for what is typed (a company may have more than the 200 the screen used to read: FND-209). The first 200 are listed
+   * when the box opens, as before, and with no connection the items this device has already seen can still be picked, because a measurement is saved on the device.
+   */
+  private listedFor = '';
+  protected readonly finder = itemFinder({ ask: () => ({ branchId: this.branches.activeId() ?? undefined, active: true }), pageSize: 200 });
   protected readonly dialog = signal<'start' | 'correct' | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly saving = signal(false);
@@ -151,8 +156,7 @@ export class AuditsTabComponent {
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly canWeigh = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_WEIGH_AUDIT_PERFORM) && this.auth.accessModeFor(FEATURES.BULK_WEIGHED_AUDIT) === 'full');
   protected readonly canCorrect = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST));
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.items().map((i) => ({ value: i.id, label: i.name })));
-  protected readonly selected = computed(() => this.items().find((i) => i.id === this.itemId()) ?? null);
+  protected readonly selected = computed(() => this.finder.item(this.itemId()));
   protected readonly unitOf = computed(() => ({ Milliliter: 'ml', Gram: 'g', Each: 'each' })[this.selected()?.baseUnit ?? 'Each']);
   protected readonly tareOf = computed(() => this.selected()?.tareGrams ?? null);
   protected readonly densityOf = computed(() => this.selected()?.densityGPerMl ?? null);
@@ -177,9 +181,9 @@ export class AuditsTabComponent {
     const branchId = this.branches.activeId();
     if (!branchId) return;
     try {
-      const [audits, items] = await Promise.all([firstValueFrom(this.api.list({ branchId, pageSize: 50 })), firstValueFrom(this.inventory.items({ branchId, pageSize: 200 }))]);
-      this.audits.set(audits.items);
-      this.items.set(items.items.filter((i) => i.isActive));
+      this.audits.set((await firstValueFrom(this.api.list({ branchId, pageSize: 50 }))).items);
+      if (this.listedFor !== branchId) { this.listedFor = branchId; this.finder.forget(); } else this.finder.reset();
+      void this.finder.find('');   // so the items are on hand, and known to this device if the signal goes
     } catch (err) { this.error.set(toApiError(err).message); }
   }
 

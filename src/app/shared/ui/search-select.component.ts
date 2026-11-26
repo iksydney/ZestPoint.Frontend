@@ -151,7 +151,8 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
   /** What the closed box shows. */
   protected readonly shown = computed(() => this.selectedLabel());
   protected readonly filtered = computed<readonly SelectOption<T>[]>(() => {
-    if (this.remote()) return this.busy() ? [] : this.allOptions();
+    // The first entry that means "nothing chosen" is offered while nothing is typed; once words are typed the list is only what the parent found for them.
+    if (this.remote()) return this.busy() ? [] : this.query().trim() ? this.options() : this.allOptions();
     const terms = fold(this.query()).split(/\s+/).filter(Boolean);
     const all = this.allOptions();
     if (terms.length === 0) return all;
@@ -167,6 +168,8 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
     if (this.remote() && this.busy()) return 'Searching...';
     const noun = this.noun();
     const typed = this.query().trim();
+    // Nothing typed, and what the parent looked at was only the first ones: none of them fits, which is not the same as there being no such entry.
+    if (this.remote() && !typed && this.moreText()) return 'None of the first ones fits. Type the name, code or barcode of the one you want.';
     if (!noun) return 'No matches';
     return typed ? `No ${noun} called '${typed}'.` : `No ${noun} yet.`;
   });

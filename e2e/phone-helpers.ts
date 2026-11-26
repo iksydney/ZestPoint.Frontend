@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { choose, pick, registerViaUi } from './helpers';
+import { choose, registerViaUi } from './helpers';
 
 /** What the installable-app and phone specs share: a company to work in, items, stock, a stock take, and "nothing is wider than the screen". */
 
@@ -25,7 +25,7 @@ export async function addItem(page: Page, name: string, price: string, barcode?:
 export async function stockUp(page: Page, item: string, quantity: string) {
   await page.goto('/app/inventory/adjustments');
   await page.waitForLoadState('networkidle');
-  await pick(page, 'adjust-item', item);
+  await choose(page, 'adjust-item', item);
   await expect(page.getByTestId('adjust-expected')).toContainText('0');
   await page.getByTestId('adjust-qty').fill(quantity);
   await choose(page, 'adjust-reason', 'Count correction');

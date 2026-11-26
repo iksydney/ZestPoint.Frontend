@@ -3,12 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LabelDto, LabelSheetDto } from '../../core/models/nav-ops.model';
-import { InventoryItemDto } from '../../core/models/ops.model';
 import { barcodeModules, modulesToPath } from '../../core/barcode';
 import { toApiError } from '../../core/services/api.util';
 import { StockExtrasApi } from '../../core/services/nav-ops.services';
-import { InventoryApi } from '../../core/services/ops.services';
-import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 
 interface Row { id: string; itemId: string; name: string; copies: number; lotCode: string; expiry: string; serial: string; tracksSerials: boolean }
 
@@ -23,7 +22,7 @@ const SIZES: readonly { readonly key: string; readonly label: string; readonly w
  */
 @Component({
     selector: 'zp-labels',
-    imports: [FormsModule, SearchSelectComponent],
+    imports: [FormsModule, ItemSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="no-print">
@@ -32,7 +31,7 @@ const SIZES: readonly { readonly key: string; readonly label: string; readonly w
       @if (error()) { <p class="sys-alert sys-alert-danger my-3" role="alert" data-testid="labels-error">{{ error() }}</p> }
 
       <section class="app-card mt-4 grid max-w-4xl gap-3 sm:grid-cols-[1fr_6rem_8rem_auto]" aria-label="Add a label">
-        <zp-search-select label="Item" [options]="options()" [value]="pick()" placeholder="Search items" testId="label-item" (valueChange)="pick.set($event)" />
+        <zp-item-select label="Item" [finder]="finder" [value]="pick()" placeholder="Search items" testId="label-item" (valueChange)="pick.set($event)" />
         <div><label class="app-label" for="l-copies">Copies</label><input id="l-copies" type="number" min="1" max="500" class="app-input" data-testid="label-copies" [ngModel]="copies()" (ngModelChange)="copies.set(+$event)" /></div>
         <div><label class="app-label" for="l-lot">Batch (optional)</label><input id="l-lot" class="app-input" maxlength="60" [ngModel]="lot()" (ngModelChange)="lot.set($event)" /></div>
         <div class="flex items-end"><button type="button" class="btn-outline" data-testid="label-add" [disabled]="!pick()" (click)="add()">Add</button></div>
@@ -80,12 +79,10 @@ const SIZES: readonly { readonly key: string; readonly label: string; readonly w
     styles: [`@media print { @page { margin: 6mm; } .label { break-inside: avoid; } }`]
 })
 export class LabelsComponent implements OnInit {
-  private readonly inventory = inject(InventoryApi);
   private readonly extras = inject(StockExtrasApi);
   private readonly route = inject(ActivatedRoute);
 
   protected readonly sizes = SIZES;
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
   protected readonly rows = signal<readonly Row[]>([]);
   protected readonly sheet = signal<LabelSheetDto | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -100,35 +97,39 @@ export class LabelsComponent implements OnInit {
   protected readonly showPrice = signal(false);
   protected readonly showGroup = signal(false);
 
-  protected readonly options = computed<readonly SelectOption[]>(() => this.items().filter((i) => i.isActive).map((i) => ({ value: i.id, label: i.name, description: [i.sku, i.barcode].filter(Boolean).join(' / ') || undefined })));
+  /** The items in use, found by the server for what is typed (a company may have more than the 500 one read could hold: FND-209). */
+  protected readonly finder = itemFinder({
+    ask: () => ({ active: true }),
+    entry: (i) => ({ value: i.id, label: i.name, description: [i.sku, i.barcode].filter(Boolean).join(' / ') || undefined })
+  });
   protected readonly dim = computed(() => SIZES.find((s) => s.key === this.size()) ?? SIZES[0]!);
   protected readonly problems = computed(() => (this.sheet()?.labels ?? []).filter((l) => l.problem));
   protected readonly printable = computed(() => (this.sheet()?.labels ?? []).some((l) => l.copies > 0 && !!barcodeModules(l.barcodeValue, l.barcodeFormat)));
   protected readonly expanded = computed<LabelDto[]>(() => (this.sheet()?.labels ?? []).filter((l) => !l.problem).flatMap((l) => Array.from({ length: l.copies }, () => l)));
 
-  ngOnInit(): void {
-    void firstValueFrom(this.inventory.items({ pageSize: 500, active: true })).then((p) => {
-      this.items.set(p.items);
-      this.preload(p.items);
-    }).catch((e) => this.error.set(toApiError(e).message));
-  }
+  ngOnInit(): void { void this.preload(); }
 
-  /** Shelf tags from a purchase order: `?items=<id>:<copies>,<id>:<copies>` puts those items on the sheet ready to preview. */
-  private preload(items: readonly InventoryItemDto[]): void {
+  /**
+   * Shelf tags from a purchase order: `?items=<id>:<copies>,<id>:<copies>` puts those items on the sheet ready to preview. Each item is read by its id, so one that
+   * would not have been among the first 500 of a large company is still there; one that cannot be read is said so, not left out silently.
+   */
+  private async preload(): Promise<void> {
     const raw = this.route.snapshot.queryParamMap.get('items');
     if (!raw) return;
+    const wanted = raw.split(',').map((part) => { const [id, n] = part.split(':'); return { id: id ?? '', n: Number(n) }; }).filter((w) => w.id);
+    await this.finder.ensure(wanted.map((w) => w.id));
     const rows: Row[] = [];
-    for (const part of raw.split(',')) {
-      const [id, n] = part.split(':');
-      const item = items.find((i) => i.id === id);
+    for (const w of wanted) {
+      const item = this.finder.item(w.id);
       if (!item) continue;
-      rows.push({ id: crypto.randomUUID(), itemId: item.id, name: item.name, copies: Math.max(1, Math.min(500, Math.round(Number(n)) || 1)), lotCode: '', expiry: '', serial: '', tracksSerials: item.tracksSerials });
+      rows.push({ id: crypto.randomUUID(), itemId: item.id, name: item.name, copies: Math.max(1, Math.min(500, Math.round(w.n) || 1)), lotCode: '', expiry: '', serial: '', tracksSerials: item.tracksSerials });
     }
     if (rows.length > 0) this.rows.set(rows);
+    if (rows.length < wanted.length) this.error.set(`${wanted.length - rows.length} of the items in the link could not be read, so they are not on the sheet.`);
   }
 
   protected add(): void {
-    const item = this.items().find((i) => i.id === this.pick());
+    const item = this.finder.item(this.pick());
     if (!item) return;
     this.rows.update((r) => [...r, { id: crypto.randomUUID(), itemId: item.id, name: item.name, copies: Math.max(1, Math.min(500, this.copies() || 1)), lotCode: this.lot().trim(), expiry: this.expiry(), serial: this.serial().trim(), tracksSerials: item.tracksSerials }]);
     this.pick.set(null); this.lot.set(''); this.expiry.set(''); this.serial.set(''); this.copies.set(1);

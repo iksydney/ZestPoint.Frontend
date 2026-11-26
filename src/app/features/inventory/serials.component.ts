@@ -4,15 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ReportRow, SerialStatus } from '../../core/models/nav-ops.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
-import { InventoryItemDto } from '../../core/models/ops.model';
 import { ReportDefinition } from '../../core/navigation/report-definitions';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { StockExtrasApi } from '../../core/services/nav-ops.services';
-import { InventoryApi } from '../../core/services/ops.services';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
-import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { ReportViewComponent } from '../reports/report-view.component';
 
 /** The lifecycle the server allows. The UI only offers the next steps that are legal; the server refuses the rest. */
@@ -26,7 +25,7 @@ const NEXT: Record<SerialStatus, readonly SerialStatus[]> = {
  */
 @Component({
     selector: 'zp-serials',
-    imports: [FormsModule, ReportViewComponent, DialogComponent, SearchSelectComponent],
+    imports: [ItemSelectComponent, FormsModule, ReportViewComponent, DialogComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <zp-report-view #view [definition]="definition" title="Serial Numbers Report" description="Every serial-tracked unit, where it is and what happened to it." [rowActions]="canAct() ? actions : null" />
@@ -40,8 +39,8 @@ const NEXT: Record<SerialStatus, readonly SerialStatus[]> = {
     <zp-dialog [open]="dialog() === 'register'" title="Register serial numbers" (closed)="dialog.set(null)">
       <form class="space-y-3" (submit)="$event.preventDefault(); register()">
         <p class="text-sm text-ink/80">For serial-tracked items only. This records the numbers; it does not change the stock quantity (use a goods receipt for new stock, which asks for the serials itself).</p>
-        <div><label class="app-label" for="sr-item">Item</label><zp-search-select inputId="sr-item" testId="serial-item" emptyLabel="Choose an item..." noun="item" placeholder="Search items" [options]="itemOptions()" [value]="regItem()" (valueChange)="regItem.set($event)" />
-          @if (serialItems().length === 0) { <p class="mt-1 text-xs text-ink/70">No item has serial tracking switched on. Turn it on in Add / Modify Stock.</p> }</div>
+        <div><label class="app-label" for="sr-item">Item</label><zp-item-select inputId="sr-item" testId="serial-item" emptyLabel="Choose an item..." noun="item with serial tracking" placeholder="Search items" [finder]="finder" [value]="regItem()" (valueChange)="regItem.set($event)" />
+          @if (finder.nothing()) { <p class="mt-1 text-xs text-ink/70">No item has serial tracking switched on. Turn it on in Add / Modify Stock.</p> }</div>
         <div><label class="app-label" for="sr-list">Serial numbers (one per line)</label><textarea id="sr-list" rows="5" class="app-input font-mono" data-testid="serial-list" [ngModel]="regList()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="regList.set($event)"></textarea>
           <p class="mt-1 text-xs text-ink/70">{{ regCount() }} serial number(s).</p></div>
         <div><label class="app-label" for="sr-warranty">Warranty until (optional)</label><input id="sr-warranty" type="date" class="app-input" [ngModel]="regWarranty()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="regWarranty.set($event)" /></div>
@@ -68,14 +67,12 @@ export class SerialsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   private readonly extras = inject(StockExtrasApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly toast = inject(ToastService);
   private readonly branches = inject(BranchContextService);
   private readonly view = viewChild.required<ReportViewComponent>('view');
 
   protected readonly definition = this.route.snapshot.data['report'] as ReportDefinition;
   protected readonly dialog = signal<'register' | 'status' | null>(null);
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
   protected readonly target = signal<ReportRow | null>(null);
   protected readonly busy = signal(false);
   protected readonly dialogError = signal<string | null>(null);
@@ -89,13 +86,21 @@ export class SerialsComponent implements OnInit {
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly canAct = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST));
   protected readonly canRegister = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_ITEMS_MANAGE));
-  protected readonly serialItems = computed(() => this.items().filter((i) => i.tracksSerials && i.isActive));
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.serialItems().map((i) => ({ value: i.id, label: i.name })));
+  /**
+   * The items that have serial tracking on. The server has no filter for that, so it is asked for the most it gives (500) of what fits the words typed and the box keeps the ones
+   * that track serials: a name typed in full always finds its item, and the line under the list says when not everything was looked at (FND-209).
+   */
+  protected readonly finder = itemFinder({
+    ask: () => ({ active: true }),
+    leave: (i) => !i.tracksSerials,
+    pageSize: 500,
+    cutShort: (read, total, typed) => `Only the first ${read} of the ${total} items${typed ? ' that fit' : ''} were looked at for serial tracking. Type more of the name, code or barcode to narrow it.`
+  });
   protected readonly regCount = computed(() => this.parse().length);
 
   ngOnInit(): void {
     void this.branches.load();
-    if (this.canRegister()) void firstValueFrom(this.inventory.items({ pageSize: 500, active: true })).then((p) => this.items.set(p.items)).catch(() => undefined);
+    if (this.canRegister()) void this.finder.find('');   // so the dialog already knows whether any item has serial tracking on
   }
 
   protected next(row: ReportRow): readonly SerialStatus[] { return NEXT[row['status'] as SerialStatus] ?? []; }

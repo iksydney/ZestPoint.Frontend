@@ -17,7 +17,7 @@ export const OWNER: Chapter = {
         '**Yesterday.** Open **Sell**, **Reports**, **Daily Summary**. It was built that morning and is kept as it was: sales against the same day last week, money taken, shifts, voids and discounts, stock and what sold best. Choose a branch to see just that one. It can also be sent to you each morning (see **Daily Summary Set-up**).',
         '**All branches.** Open **Head Office**, **Reports**, **Head Office Overview**: every branch side by side for the period you choose, with each branch\'s share and how it moved on the period before.',
         '**Anything unusual.** Open **Head Office**, **Reports**, **Loss Prevention** and look at the alerts.',
-        '**What waits for you.** Stock adjustments, stock takes, purchase orders, shifts and market runs wait for someone to approve them. Your bell and, if you use the phone app, the **Owner** tab on it tell you.'
+        '**What waits for you.** Stock adjustments, stock takes, purchase orders, shifts and market runs wait for someone to approve them. Your bell and, if you use the phone app, its **Owner** part tell you (the owner finds it under **More**, then **More of ZestPoint**).'
       ),
       tip('To look before the first morning, open **Daily Summary Set-up**: **Build yesterday now** makes the summary of yesterday at once, and **Or an earlier day** builds any day that is over, up to a year back. A day that already has a summary is left as it was.'),
       shot('daily-summary', 'The daily summary: yesterday, built once and kept.', 'The Daily Summary screen, with a list of days on the left and the figures of one day on the right: sales, money taken by cash, card and transfer, shifts, voids and discounts, stock and best sellers.')
@@ -59,7 +59,7 @@ export const OWNER: Chapter = {
         '**A loss-prevention alert**: mark it reviewed. You cannot review an alert about yourself.'
       ),
       p('A person who may approve purchase orders but not manage them sees, under **Purchase Orders**, only the orders that wait for their approval and the ones they approved. They can read them, approve them or send them back, and do nothing else with them.'),
-      tip('On the phone app, the **Owner** tab has **Waiting for your approval**, with a count, for stock adjustments, stock takes and purchase orders.')
+      tip('On the phone app, the **Owner** part has **Waiting for your approval**, with a count, for stock adjustments, stock takes and purchase orders.')
     ]),
     section('owner-loss', 'Loss prevention: pointers, never proof', [
       p('Each hour ZestPoint looks over what is already recorded (voids, discounts, refunds, cash, receipts printed again, stock, tips, prices and open bills) and raises an alert for anything unusual. An alert is a pointer for you to look at. It is never proof that someone did wrong.'),
@@ -86,7 +86,7 @@ export const OWNER: Chapter = {
       careful('Someone who works at only some branches cannot give a branch they do not work at, nor "All branches". That keeps a new branch from reaching people the person who made it cannot see.')
     ]),
     section('owner-phone', 'On your phone', [
-      p('Sign in to the phone app with your e-mail and password. The **Owner** tab shows the daily summary, the branches side by side, loss-prevention alerts and what waits for your approval. All of it needs a signal. The chapter **The phone app** says more.')
+      p('Sign in to the phone app with your e-mail and password. The **Owner** part shows the daily summary, the branches side by side, loss-prevention alerts and what waits for your approval. When you may use more than three parts of the app, as an owner usually may, it is not in the bar at the bottom: open **More**, then **More of ZestPoint**, then **Owner**. All of it needs a signal. The chapter **The phone app** says more.')
     ]),
     section('owner-wrong', 'When something looks wrong', [
       list(

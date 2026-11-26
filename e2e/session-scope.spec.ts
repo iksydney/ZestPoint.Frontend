@@ -262,6 +262,7 @@ test.describe('What the application holds belongs to whoever is signed in', () =
     await page.evaluate(() => localStorage.setItem('zp.idle.seconds', '4'));
     await expect(page.getByTestId('lock-screen')).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => {
+      (window as unknown as { __beforeTakeover?: boolean }).__beforeTakeover = true;           // the page that starts again does not have it (FND-224)
       window.addEventListener('beforeunload', () => {
         const ng = (window as unknown as { ng?: { getComponent(el: Element): { store?: { unread(): number; latest(): readonly unknown[] } } | null } }).ng;
         const bell = document.querySelector('zp-notices-bell');
@@ -273,7 +274,10 @@ test.describe('What the application holds belongs to whoever is signed in', () =
     await page.getByTestId('lock-pin').fill('4826');
     await page.getByTestId('lock-submit').click();
 
-    // The page starts again for Tunde: it is his.
+    // The page starts again for Tunde: it is his. The old page is still on show while the new one is fetched, and by then it already holds Tunde's session (that is the point
+    // of the test), so his name on screen does not say the page has started again: an evaluate made then can land in the page that is being thrown away ("Execution context was
+    // destroyed", FND-224). Only a page without the marker is the new one; waiting for that is what makes the reads below deterministic.
+    await page.waitForFunction(() => (window as unknown as { __beforeTakeover?: boolean }).__beforeTakeover !== true);
     await expect(page.getByTestId('user-name')).toHaveText('Tunde Bello');
     await page.evaluate(() => localStorage.removeItem('zp.idle.seconds'));
     const leaving = await page.evaluate(() => { const v = sessionStorage.getItem('zp.test.leaving'); sessionStorage.removeItem('zp.test.leaving'); return v === null ? 'the old page was never left' : JSON.parse(v) as unknown; });

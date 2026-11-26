@@ -4,14 +4,15 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AdjustmentDto, AdjustmentReasonDto, AdjustmentStatus, StockMovementKind } from '../../core/models/nav-ops.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
-import { InventoryItemDto, StockUnit } from '../../core/models/ops.model';
+import { StockUnit } from '../../core/models/ops.model';
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { AdjustmentApi } from '../../core/services/nav-ops.services';
-import { InventoryApi } from '../../core/services/ops.services';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
@@ -25,7 +26,7 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
  */
 @Component({
     selector: 'zp-adjustments',
-    imports: [EntitledActionDirective, DecimalPipe, FormsModule, TenantTimePipe, DialogComponent, StatusBadgeComponent, BranchPickerComponent, SearchSelectComponent],
+    imports: [EntitledActionDirective, DecimalPipe, FormsModule, TenantTimePipe, DialogComponent, StatusBadgeComponent, BranchPickerComponent, SearchSelectComponent, ItemSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -39,7 +40,7 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
         <section class="app-card mb-6 max-w-3xl" aria-label="New adjustment" data-testid="adjust-form">
           <h2 class="mb-3 font-semibold">New adjustment at {{ branches.active()?.name }}</h2>
           <form class="grid gap-3 sm:grid-cols-2" (submit)="$event.preventDefault(); submit()">
-            <div class="sm:col-span-2"><zp-search-select label="Stock item" [options]="itemOptions()" [value]="itemId()" placeholder="Search items" testId="adjust-item" (valueChange)="pickItem($event)" /></div>
+            <div class="sm:col-span-2"><zp-item-select label="Stock item" [finder]="finder" [value]="itemId()" testId="adjust-item" (valueChange)="pickItem($event)" /></div>
             @if (item(); as it) {
               <p class="text-sm sm:col-span-2" data-testid="adjust-expected">Expected on hand: <strong>{{ it.onHand | number: '1.0-4' }} {{ unit(it.baseUnit) }}</strong></p>
               <fieldset class="flex gap-4 text-sm sm:col-span-2"><legend class="sr-only">How to enter the change</legend>
@@ -106,7 +107,6 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
 })
 export class AdjustmentsComponent implements OnInit {
   private readonly api = inject(AdjustmentApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   protected readonly branches = inject(BranchContextService);
@@ -118,7 +118,6 @@ export class AdjustmentsComponent implements OnInit {
   protected readonly formMessage = signal<string | null>(null);
   protected readonly history = signal<readonly AdjustmentDto[]>([]);
   protected readonly allReasons = signal<readonly AdjustmentReasonDto[]>([]);
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
   protected readonly statusFilter = signal<AdjustmentStatus | ''>('');
   protected readonly itemId = signal<string | null>(null);
   protected readonly mode = signal<'delta' | 'count'>('delta');
@@ -131,6 +130,8 @@ export class AdjustmentsComponent implements OnInit {
   protected readonly newReason = signal('');
   protected readonly newReasonType = signal<StockMovementKind>('Adjustment');
   protected readonly reasonError = signal<string | null>(null);
+  /** The branch the items the finder knows were read for. */
+  private listedFor = '';
   /** One key per form submission: a retry or double tap is the same adjustment, never two. */
   private key = crypto.randomUUID();
 
@@ -142,8 +143,12 @@ export class AdjustmentsComponent implements OnInit {
   protected readonly showValue = computed(() => this.history().some((a) => a.estimatedValue !== null));
   protected readonly activeReasons = computed(() => this.allReasons().filter((r) => r.isActive));
   protected readonly reasonOptions = computed<readonly SelectOption[]>(() => this.activeReasons().map((r) => ({ value: r.id, label: r.name })));
-  protected readonly item = computed(() => this.items().find((i) => i.id === this.itemId()) ?? null);
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.items().filter((i) => i.isActive).map((i) => ({ value: i.id, label: i.name, description: `${i.sku ?? ''} on hand ${i.onHand} ${UNIT[i.baseUnit]}`.trim() })));
+  /** The items of the branch in use, found by the server for what is typed (a company may have more than the 500 one read could hold: FND-209). */
+  protected readonly finder = itemFinder({
+    ask: () => ({ branchId: this.branches.activeId() ?? undefined, active: true }),
+    entry: (i) => ({ value: i.id, label: i.name, description: `${i.sku ?? ''} on hand ${i.onHand} ${UNIT[i.baseUnit]}`.trim() })
+  });
+  protected readonly item = computed(() => this.finder.item(this.itemId()));
   protected readonly resulting = computed(() => {
     const it = this.item();
     const q = this.qty();
@@ -165,13 +170,11 @@ export class AdjustmentsComponent implements OnInit {
   private async reload(): Promise<void> {
     const branchId = this.branches.activeId();
     if (!branchId) return;
+    // What was listed is out of date (another branch's, or from before this adjustment): ask again when the box opens, and read the chosen item again for the branch in use.
+    if (this.listedFor !== branchId) { this.listedFor = branchId; this.finder.forget(); } else this.finder.reset();
     try {
-      const [reasons, items] = await Promise.all([
-        this.canRequest() || this.canManageReasons() ? firstValueFrom(this.api.reasons(true)) : Promise.resolve([] as AdjustmentReasonDto[]),
-        this.canRequest() ? firstValueFrom(this.inventory.items({ branchId, pageSize: 500, active: true })).then((p) => p.items) : Promise.resolve([] as InventoryItemDto[])
-      ]);
-      this.allReasons.set(reasons);
-      this.items.set(items);
+      this.allReasons.set(this.canRequest() || this.canManageReasons() ? await firstValueFrom(this.api.reasons(true)) : []);
+      if (this.canRequest() && this.itemId()) await this.finder.reread(this.itemId()!);
     } catch (err) { this.error.set(toApiError(err).message); }
     await this.loadHistory();
   }

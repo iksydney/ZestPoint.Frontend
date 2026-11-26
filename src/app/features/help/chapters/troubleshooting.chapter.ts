@@ -137,6 +137,7 @@ export const TROUBLESHOOTING: Chapter = {
         ['This phone does not trust the server\'s security certificate. Check that the phone\'s date and time are right, then try again.', 'The phone\'s date and time. A wrong clock makes a secure connection fail.']
       ]),
       p('Meanwhile you can keep selling for cash. See **The phone app**, **Working without a signal**. If the strip says "1 change was not accepted by the server. Tap to read why.", open **Waiting to be sent** and read the reason. When you have read it, press **Discard** (it asks first): the change is thrown away, kept in a list of what you discarded, and the bill goes back to what the server has.'),
+      p('If the strip says "1 change waits to be sent. The server would not take the last send:" followed by the server\'s own sentence, the phone did reach the server and the server would not take what it sent (for example because your company\'s plan has ended, or your right to sell was taken away). Read the sentence; the owner or a manager has to put that right. Nothing is lost: the changes stay on the phone and it keeps trying, and when the reason is gone they are sent. **Waiting to be sent** shows the same sentence in a box. There is no **Discard** for these changes, on purpose, so that a sale cannot be thrown away by a mistaken tap.'),
       tip('The first sign-in on a phone always needs a signal.')
     ]),
     section('ts-phone-print', 'The phone will not print', [

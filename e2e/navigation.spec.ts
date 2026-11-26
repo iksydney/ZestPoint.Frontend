@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
-import { choose, newContext, pick, registerViaUi, startShiftWhenAsked, openPos } from './helpers';
+import { choose, newContext, registerViaUi, startShiftWhenAsked, openPos } from './helpers';
 
 /** The menu contract: group, order, label and route of every screen (POS 9, Stock 22, Purchasing 16; Bar Orders is offered only to a company that uses the bar man method). */
 /** The menu as the owner of a new company sees it: working screens by area, in order, each area's reports behind one Reports entry. */
@@ -348,7 +348,7 @@ test.describe('Navigation', () => {
     // Opening stock goes through an adjustment, which writes a ledger movement.
     await page.goto('/app/inventory/adjustments');
     await page.waitForLoadState('networkidle');                                         // the item list loads after the branch is known
-    await pick(page, 'adjust-item', 'Whisky');
+    await choose(page, 'adjust-item', 'Whisky');
     await expect(page.getByTestId('adjust-expected')).toContainText('0');
     await page.getByTestId('adjust-qty').fill('24');
     await expect(page.getByTestId('adjust-result')).toContainText('24');
@@ -389,7 +389,7 @@ test.describe('Navigation', () => {
     // Labels: a real barcode is drawn, and the screen never claims anything was printed.
     await page.goto('/app/inventory/reports/stock-labels');
     await page.waitForLoadState('networkidle');
-    await pick(page, 'label-item', 'Whisky');
+    await choose(page, 'label-item', 'Whisky');
     await page.getByTestId('label-copies').fill('2');
     await page.getByTestId('label-add').click();
     await page.getByTestId('label-price').check();
@@ -417,7 +417,12 @@ test.describe('Navigation', () => {
     await page.getByTestId('pay').click();
     await page.getByTestId('pay-confirm').click();
     await expect(page.getByTestId('bill-status')).toHaveText('Paid');
-    await expect(page.getByTestId('sync-pending')).toHaveCount(0, { timeout: 30_000 });
+    // "Paid" is shown at once, from the device; the payment is queued a moment after that and sent after that, and the badge of changes waiting is not drawn until the queue
+    // holds it, so "nothing is waiting" can be true before the sale was ever queued, and the report below then reads the server before it has the sale (FND-212). The till
+    // offers Refund only for a bill it has read back from the server, which is the signal that the sale is there; and nothing may be left waiting or refused.
+    await expect(page.getByTestId('refund-open')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('sync-pending')).toHaveCount(0);
+    await expect(page.getByTestId('sync-issues')).toHaveCount(0);
 
     await page.goto('/app/pos/reports/daily-sales');
     await expect(page.getByTestId('report-title')).toHaveText('Daily Sales Report');

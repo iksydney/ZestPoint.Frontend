@@ -12,6 +12,8 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { InventoryApi } from '../../core/services/ops.services';
 import { SyncAgentService } from '../../core/services/sync-agent.service';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 import { ItemFollowUpService } from '../../core/services/item-follow-up.service';
@@ -25,7 +27,7 @@ const PAGE = 200;
 /** Stock levels, item set-up, adjustments, transfers and batch/expiry view for the active branch. Goods are received only through purchasing (Purchase Orders and Goods Receiving), never from here. */
 @Component({
     selector: 'zp-stock-tab',
-    imports: [CurrencyPipe, DecimalPipe, FormsModule, DialogComponent, SearchSelectComponent, StatusBadgeComponent, StockCardComponent],
+    imports: [CurrencyPipe, DecimalPipe, FormsModule, DialogComponent, SearchSelectComponent, ItemSelectComponent, StatusBadgeComponent, StockCardComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center gap-2">
@@ -114,7 +116,7 @@ const PAGE = 200;
         <div><label class="app-label" for="tf-to">To branch</label>
           <zp-search-select inputId="tf-to" testId="transfer-to" emptyLabel="Choose..." noun="branch" placeholder="Search branches" [options]="branchOptions()" [value]="tf().toBranchId" (valueChange)="patchTf({ toBranchId: $event })" /></div>
         <div><label class="app-label" for="tf-item">Item</label>
-          <zp-search-select inputId="tf-item" testId="transfer-item" emptyLabel="Choose..." noun="item" placeholder="Search items" [options]="transferItemOptions()" [value]="tf().itemId" (valueChange)="patchTf({ itemId: $event })" /></div>
+          <zp-item-select inputId="tf-item" testId="transfer-item" emptyLabel="Choose..." placeholder="Search items" [finder]="transferFinder" [value]="tf().itemId" (valueChange)="patchTf({ itemId: $event })" /></div>
         <div><label class="app-label" for="tf-qty">Quantity</label><input id="tf-qty" type="number" min="0" step="any" class="app-input" [ngModel]="tf().quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchTf({ quantity: +$event })" /></div>
         @if (adjError()) { <p class="sys-alert sys-alert-danger" role="alert">{{ adjError() }}</p> }
         <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="dialog.set(null)">Cancel</button><button type="submit" class="btn-primary" [disabled]="saving() || !tf().toBranchId || !tf().itemId || tf().quantity <= 0">Transfer</button></div>
@@ -177,7 +179,11 @@ export class StockTabComponent {
   protected readonly canAdjust = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST));
   protected readonly canTransfer = computed(() => this.auth.accessModeFor(FEATURES.MULTI_BRANCH_TRANSFERS) === 'full' && this.branches.branches().length > 1);
   protected readonly otherBranches = computed(() => this.branches.branches().filter((b) => b.id !== this.branches.activeId()));
-  protected readonly transferItemOptions = computed<readonly SelectOption[]>(() => this.items().map((i) => ({ value: i.id, label: i.name, description: `${i.onHand.toLocaleString('en-US', { maximumFractionDigits: 2 })} on hand` })));
+  /** The items that can be transferred out of this branch, found by the server for what is typed (not only the page on screen: FND-209), each with what is on hand here. */
+  protected readonly transferFinder = itemFinder({
+    ask: () => ({ branchId: this.branches.activeId() ?? undefined, active: true }),
+    entry: (i) => ({ value: i.id, label: i.name, description: `${i.onHand.toLocaleString('en-US', { maximumFractionDigits: 2 })} on hand` })
+  });
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => this.otherBranches().map((b) => ({ value: b.id, label: b.name })));
 
   constructor() {
@@ -272,6 +278,7 @@ export class StockTabComponent {
   protected openTransfer(): void {
     this.tf.set({ toBranchId: '', itemId: '', quantity: 0 });
     this.adjError.set(null);
+    this.transferFinder.forget();   // what is on hand moves with every sale and receipt: the list is asked for again each time the window opens
     this.dialog.set('transfer');
   }
 

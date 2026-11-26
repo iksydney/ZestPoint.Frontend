@@ -3,17 +3,20 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { MARKET_EXPENSE_LABELS, MarketExpenseCategory, MarketRunDto, MarketRunStatus } from '../../core/models/kitchen.model';
-import { InventoryItemDto } from '../../core/models/ops.model';
+import { StockUnit } from '../../core/models/ops.model';
 import { BinDto } from '../../core/models/purchasing.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { KitchenApi } from '../../core/services/kitchen.services';
-import { InventoryApi } from '../../core/services/ops.services';
 import { BinApi } from '../../core/services/purchasing.services';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { itemFinder } from '../../shared/ui/item-finder';
+import { ItemSelectComponent } from '../../shared/ui/item-select.component';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
+
+const unitWord = (u: StockUnit): string => (u === 'Milliliter' ? 'ml' : u === 'Gram' ? 'g' : 'each');
 
 interface LineForm { inventoryItemId: string; quantity: number; amountPaid: number }
 interface ExpenseForm { category: MarketExpenseCategory; amount: number; justification: string }
@@ -26,7 +29,7 @@ interface RunForm { marketName: string; cashGiven: number; changeReturned: numbe
  */
 @Component({
     selector: 'zp-market-runs',
-    imports: [DatePipe, DecimalPipe, FormsModule, DialogComponent, SearchSelectComponent],
+    imports: [DatePipe, DecimalPipe, FormsModule, DialogComponent, SearchSelectComponent, ItemSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="flex flex-col gap-4" data-testid="market-runs">
@@ -88,7 +91,7 @@ interface RunForm { marketName: string; cashGiven: number; changeReturned: numbe
           <fieldset class="rounded-lg border border-ink/15 p-3"><legend class="px-1 text-sm font-semibold">What was bought</legend>
             @for (l of f.lines; track $index) {
               <div class="mb-2 grid grid-cols-[1fr_6rem_7rem_auto] items-end gap-2">
-                <zp-search-select ariaLabel="Item" [testId]="'run-item-' + $index" emptyLabel="Choose an item" noun="item" placeholder="Search items" [options]="itemOptions()" [value]="l.inventoryItemId" (valueChange)="patchLine($index, { inventoryItemId: $event })" />
+                <zp-item-select ariaLabel="Item" [testId]="'run-item-' + $index" emptyLabel="Choose an item" placeholder="Search items" [finder]="finder" [value]="l.inventoryItemId" (valueChange)="patchLine($index, { inventoryItemId: $event })" />
                 <input type="number" min="0" step="any" class="app-input" aria-label="How much" placeholder="How much" [attr.data-testid]="'run-qty-' + $index" [ngModel]="l.quantity" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchLine($index, { quantity: +$event })" />
                 <input type="number" min="0" step="any" class="app-input" aria-label="Paid for all of it" placeholder="Paid" [attr.data-testid]="'run-paid-' + $index" [ngModel]="l.amountPaid" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patchLine($index, { amountPaid: +$event })" />
                 <button type="button" class="btn-ghost px-2" aria-label="Remove" (click)="removeLine($index)">x</button>
@@ -134,7 +137,6 @@ interface RunForm { marketName: string; cashGiven: number; changeReturned: numbe
 })
 export class MarketRunsComponent {
   private readonly api = inject(KitchenApi);
-  private readonly inventory = inject(InventoryApi);
   private readonly binApi = inject(BinApi);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -142,9 +144,9 @@ export class MarketRunsComponent {
 
   protected readonly categories: readonly MarketExpenseCategory[] = ['Transport', 'LoadersAndCarriers', 'LocalLeviesAndSecurity', 'WaterAndSmallItems'];
   protected readonly runs = signal<readonly MarketRunDto[]>([]);
-  protected readonly items = signal<readonly InventoryItemDto[]>([]);
+  /** The stock items that can be bought, found by the server for what is typed (more than 500 in a large company: FND-209). */
+  protected readonly finder = itemFinder({ entry: (i) => ({ value: i.id, label: `${i.name} (${unitWord(i.baseUnit)})` }) });
   protected readonly bins = signal<readonly BinDto[]>([]);
-  protected readonly itemOptions = computed<readonly SelectOption[]>(() => this.items().map((i) => ({ value: i.id, label: `${i.name} (${this.unit(i)})` })));
   protected readonly binOptions = computed<readonly SelectOption[]>(() => this.bins().map((b) => ({ value: b.id, label: b.code })));
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
@@ -171,7 +173,6 @@ export class MarketRunsComponent {
   protected label(s: MarketRunStatus): string { return s === 'ToConfirm' ? 'Waiting to be confirmed' : s === 'Queried' ? 'Queried' : 'Confirmed'; }
   protected badge(s: MarketRunStatus): string { return s === 'Confirmed' ? 'app-badge-success' : 'app-badge-warning'; }
   protected label2(c: MarketExpenseCategory): string { return MARKET_EXPENSE_LABELS[c]; }
-  protected unit(i: InventoryItemDto): string { return i.baseUnit === 'Milliliter' ? 'ml' : i.baseUnit === 'Gram' ? 'g' : 'each'; }
 
   protected async reload(): Promise<void> {
     const branch = this.branches.activeId();
@@ -189,7 +190,6 @@ export class MarketRunsComponent {
     this.pendingId = null;
     this.form.set({ marketName: '', cashGiven: 0, changeReturned: 0, binId: null, note: '', lines: [{ inventoryItemId: '', quantity: 0, amountPaid: 0 }], expenses: [], receipts: [] });
     try {
-      if (this.items().length === 0) this.items.set((await firstValueFrom(this.inventory.items({ pageSize: 500 }))).items);
       this.bins.set((await firstValueFrom(this.binApi.list({ branchId: branch, includeInactive: false }))).filter((b) => !b.isHighSecurity));
     } catch (err) { this.dialogError.set(toApiError(err).message); }
   }
