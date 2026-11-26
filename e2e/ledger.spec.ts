@@ -2,8 +2,8 @@ import { Page, expect, test } from '@playwright/test';
 import { choose, registerViaUi } from './helpers';
 
 /**
- * The ledger: a ready-made list of accounts, entries worked out from what happened (never typed), and the accounts an item's sales
- * and stock go to chosen on the stock group or the stock card.
+ * The ledger: a ready-made list of accounts, entries worked out from what happened and posted by ZestPoint itself, and the accounts an item's sales
+ * and stock go to chosen on the stock group or the stock card. (Entries typed by hand, the period lock, the balance sheet and the account statement are in ledger-entries.spec.ts.)
  */
 
 async function ownerInApp(page: Page) {
@@ -21,7 +21,7 @@ test.describe('Ledger', () => {
     await expect(page.getByTestId('account-4000')).toContainText('Sales');
     await expect(page.getByTestId('account-4000')).toContainText('system');
     await expect(page.getByTestId('account-1200')).toContainText('Stock');
-    await expect(page.getByTestId('ledger-status')).toContainText('Up to date');
+    await expect(page.getByTestId('ledger-status')).toContainText('Nothing has been posted yet');   // opening the screen posts nothing: the throw-away server runs without its background worker
 
     // A new income account; a code already used is refused by the server.
     await page.getByTestId('account-new').click();

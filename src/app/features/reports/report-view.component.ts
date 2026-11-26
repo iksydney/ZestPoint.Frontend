@@ -15,6 +15,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { ReportApi, StockGroupApi } from '../../core/services/nav-ops.services';
 import { InventoryApi } from '../../core/services/ops.services';
+import { LedgerAccountDto, LedgerApi } from '../../core/services/ledger.services';
 import { ToastService } from '../../shared/ui/feedback';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
@@ -69,6 +70,11 @@ const ITEM_SEARCH_WAIT_MS = 250;
         <div><label class="app-label" for="rf-sup">Supplier</label>
           <zp-search-select inputId="rf-sup" testId="filter-supplier" [emptyLabel]="definition().supplierRequired ? 'Choose a supplier...' : 'All suppliers'" noun="supplier" placeholder="Search suppliers"
                             [options]="supplierOptions()" [value]="draft().supplierId ?? null" (valueChange)="set('supplierId', $event)" /></div>
+      }
+      @if (definition().account; as acct) {
+        <div data-testid="filter-account-field"><label class="app-label" for="rf-account">Account</label>
+          <zp-search-select inputId="rf-account" testId="filter-account" [emptyLabel]="acct.required ? 'Choose an account...' : 'All accounts'" noun="account" placeholder="Search accounts by code or name"
+                            [options]="accountOptions()" [value]="draft().accountId ?? null" (valueChange)="set('accountId', $event)" /></div>
       }
       @if (definition().staff; as staffLabel) {
         <div><label class="app-label" for="rf-staff">{{ staffLabel }}</label>
@@ -244,6 +250,7 @@ export class ReportViewComponent implements OnInit {
   private readonly api = inject(ReportApi);
   private readonly groupApi = inject(StockGroupApi);
   private readonly inventory = inject(InventoryApi);
+  private readonly ledger = inject(LedgerApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
@@ -258,6 +265,7 @@ export class ReportViewComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly groups = signal<readonly SelectOption[]>([]);
   protected readonly suppliers = signal<readonly SupplierDto[]>([]);
+  protected readonly accounts = signal<readonly LedgerAccountDto[]>([]);
   protected readonly staff = signal<readonly { id: string; name: string }[]>([]);
   /** The items the box lists now: the first ones, or the ones that fit what was typed (the server does the finding, so a large catalogue is fully reachable). */
   protected readonly itemOptions = signal<readonly SelectOption[]>([]);
@@ -273,6 +281,8 @@ export class ReportViewComponent implements OnInit {
   private itemTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => (this.branches.branches().length > 1 ? this.branches.branches().map((b) => ({ value: b.id, label: b.name })) : []));
   protected readonly supplierOptions = computed<readonly SelectOption[]>(() => this.suppliers().map((x) => ({ value: x.id, label: x.name })));
+  /** Every account, a switched-off one too (its history is still worth reading), named by code and name so either can be typed. */
+  protected readonly accountOptions = computed<readonly SelectOption[]>(() => this.accounts().map((a) => ({ value: a.id, label: `${a.code} ${a.name}${a.isActive ? '' : ' (switched off)'}`, description: a.type })));
   protected readonly staffOptions = computed<readonly SelectOption[]>(() => this.staff().map((p) => ({ value: p.id, label: p.name })));
   protected readonly hidden = signal<ReadonlySet<string>>(new Set());
   private readonly selected = signal<ReadonlyMap<string, ReportRow>>(new Map());
@@ -293,6 +303,7 @@ export class ReportViewComponent implements OnInit {
     const q = { ...this.applied(), ...this.fixed() };
     if (d.itemRequired && !q.itemId) return 'Choose an item to see its history.';
     if (d.supplierRequired && !q.supplierId) return 'Choose a supplier to see their statement.';
+    if (d.account?.required && !q.accountId) return 'Choose an account to see its statement.';
     return null;
   });
 
@@ -426,6 +437,7 @@ export class ReportViewComponent implements OnInit {
     if (d.group) tasks.push(firstValueFrom(this.groupApi.list(true)).then((l) => this.groups.set(l.map((g) => ({ value: g.id, label: g.name + (g.isActive ? '' : ' (inactive)') })))).catch(() => undefined));
     if (d.staff) tasks.push(firstValueFrom(this.http.get<ApiEnvelope<{ id: string; name: string }[]>>('/api/v1/me/colleagues').pipe(unwrap())).then((l) => this.staff.set(l)).catch(() => undefined));
     if (d.supplier) tasks.push(firstValueFrom(this.inventory.suppliers()).then((l) => this.suppliers.set(l)).catch(() => undefined));
+    if (d.account) tasks.push(firstValueFrom(this.ledger.accounts(true)).then((l) => this.accounts.set(l)).catch(() => this.toast.error('The accounts could not be read, so none can be chosen yet. Refresh the report to try again.')));
     if (d.item) tasks.push(this.findItems(''));
     await Promise.all(tasks);
   }
@@ -542,7 +554,7 @@ export class ReportViewComponent implements OnInit {
     if (!this.syncUrl()) return {};
     const m = this.route.snapshot.queryParamMap;
     const q: Record<string, unknown> = {};
-    for (const key of ['from', 'to', 'asOf', 'branchId', 'groupId', 'itemId', 'staffId', 'supplierId', 'search', 'status', 'type', 'buckets', 'sort', 'method', 'flag', 'minAmount', 'maxAmount']) { const v = m.get(key); if (v) q[key] = v; }
+    for (const key of ['from', 'to', 'asOf', 'branchId', 'groupId', 'itemId', 'staffId', 'supplierId', 'accountId', 'search', 'status', 'type', 'buckets', 'sort', 'method', 'flag', 'minAmount', 'maxAmount']) { const v = m.get(key); if (v) q[key] = v; }
     for (const key of ['warningDays', 'page', 'pageSize']) { const v = m.get(key); if (v && !Number.isNaN(Number(v))) q[key] = Number(v); }
     for (const key of ['compare', 'desc']) if (m.get(key) === 'true') q[key] = true;
     return q as ReportQuery;

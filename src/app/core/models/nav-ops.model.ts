@@ -57,6 +57,8 @@ export interface ReportQuery {
   itemId?: string;
   staffId?: string;
   supplierId?: string;
+  /** The ledger account of an account statement. */
+  accountId?: string;
   search?: string;
   status?: string;
   type?: string;

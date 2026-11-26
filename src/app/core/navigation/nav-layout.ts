@@ -42,7 +42,7 @@ export const NAV_AREAS: readonly NavArea[] = [
     screens: ['inventory.production', 'inventory.issues', 'inventory.foodcost']
   },
   { key: 'purchasing', label: 'Purchasing', icon: 'truck', blurb: 'Order from suppliers, receive goods and pay for them.', screens: ['purchasing.orders', 'purchasing.receiving', 'purchasing.marketruns', 'purchasing.suppliers', 'purchasing.payments'] },
-  { key: 'finance', label: 'Finance', icon: 'wallet', blurb: 'The ledger: accounts and the entries posted from sales, purchases and stock.', screens: ['ledger.accounts'] },
+  { key: 'finance', label: 'Finance', icon: 'wallet', blurb: 'The ledger: accounts, the entries typed by hand, and the entries posted from sales, purchases and stock.', screens: ['ledger.accounts', 'ledger.entries'], setup: ['ledger.lock'] },
   { key: 'head', label: 'Head Office', icon: 'branch', blurb: 'All your branches together: how each is doing side by side, and the prices and menus they share.', screens: [], setup: ['stock.prices'] },
   { key: 'admin', label: 'Admin', icon: 'settings', blurb: 'People, branches, settings, your brand and your subscription.', screens: ['staff', 'subscription', 'support'], setup: ['branches', 'pos.tables', 'pos.stations', 'pos.printers', 'operations', 'dailysummary', 'messages', 'branding'] }
 ];
@@ -81,6 +81,8 @@ const MENU_LABELS: Readonly<Record<string, string>> = {
   'inventory.foodcost': 'Food Cost',
   'purchasing.marketruns': 'Market Runs',
   'purchasing.payments': 'Supplier Payments',
+  'ledger.entries': 'Entries',
+  'ledger.lock': 'Period Lock',
   'operations': 'Settings'
 };
 
@@ -175,10 +177,14 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'purchasing.report.payments': 'Payments made to suppliers.',
   'purchasing.report.equivalent': 'Other part numbers the same item is known by.',
 
-  'ledger.accounts': 'The accounts of the ledger and what each holds today.',
+  'ledger.accounts': 'The accounts of the ledger and what each holds today. ZestPoint posts the ledger by itself every few minutes; the button posts it now.',
+  'ledger.entries': 'Opening balances, bank deposits, tax paid, expenses, tips paid out and journals typed by hand, each with who and why. A wrong one is reversed, never edited.',
+  'ledger.lock': 'Close the books up to a date: nothing, typed or posted by ZestPoint, can then be dated on or before it. Only the owner can open a closed period again.',
   'ledger.report.trial': 'Every account at the start and end of a period.',
   'ledger.report.pnl': 'Income less the cost of goods sold and losses.',
-  'ledger.report.journal': 'Every ledger entry, newest first.',
+  'ledger.report.journal': 'Every ledger entry, newest first, with who typed it and why when a person did.',
+  'ledger.report.balance': 'What the company has and owes on a day, with the profit so far. Management accounts worked out from what ZestPoint records, not audited statements.',
+  'ledger.report.statement': 'One account over a period: where each movement came from, and the balance after it.',
 
   'staff': 'The people who work here, their roles and their sign-in.',
   'branches': 'Your branches and their details. A new branch is shown only to the people you add to it.',

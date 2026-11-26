@@ -143,14 +143,14 @@ export const STORE_KEEPER: Chapter = {
 export const ACCOUNTANT: Chapter = {
   id: 'accountant',
   title: 'For the accountant',
-  summary: 'The ledger, what posts to it, paying suppliers, and the reports to check at the end of a month.',
+  summary: 'The ledger, what posts to it and what you type, closing a period, the balance sheet, paying suppliers, and the reports to check at the end of a month.',
   roles: ['accountant'],
   sections: [
     section('acc-role', 'What an accountant can do', [
-      p('The ready-made **Accountant** role has financial reporting, valuation and cost visibility, no POS operation and no stock editing. It sees the ledger, the sales and stock reports, supplier payments and the kitchen reports, and it can export reports.')
+      p('The ready-made **Accountant** role has financial reporting, valuation and cost visibility, no POS operation and no stock editing. It sees the ledger, the sales and stock reports, supplier payments and the kitchen reports, and it can export reports. It also holds the right to **post ledger entries**: to type them, reverse them and close the books. The owner holds that right too. The Company Administrator role does not, and an owner can give the right to another role on **Staff**, then **Roles**.')
     ]),
-    section('acc-ledger', 'The ledger is kept for you', [
-      p('Nothing is typed into the ledger. Every sale, payment, refund, delivery, stock movement and supplier payment posts its own balanced entry, from what was recorded. **Finance**, **Chart of Accounts** shows each account and what it holds today, and **Entries** shows what made up a balance. **Trial Balance**, **Profit and Loss** and **Ledger Journal** are under **Finance**, **Reports**.'),
+    section('acc-ledger', 'The ledger: posted for you, and typed by you', [
+      p('Most of the ledger is kept for you. Every sale, payment, refund, delivery, stock movement and supplier payment posts its own balanced entry, from what was recorded, and ZestPoint does this by itself every few minutes. **Finance**, **Chart of Accounts** shows each account and what it holds today, and how far posting has got; **Statement** beside an account shows every movement on it. **Trial Balance**, **Profit and Loss**, **Balance Sheet**, **Account Statement** and **Ledger Journal** are under **Finance**, **Reports**. What only you know, such as the cash and bank balances you started with, the rent you paid or a tax payment, you type yourself on **Ledger Entries**.'),
       table(['What happened', 'What posts'], [
         ['A bill is paid or refunded', 'Customer bills and the way it was paid; sales per account; tax collected; tips owed to staff; discounts given; refunds given'],
         ['A payment is taken', 'Cash on hand, card takings or transfer takings, against customer bills'],
@@ -161,11 +161,70 @@ export const ACCOUNTANT: Chapter = {
         ['A supplier is paid', 'Suppliers owed against cash on hand or the bank'],
         ['Cash goes in or out of a drawer', 'Cash on hand against drawer cash in and out'],
         ['A shift closes with a difference', 'Cash on hand against cash over and short'],
-        ['A gift card is sold or spent', 'Gift cards outstanding (a liability). A card sold is not income; spending it is.']
+        ['A gift card is sold or spent', 'Gift cards outstanding (a liability). A card sold is not income; spending it is.'],
+        ['Tips are paid out on the **Tips** screen', 'Tips owed against cash on hand or the bank']
       ]),
-      p('Every company starts with a ready-made list of accounts that you can rename and add to, for example 1000 Cash on hand, 1200 Stock, 2000 Suppliers owed, 4000 Sales, 5000 Cost of goods sold and 5100 Stock losses and gains. ZestPoint finds accounts by their role, so a renamed account still works. Each stock group can name its own sales and stock accounts, and so can an item; if neither does, the company\'s standard ones are used.'),
-      tip('The ledger catches up whenever you open **Chart of Accounts** or a ledger report, or press its button. It never touches the sale itself, so it can never slow or stop one.'),
-      shot('ledger', 'Chart of Accounts: each account and what it holds today.', 'The Chart of Accounts screen listing the ledger accounts with their codes, types and current balances, and a button to bring the ledger up to date.')
+      p('Every company starts with a ready-made list of accounts that you can rename and add to, for example 1000 Cash on hand, 1200 Stock, 2000 Suppliers owed, 4000 Sales, 5000 Cost of goods sold and 5100 Stock losses and gains, and six plain running-cost accounts for rent, wages, utilities, transport and fuel, repairs and other expenses. ZestPoint finds accounts by their role, so a renamed account still works. Each stock group can name its own sales and stock accounts, and so can an item; if neither does, the company\'s standard ones are used.'),
+      tip('Opening **Chart of Accounts** or a report posts nothing. The line on **Chart of Accounts** says how far posting has got ("Posted up to ..."), and **Bring up to date** posts what is waiting at once. Posting never touches the sale itself, so it can never slow or stop one.'),
+      shot('ledger', 'Chart of Accounts: each account and what it holds today, and how far posting has got.', 'The Chart of Accounts screen listing the ledger accounts with their codes, types and current balances, a line saying how far posting has got, a button to bring the ledger up to date, and a Statement link beside each account.')
+    ]),
+    section('acc-entries', 'Entries you type: Ledger Entries', [
+      p('**Finance**, **Entries** (the screen is called **Ledger Entries**) lists every entry a person typed, newest first, with who made it, when and why. Filter it by kind, by status (live, reversed, or the reversals themselves) and by dates. If you may post ledger entries, six buttons at the top type a new one:'),
+      table(['Button', 'What it records', 'What it posts'], [
+        ['**Opening balances**', 'What the books held on the day you start: cash, bank, loans and other plain accounts', 'Each thing the company has is a debit, each debt a credit, and the difference goes to **Opening balances**'],
+        ['**Bank deposit**', 'Cash, card takings or transfer takings taken to the bank, with the bank\'s fee if it kept one', 'The bank receives the amount less the fee, **Bank and card charges** takes the fee, and the cash or takings account gives up the whole amount'],
+        ['**Pay out tips**', 'Tips paid to a staff member', 'Nothing typed into the ledger: it is the Tips register\'s own payout (see below)'],
+        ['**Pay tax**', 'A tax payment you have already made', '**Tax collected** falls by the amount settled, **Tax on purchases** falls by the amount claimed back, and cash or the bank pays the difference. ZestPoint pays nothing'],
+        ['**Expense**', 'Rent, wages, utilities and the like, paid from cash or the bank, with the tax on it if there was any', 'The running-cost account and **Tax on purchases** rise, and cash or the bank falls by both'],
+        ['**Journal**', 'Any entry you can write as debits and credits', 'Exactly the lines you type, which must balance to the cent']
+      ]),
+      p('For example, rent of 300,000 with 22,500 tax, paid from the bank, is posted as 300,000 to the rent account and 22,500 to **Tax on purchases** (debits) against 322,500 out of the bank (a credit).'),
+      list(
+        '**Every entry asks why.** The reason (5 to 500 letters) is kept with the entry and in the activity log, with your name and the time.',
+        '**A date after the books were closed through, and not in the future.** See **Closing a period**.',
+        '**A branch, or the whole company.** An entry for the whole company needs access to every branch; someone who works at some branches chooses one of theirs.',
+        '**Some forms warn you before they post:** banking more than the account holds that day, settling more tax than is owed, giving an opening balance to an account that already has entries, or paying an expense in cash (a shift\'s drawer count does not know about it). Read the note, and press **Post anyway** if it is right.',
+        '**Sent twice, posted once.** If the connection drops as you press the button, press it again: ZestPoint recognises the same entry and says **That entry was already posted.**',
+        '**Some accounts cannot be typed into.** Stock, Customer bills, Suppliers owed, Tips owed, Gift cards, goods out on consignment, Drawer cash in and out and Rounding are kept by their own screens (and so is any account an item or stock group uses for its stock), so an entry on them is refused with a note on where to change it. The refusal appears under the line that chose the account.',
+        '**A journal must balance exactly.** Each line is a debit or a credit, never both, with at most two decimals; no account can be on both sides; at most 50 lines. The window shows the debits, the credits and the difference as you type, and ZestPoint refuses an entry that does not balance and says by how much.'
+      ),
+      p('**Pay out tips** is a shortcut to the **Tips** screen\'s own payout, for a person who holds both the right to post ledger entries and the right to manage tips. It is the same payout with the same limits: nobody can be paid more than they are holding. It does not appear in the list of entries typed by hand, because ZestPoint posts it to the ledger by itself from the Tips register, like any other tips payout; look for it in **Ledger Journal**. A donation is recorded on the **Tips** screen.'),
+      steps(
+        'Press **Details** on an entry to read its lines. Each account is a link to its statement.',
+        'To correct a wrong entry, press **Reverse**, say why, and choose the date of the reversal. ZestPoint posts a new entry that does the opposite, and the original stays on the list, marked **Reversed by entry N**.'
+      ),
+      list(
+        '**An entry is never edited or deleted.** The reversal and the original both stay, so the history is complete.',
+        '**An entry can be reversed once.** A reversal cannot be reversed: post a new entry instead.',
+        '**Only an entry a person typed can be reversed here.** An entry ZestPoint posted from a sale, a payment, a delivery or a stock movement is corrected where it came from, and the ledger follows.',
+        '**The reversal needs a date after the books were closed through.** The original may sit in a closed period; it stays exactly as it was.'
+      ),
+      shot('ledger-entries', 'Ledger Entries: the six buttons, and every entry typed by hand with who made it and why.', 'The Ledger Entries screen with a line saying the books are open, six buttons for opening balances, bank deposit, pay out tips, pay tax, expense and journal, filters, and a table of entries typed by hand with their date, kind, amount, who made them, why and status.')
+    ]),
+    section('acc-lock', 'Closing a period: Period Lock', [
+      p('**Finance**, **Set-up**, **Period Lock** closes the books up to a date. After that no entry can be dated on or before that day, whether you typed it or ZestPoint posts it. The date can be yesterday at the latest.'),
+      list(
+        '**Who may.** Anyone who may post ledger entries and works at every branch can close the books, or close more of them. Only the owner can open a closed period again, by choosing an earlier date or opening every period. A person who may not do something is not offered it, and the screen says why in a sentence.',
+        '**Why.** Closing and opening both ask why (5 to 300 letters). Every change stays in the history on the same screen, with who made it and when.',
+        '**What arrives late is still posted.** A bill sent from a till that was offline, a bill corrected after the books were closed, a tip payout or a supplier payment dated in the past: ZestPoint posts it, it never drops it, but it dates it the first open day, the day after the lock, with its true date written in its description. The closed period does not change, and the open one receives the difference.',
+        '**Closing needs the ledger up to date.** When you close further, ZestPoint first posts what is waiting. If there is still too much to post it says so; try again in a few minutes.',
+        '**A person who works at some branches only cannot close the books,** because the lock covers the whole company.'
+      ),
+      tip('A sensible order the first time: type the **Opening balances**, check the **Balance Sheet**, and close the books once the figures are agreed.'),
+      shot('ledger-lock', 'Period Lock: where the books stand, the date to close through, and every change kept.', 'The Period Lock screen showing the books closed through yesterday, who closed them and why, the form to change the date with a reason, and the history of changes.')
+    ]),
+    section('acc-statements', 'The Balance Sheet and the Account Statement', [
+      p('The **Balance Sheet** (under **Finance**, **Reports**) shows what the company has, what it owes and what is left for the owner on the day you choose (**As at**), from the entries posted up to the end of that day. It lists **Assets**, **Liabilities** and **Equity**, each with its total, and says whether the two sides are **In balance**.'),
+      list(
+        '**It is management accounts,** worked out from what ZestPoint records. It is not an audited statement: ask your accountant to confirm it before you rely on it or show it to a bank or a tax office.',
+        '**One profit line.** Equity ends with **Profit since the books began**: every income less every expense posted. ZestPoint does not close a year, so it does not separate this year\'s profit from earlier years.',
+        '**A balance on the other side moves.** An asset with a credit balance (usually **Customer bills**, the money customers have paid on bills not finished) is shown under liabilities, and a debt with a debit balance (usually **Drawer cash in and out**) under assets, with the name saying so. Every figure shows positive.',
+        '**It is not complete until you enter what you started with.** Cash, bank and loans from before ZestPoint are in it only once you post **Opening balances**, and running costs only once they are entered as expenses.',
+        '**With a branch chosen,** entries that belong to no branch are left out, so the two sides may differ; the report says so.'
+      ),
+      p('The **Account Statement** shows one account over a period: the **Balance brought forward**, a row for every movement (the day, the entry\'s number, where it came from, what it was, its debit and credit, and the **running balance**) and the **Closing balance**. Choose the account in the **Account** box, or press **Statement** beside an account on **Chart of Accounts**. The running balance is worked the way round that is normal for the account: debits less credits for an asset or an expense, credits less debits for the others.'),
+      p('**Ledger Journal** has two columns for entries a person typed, **By** and **Why**, and names where every entry came from in words (**Sale**, **Payment**, **Stock movement**, **Expense (typed)** and so on).'),
+      shot('ledger-balance', 'The Balance Sheet: assets, liabilities and equity on one day, with the note that they are management accounts.', 'The Balance Sheet report showing total assets, total liabilities, equity with the profit so far and whether the two sides are in balance, a table of accounts in three sections, and notes saying these are management accounts and not audited statements.')
     ]),
     section('acc-suppliers', 'Paying suppliers', [
       steps(
@@ -184,7 +243,9 @@ export const ACCOUNTANT: Chapter = {
         ['What the stock is worth', '**Stock Value Report**, **Cost Prices Report**', '**Stock**, **Reports**'],
         ['How long stock has sat', '**Stock Aging Report**', '**Stock**, **Reports**'],
         ['What you owe suppliers', '**Aged Suppliers Report**', '**Purchasing**, **Reports**'],
-        ['The books balance', '**Trial Balance**, **Profit and Loss**', '**Finance**, **Reports**'],
+        ['The books balance', '**Trial Balance**, **Profit and Loss**, **Balance Sheet**', '**Finance**, **Reports**'],
+        ['What one account is made of', '**Account Statement**', '**Finance**, **Reports**'],
+        ['Entries typed by hand, and who typed them', '**Ledger Entries**, **Ledger Journal**', '**Finance**'],
         ['What the kitchen lost, and what a batch gave', '**Kitchen Waste Report**, **Production Variance Report**, **Actual Against Expected Use Report**', '**Kitchen**, **Reports**'],
         ['Money spent at markets that was not stock', '**Market Run Expenses Report**', '**Purchasing**, **Reports**']
       ]),
@@ -193,13 +254,21 @@ export const ACCOUNTANT: Chapter = {
     section('acc-limits', 'What to know about the figures', [
       notYet('There is **one tax setting** for the company: one name, one rate, inclusive or exclusive. Per-product tax rates are not there yet, apart from marking an item exempt.'),
       notYet('The **Multi-Currency Report** shows sales and payments in each currency and uses no exchange rates: it does not convert one currency into another.'),
-      notYet('You cannot post your own journal entries. A correction is made by correcting the thing it came from, and the ledger follows.'),
+      notYet('The **Balance Sheet** is management accounts, not audited statements. It has one **Profit since the books began** line: ZestPoint does not close a year, compare with an earlier year, write notes or work out a tax return.'),
+      notYet('A refund is posted to **Refunds given** for the whole amount. It is not yet split into the goods, the tax and the tip, so **Tax collected** and **Tips owed** do not fall when a bill is refunded.'),
+      notYet('A dish or drink that was made and then voided as thrown away stays in **Cost of goods sold**. It is not yet moved to **Stock losses**.'),
+      notYet('The goods and cash of a market run, and the ingredients and portions of a production run, are not posted to the ledger yet, so **Stock** and cash on the Balance Sheet are off for a company that uses them.'),
+      notYet('Changing an item\'s average cost by hand is not posted to the ledger yet, so the **Stock** account and the **Stock Value Report** can differ for that item.'),
       notYet('Some figures are labelled estimates on the report itself: how much is left of a batch, and the age of stock when it is worked out from the ledger. The report says so in a note.'),
       careful('Card and transfer payments are recorded, not charged. Reconcile them against your card machine and bank statements, not against ZestPoint.')
     ]),
     section('acc-wrong', 'When something looks wrong', [
       list(
-        '**The ledger looks old.** Open **Chart of Accounts** once; it catches up.',
+        '**The ledger looks old.** ZestPoint posts it by itself every few minutes, and **Chart of Accounts** says how far it has got. Press **Bring up to date** to post what is waiting now.',
+        '**An entry is refused because of its date.** The books are closed through that day or a later one, or the date is in the future. Choose a later day, up to today, or ask the owner to open the period.',
+        '**An entry is refused for an account.** That account is kept by another screen (stock, customer bills, suppliers, tips, gift cards, consignment, drawer cash). The refusal says where to change it.',
+        '**An account I need is not there.** The accountant role cannot add accounts. The owner, an administrator, a general manager or a branch manager adds one on **Chart of Accounts**.',
+        '**A tips payout I made is not in the list of entries.** It is posted from the Tips register. Look in **Ledger Journal**, or on the **Tips** screen.',
         '**Stock in the ledger and the stock value disagree.** Stock that is waiting for a second key is left out of the ledger until it is released. A line that was held is posted as provisional and replaced when it is released.',
         '**Sales on the reports and on the dashboard differ.** A bill that sold a gift card is left out of the sales figures, because a card sold is not a sale. Collections still include the money taken.',
         '**A report is blank for a branch.** The report covers only the branches your role may see, and says so in a note.'

@@ -192,7 +192,8 @@ export const FIRST_DAY: Chapter = {
         '**Daily Summary Set-up** (**Admin**, **Set-up**): who is sent yesterday\'s figures each morning, and at what time.',
         '**Prices and Menus** (**Head Office**, **Set-up**): a price for each branch, price lists and changes planned for a date.',
         '**Messages** (**Admin**, **Set-up**): see what ZestPoint sent your people, and send yourself a test.',
-        '**Loss prevention** (**Head Office**, **Reports**): the rules that find unusual voids, discounts and cash differences.'
+        '**Loss prevention** (**Head Office**, **Reports**): the rules that find unusual voids, discounts and cash differences.',
+        '**Opening balances** (**Finance**, **Entries**): whoever keeps your books types what the books held on the day you started, such as cash, bank and loans, so the **Balance Sheet** is complete. After that, **Period Lock** (**Finance**, **Set-up**) closes a month once its figures are agreed.'
       )
     ])
   ]

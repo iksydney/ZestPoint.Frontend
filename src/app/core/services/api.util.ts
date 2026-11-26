@@ -48,3 +48,12 @@ export function unwrap<T>() {
       catchError((err: unknown) => throwError(() => toApiError(err)))
     );
 }
+
+/** The result and the server's own sentence together, for a call whose answer says something the screen must show ("That entry was already posted."). */
+export function unwrapWithMessage<T>() {
+  return (source: Observable<ApiEnvelope<T>>): Observable<{ readonly result: T; readonly message: string | null }> =>
+    source.pipe(
+      map((envelope) => ({ result: envelope.result, message: envelope.message })),
+      catchError((err: unknown) => throwError(() => toApiError(err)))
+    );
+}

@@ -115,7 +115,11 @@ const TOUR_IN_MANUAL: Readonly<Record<string, { readonly section: string; readon
   'pos.tips': { section: 'owner-money', screen: 'Tips' },
   'pos.laybys': { section: 'cashier-points-cards', screen: 'Laybys' },
   'stock.consignment': { section: 'sk-consignment', screen: 'Consignment Out' },
-  'ledger.accounts': { section: 'acc-ledger', screen: 'Chart of Accounts' }
+  'ledger.accounts': { section: 'acc-ledger', screen: 'Chart of Accounts' },
+  'ledger.entries': { section: 'acc-entries', screen: 'Ledger Entries' },
+  'ledger.lock': { section: 'acc-lock', screen: 'Period Lock' },
+  'ledger.report.balance': { section: 'acc-statements', screen: 'Balance Sheet' },
+  'ledger.report.statement': { section: 'acc-statements', screen: 'Account Statement' }
 };
 
 const textOf = (b: Block): string => {

@@ -47,10 +47,11 @@ export const APP_TOUR = 'app';
 
 export const TOURS: readonly TourDefinition[] = [
   {
-    key: APP_TOUR, title: 'Welcome to ZestPoint', version: 7,
+    key: APP_TOUR, title: 'Welcome to ZestPoint', version: 8,
     changes: [{ version: 2, steps: [{ id: 'setup', target: '[data-nav^="setup."]', menu: true, optional: true, title: 'Set-up has moved', body: 'Branches, Settings and Branding have left the menu. Things you set up once and change now and then are behind one Set-up entry: branches, tables, settings and your brand, each with a line on what it is for. Search finds them too.' }] }, { version: 3, steps: [{ id: 'head', target: '[data-tour="nav-area-head"]', menu: true, optional: true, title: 'Head Office', body: 'All your branches together: two reports (every branch side by side, and a comparison over time) behind its Reports entry, and Prices and Menus, which has moved here from Stock.' }] }, { version: 4, steps: [{ id: 'notices', target: '[data-testid="notices-bell"]', title: 'Notices', body: 'The new speech-bubble button at the top is where ZestPoint tells you things: alerts, summaries and messages from the system. The number is how many you have not read.' }] }, { version: 5, steps: [{ id: 'setup', target: '[data-nav^="setup."]', menu: true, optional: true, title: 'Printers are in Set-up', body: 'Printers is new under Admin > Set-up: add the receipt, report and label printers your phones print to, once for the company. Every phone at the branch finds them.' }] },
       { version: 6, steps: [{ id: 'kitchen', target: '[data-tour="nav-area-kitchen"]', menu: true, optional: true, title: 'The Kitchen is new', body: 'Kitchen is a new area: record the batches the kitchen makes, ask the store for stock, see what each dish costs and what to prepare. Buying at a market for cash is under Purchasing, and Help now opens the manual.' }] },
-      { version: 7, steps: [{ id: 'shift', target: '[data-tour="nav-area-sell"]', menu: true, optional: true, title: 'Your shift is asked for at the till', body: 'You are no longer asked to start your shift when you sign in. Everyone who sells or takes orders (cashiers, waiters, supervisors, managers and the owner) is asked when they open the Point of Sale: count the drawer, type the float and start. Every other screen opens without a shift. After six hours a reminder asks you to end it.' }] }],
+      { version: 7, steps: [{ id: 'shift', target: '[data-tour="nav-area-sell"]', menu: true, optional: true, title: 'Your shift is asked for at the till', body: 'You are no longer asked to start your shift when you sign in. Everyone who sells or takes orders (cashiers, waiters, supervisors, managers and the owner) is asked when they open the Point of Sale: count the drawer, type the float and start. Every other screen opens without a shift. After six hours a reminder asks you to end it.' }] },
+      { version: 8, steps: [{ id: 'finance', target: '[data-tour="nav-area-finance"]', menu: true, optional: true, title: 'Finance: entries typed by hand, and closing the books', body: 'The ledger is still posted by ZestPoint from sales, payments, deliveries and stock, and now it can also be typed into: opening balances, bank deposits, tax paid, expenses and journals, each with a reason. Under Reports there is a Balance Sheet and an Account Statement, and under Set-up you can close the books up to a date.' }] }],
     steps: [
       { id: 'welcome', title: 'Welcome', body: 'This takes about a minute. It shows where things are; you can leave at any time and take it again from Help.' },
       { id: 'menu', target: '[data-tour="nav"]', menu: true, title: 'The menu', body: 'Everything you can do is here, grouped by the job you are doing. You only see what your role allows. Click an area\'s name to fold it away.' },
@@ -59,7 +60,7 @@ export const TOURS: readonly TourDefinition[] = [
       { id: 'stock', target: '[data-tour="nav-area-stock"]', menu: true, optional: true, title: 'Stock', body: 'The items you sell, their groups and prices, counts and adjustments, where stock is kept, and goods out with agents.' },
       { id: 'kitchen', target: '[data-tour="nav-area-kitchen"]', menu: true, optional: true, title: 'Kitchen', body: 'Batches the kitchen made, stock asked of the store, what each dish costs, and the prep list and kitchen reports.' },
       { id: 'purchasing', target: '[data-tour="nav-area-purchasing"]', menu: true, optional: true, title: 'Purchasing', body: 'Order from suppliers, check deliveries in and record what you pay.' },
-      { id: 'finance', target: '[data-tour="nav-area-finance"]', menu: true, optional: true, title: 'Finance', body: 'The ledger. Nothing is typed into it: every sale, payment and delivery posts its own entry.' },
+      { id: 'finance', target: '[data-tour="nav-area-finance"]', menu: true, optional: true, title: 'Finance', body: 'The ledger. ZestPoint posts most entries by itself from sales, payments and deliveries; a person with the right can also type opening balances, deposits, expenses and journals, each with a reason. The books can be closed up to a date under Set-up.' },
       { id: 'head', target: '[data-tour="nav-area-head"]', menu: true, optional: true, title: 'Head Office', body: 'All your branches together: reports that put every branch side by side and compare them over time, and the prices and menus they share under Set-up.' },
       { id: 'admin', target: '[data-tour="nav-area-admin"]', menu: true, optional: true, title: 'Admin', body: 'Staff and their roles, your subscription and support. Branches, tables, printers, settings and your brand are under Set-up.' },
       { id: 'setup', target: '[data-nav^="setup."]', menu: true, optional: true, title: 'Set-up', body: 'Things you set up once and change now and then are behind one Set-up entry: branches, tables, printers, settings and your brand, each with a line on what it is for. Search finds them too.' },
@@ -313,11 +314,51 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'ledger.accounts', nav: 'ledger.accounts', title: 'Chart of accounts', version: 1,
+    key: 'ledger.accounts', nav: 'ledger.accounts', title: 'Chart of accounts', version: 2,
+    changes: [{ version: 2, steps: [
+      { id: 'sync', target: '[data-testid="ledger-sync"]', title: 'Opening this screen no longer posts', body: 'ZestPoint now posts the ledger by itself every few minutes, so the line above this button says how far posting has got, and the button posts what is waiting right now.' },
+      { id: 'entries', target: '[data-testid="link-entries"]', title: 'New: entries typed by hand', body: 'Opening balances, bank deposits, tax paid, expenses and journals are typed on Ledger Entries, and the Balance Sheet and an Account Statement for every account are new under Finance > Reports.' }
+    ] }],
     steps: [
-      { id: 'sync', target: '[data-testid="ledger-sync"]', title: 'Always worked out, never typed', body: 'Every sale, payment, refund, delivery and stock movement posts its own entry. Opening this screen brings the ledger up to date; this button does it again.' },
-      { id: 'list', target: '[data-testid="accounts-table"]', title: 'Your accounts', body: 'A ready-made list you can rename and add to, with what each holds today. Entries shows what made up a balance.' },
-      { id: 'reports', target: '[data-testid="link-trial"]', title: 'The reports', body: 'Trial Balance, Profit and Loss and the Journal are one click away, and under Finance > Reports.' }
+      { id: 'sync', target: '[data-testid="ledger-sync"]', title: 'Posted by itself', body: 'Every sale, payment, refund, delivery and stock movement posts its own entry, and ZestPoint does it by itself every few minutes. Opening this screen posts nothing; the line above this button says how far posting has got, and the button posts what is waiting right now.' },
+      { id: 'list', target: '[data-testid="accounts-table"]', title: 'Your accounts', body: 'A ready-made list you can rename and add to, with what each holds today. Statement shows every movement on an account and the balance after each one.' },
+      { id: 'entries', target: '[data-testid="link-entries"]', title: 'Typing an entry', body: 'Opening balances, bank deposits, tax paid, expenses and journals typed by hand are on Ledger Entries, each with a reason.' },
+      { id: 'reports', target: '[data-testid="link-trial"]', title: 'The reports', body: 'Trial Balance, Profit and Loss, the Balance Sheet and the Journal are one click away, and under Finance > Reports.' }
+    ]
+  },
+  {
+    key: 'ledger.entries', nav: 'ledger.entries', title: 'Ledger entries', version: 1,
+    steps: [
+      { id: 'what', title: 'What is typed here', body: 'Everything in the ledger that a person typed, each entry with who made it and why. ZestPoint posts entries by itself from sales, payments, deliveries and stock: those are in the Ledger Journal.' },
+      { id: 'new', target: '[data-testid="entry-new-buttons"]', optional: true, title: 'Ways to type an entry', body: 'Opening balances, a bank deposit, tax you paid, an expense, or a free journal of debits and credits; a person who also manages tips can pay tips out from here. Each asks why, and a journal must balance to the cent. Only people who may post ledger entries see these buttons.' },
+      { id: 'lock', target: '[data-testid="entries-lock"]', title: 'Closed days', body: 'An entry must be dated after the day the books are closed through, and not in the future. Period Lock, under Finance > Set-up, closes the books.' },
+      { id: 'list', target: '[data-testid="entries-table"]', title: 'Every entry, with who and why', body: 'Details shows the lines of an entry. An entry is never edited: Reverse posts the opposite entry, once, with a reason, and both stay in the list.' }
+    ]
+  },
+  {
+    key: 'ledger.lock', nav: 'ledger.lock', title: 'Period lock', version: 1,
+    steps: [
+      { id: 'what', title: 'Closing the books', body: 'Choose a date and nothing can be dated on or before it, whether a person typed it or ZestPoint posts it. What arrives late for a closed day, such as a bill from a till that was offline, is posted on the first open day with its true date in its description.' },
+      { id: 'state', target: '[data-testid="lock-state"]', title: 'Where the books stand', body: 'Open, or closed through a date, with who closed them and why.' },
+      { id: 'form', target: '[data-testid="lock-form"]', optional: true, title: 'Close, or change the date', body: 'Pick the date (yesterday at the latest), say why, and close. Anyone who may post ledger entries and works at every branch can close more of the past. Only the owner can open a closed period again.' },
+      { id: 'history', target: '[data-testid="lock-history"]', title: 'Every change is kept', body: 'The history lists each change, newest first, with who made it and why.' }
+    ]
+  },
+  {
+    key: 'ledger.report.balance', nav: 'ledger.report.balance', title: 'Balance sheet', version: 1,
+    steps: [
+      { id: 'what', title: 'Management accounts', body: 'What the company has, what it owes, and what is left for the owner on the day you choose, worked out from what ZestPoint records. These are management accounts, not audited statements: ask your accountant to confirm them before you rely on them.' },
+      { id: 'period', target: '[data-testid="report-filters"]', title: 'Choose the day', body: 'Pick the day it is as at, and one branch if you like, then press Apply.' },
+      { id: 'summary', target: '[data-testid="report-summary"]', title: 'The headline', body: 'Total assets, total liabilities, the equity with the profit so far, and whether the two sides are in balance.' },
+      { id: 'table', target: '[data-testid="report-table"]', title: 'Assets, liabilities and equity', body: 'Every account with a balance, in three sections with their totals. Cash, bank and loans from before ZestPoint are in it only once they have been entered as opening balances.' }
+    ]
+  },
+  {
+    key: 'ledger.report.statement', nav: 'ledger.report.statement', title: 'Account statement', version: 1,
+    steps: [
+      { id: 'what', title: 'One account at a time', body: 'Every movement on one account over a period, where each came from, and the balance after each one. The first row is what it held before the period and the last row is what it holds at the end.' },
+      { id: 'account', target: '[data-testid="filter-account-field"]', title: 'Choose the account', body: 'Type its code or name. Chart of Accounts has a Statement link on every account that opens this with the account chosen.' },
+      { id: 'period', target: '[data-testid="filter-from"]', title: 'Choose the period', body: 'Pick the dates, and one branch if you like, then press Apply.' }
     ]
   }
 ];

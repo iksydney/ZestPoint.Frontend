@@ -43,7 +43,7 @@ export const START: Chapter = {
         ['**Stock**', 'What you hold and sell: items, groups, counts and where things are', 'Stock Overview, Items, Stock Groups, Adjustments, Bulk Changes, Bin Locations, Labels, Consignment Out'],
         ['**Kitchen**', 'What the kitchen makes and uses: batches, stock asked of the store, what each dish costs, and what to prepare', 'Production, Store Issues, Food Cost'],
         ['**Purchasing**', 'Order from suppliers, receive goods and pay for them', 'Purchase Orders, Goods Receiving, Market Runs, Suppliers, Supplier Payments'],
-        ['**Finance**', 'The ledger: accounts and the entries posted from sales, purchases and stock', 'Chart of Accounts'],
+        ['**Finance**', 'The ledger: accounts, entries typed by hand, and the entries posted from sales, purchases and stock', 'Chart of Accounts, Entries; Period Lock under Set-up'],
         ['**Head Office**', 'All your branches together: side by side, and the prices and menus they share', 'Reports (overview, comparison, loss prevention); Prices and Menus under Set-up'],
         ['**Admin**', 'People, branches, settings, your brand and your subscription', 'Staff, Subscription, Support; under Set-up: Branches, Tables, Preparation Stations, Printers, Settings, Daily Summary Set-up, Messages, Branding']
       ]),

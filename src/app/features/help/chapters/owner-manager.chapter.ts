@@ -31,7 +31,8 @@ export const OWNER: Chapter = {
         ['**Payments History**, **Void History Report**, **Tips Report**', 'Every payment, every void with who asked and who allowed it, every tip', '**Sell**, **Reports**'],
         ['**Stock Value Report**, **Stock Expiry Report**', 'What your stock is worth, and what has expired or soon will', '**Stock**, **Reports**'],
         ['**Aged Suppliers Report**', 'What you owe each supplier, by how old the debt is', '**Purchasing**, **Reports**'],
-        ['**Profit and Loss**, **Trial Balance**', 'The books', '**Finance**, **Reports**'],
+        ['**Profit and Loss**, **Trial Balance**, **Balance Sheet**', 'The books (the Balance Sheet is management accounts)', '**Finance**, **Reports**'],
+        ['**Period Lock**', 'Close the books up to a date. Only you can open a closed period again', '**Finance**, **Set-up**'],
         ['**Staff**', 'People, roles and the activity log', '**Admin**'],
         ['**Settings**, **Branches**, **Branding**, **Messages**', 'How you trade', '**Admin**, **Set-up**'],
         ['**Subscription**, **Support**', 'Your plan and invoices; ask ZestPoint for help', '**Admin**']

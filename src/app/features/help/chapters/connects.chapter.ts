@@ -22,7 +22,7 @@ export const CONNECTS: Chapter = {
         '**Make a batch.** The cook records the cake on **Production**: how many batches and how many slices actually came out. The ingredients leave stock, the slices are added, and the cost of one slice is worked out.',
         '**Sell.** A waiter adds a slice to a bill and sends it. A kitchen ticket is made. The slice leaves the kitchen\'s stock when the station says it should (when sent or when ready).',
         '**Pay.** The cashier takes payment. The receipt shows what was sold. The sale is recorded with the cost of what was used.',
-        '**Count the cost.** **Food Cost** shows what a slice costs against its price. The ledger has already posted the sale, the money taken and the cost of goods sold, with nothing typed in.'
+        '**Count the cost.** **Food Cost** shows what a slice costs against its price. ZestPoint has already posted the sale, the money taken and the cost of goods sold to the ledger by itself.'
       ),
       tip('Nothing in this chain is typed twice. Each step uses what the step before it recorded.')
     ]),
@@ -73,8 +73,8 @@ export const CONNECTS: Chapter = {
     ]),
     section('books', 'Step 5: Stock, cost and the ledger', [
       p('Every change to stock is written down as a movement: a delivery, a sale, a batch, a waste, an adjustment, a transfer. Nothing changes stock silently. An item\'s **Activity** tab and the **Stock Transactions Enquiry Report** lists every one.'),
-      p('The **ledger** (**Finance**) is kept by ZestPoint, not typed. Sales, payments, refunds, goods received, supplier payments, stock losses, cash put in and taken out of the drawer, and a shift\'s cash difference each post their own balanced entry. **Chart of Accounts** shows the accounts and what each holds. **Trial Balance**, **Profit and Loss** and **Ledger Journal** are under Finance, then Reports.'),
-      tip('The ledger catches up whenever someone opens **Chart of Accounts** or a ledger report, so it never slows down a sale. If a figure looks old, open the screen once.'),
+      p('The **ledger** (**Finance**) is mostly kept by ZestPoint. Sales, payments, refunds, goods received, supplier payments, stock losses, cash put in and taken out of the drawer, and a shift\'s cash difference each post their own balanced entry. **Chart of Accounts** shows the accounts and what each holds. What only a person knows, such as opening balances, bank deposits, tax paid and expenses, is typed on **Ledger Entries** with a reason, and is never edited, only reversed. **Trial Balance**, **Profit and Loss**, **Balance Sheet**, **Account Statement** and **Ledger Journal** are under Finance, then Reports, and **Period Lock** under Finance, then Set-up closes the books up to a date.'),
+      tip('The ledger is posted in the background every few minutes, so it never slows down a sale. **Chart of Accounts** says how far posting has got, and its **Bring up to date** button posts what is waiting at once.'),
       p('The reports in each area (sales, stock, purchasing, kitchen) all read the same records, so a figure on one report agrees with the same figure on another for the same period.')
     ]),
     section('who-is-told', 'Who is told what', [

@@ -173,9 +173,15 @@ export const APP_NAV: readonly NavDefinition[] = [
   // ---- Ledger ------------------------------------------------------------------------------------
   { key: 'ledger.accounts', label: 'Chart of Accounts', route: '/app/ledger/accounts', icon: 'wallet', permission: P.LEDGER_VIEW, feature: FEATURES.FINANCIAL_REPORTING, group: 'ledger', kind: 'screen', shortcut: '1',
     load: () => import('../../features/ledger/ledger-accounts.component').then((m) => m.LedgerAccountsComponent), description: 'The accounts of the ledger and what each holds today.' },
+  { key: 'ledger.entries', label: 'Ledger Entries', route: '/app/ledger/entries', icon: 'edit', permission: P.LEDGER_VIEW, feature: FEATURES.FINANCIAL_REPORTING, group: 'ledger', kind: 'screen', shortcut: '5',
+    load: () => import('../../features/ledger/ledger-entries.component').then((m) => m.LedgerEntriesComponent), description: 'Entries typed by hand, each with who and why: opening balances, bank deposits, tax paid, expenses, tips paid out and journals.' },
+  { key: 'ledger.lock', label: 'Period Lock', route: '/app/ledger/lock', icon: 'clock', permission: P.LEDGER_VIEW, feature: FEATURES.FINANCIAL_REPORTING, group: 'ledger', kind: 'screen',
+    load: () => import('../../features/ledger/ledger-lock.component').then((m) => m.LedgerLockComponent), description: 'Close the books up to a date: nothing can then be dated on or before it.' },
   report('ledger.report.trial', 'Trial Balance', 'ledger/reports/trial-balance', 'ledger', REPORTS.trialBalance, P.LEDGER_VIEW, FEATURES.FINANCIAL_REPORTING, '2', 'list', 'Every account at the start and end of a period.'),
   report('ledger.report.pnl', 'Profit and Loss', 'ledger/reports/profit-and-loss', 'ledger', REPORTS.profitAndLoss, P.LEDGER_VIEW, FEATURES.FINANCIAL_REPORTING, '3', 'chart', 'Income less cost of goods sold and losses.'),
   report('ledger.report.journal', 'Ledger Journal', 'ledger/reports/journal', 'ledger', REPORTS.ledgerJournal, P.LEDGER_VIEW, FEATURES.FINANCIAL_REPORTING, '4', 'file', 'Every entry, newest first.'),
+  report('ledger.report.balance', 'Balance Sheet', 'ledger/reports/balance-sheet', 'ledger', REPORTS.balanceSheet, P.LEDGER_VIEW, FEATURES.FINANCIAL_REPORTING, '6', 'wallet', 'What the company has and owes on a day, as management accounts.'),
+  report('ledger.report.statement', 'Account Statement', 'ledger/reports/account-statement', 'ledger', REPORTS.accountStatement, P.LEDGER_VIEW, FEATURES.FINANCIAL_REPORTING, '7', 'list', 'One account over a period: every movement and the running balance.'),
 
   // ---- The rest of the application ---------------------------------------------------------------
   { key: 'inventory', label: 'Inventory', route: '/app/inventory', icon: 'box', permission: P.INVENTORY_VIEW, feature: FEATURES.INVENTORY, kind: 'screen', needsBranch: true,

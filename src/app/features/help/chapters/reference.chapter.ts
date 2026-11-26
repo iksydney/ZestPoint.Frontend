@@ -11,14 +11,17 @@ export const NOT_YET: Chapter = {
   roles: 'all',
   sections: [
     section('ny-intro', 'Why this list is here', [
-      p('A manual that promised things ZestPoint does not do would cost you money and trust. This chapter lists what is partly done or not done, as of 24 November 2026. The same notes appear in the chapters where they matter.')
+      p('A manual that promised things ZestPoint does not do would cost you money and trust. This chapter lists what is partly done or not done, as of 26 November 2026. The same notes appear in the chapters where they matter.')
     ]),
     section('ny-money', 'Money and the books', [
       list(
         '**Card and bank transfer are recorded, not charged.** ZestPoint talks to no bank, card machine or payment provider. The customer pays on your own card machine or by transfer, and the cashier confirms it. A refund is recorded the same way.',
         '**One tax setting for the company:** one name, one rate, inclusive or exclusive. An item can be marked tax exempt, but per-item rates are not there.',
         '**No exchange rates.** The Multi-Currency Report shows each currency as it is and does not convert one into another.',
-        '**No journal entries by hand.** The ledger is posted by ZestPoint from what happens. A correction is made to the thing it came from.',
+        '**The Balance Sheet is management accounts, not audited statements.** It has one **Profit since the books began** line: there is no year-end close, no comparison with an earlier year and no tax return.',
+        '**A refund is posted whole.** It goes to **Refunds given** for the full amount, not split into the goods, the tax and the tip, so **Tax collected** and **Tips owed** do not fall when a bill is refunded.',
+        '**A dish thrown away after it was sent stays in Cost of goods sold,** not in **Stock losses**.',
+        '**Market runs and production runs are not posted to the ledger,** so **Stock** and cash on the Balance Sheet are off for a company that uses them. A cost typed by hand on an item is not posted either, so **Stock** and the **Stock Value Report** can differ for it.',
         '**No supplier invoice register.** Purchases are recorded when goods are received and payments separately.',
         '**A supplier\'s credit limit warns; it does not stop an order.**',
         '**Some figures are estimates,** and say so on the report: how much of a batch is left, and the age of stock when it is worked out from the ledger.'
@@ -107,7 +110,8 @@ export const GLOSSARY: Chapter = {
         ['**Hand over**', 'Give a bill to a colleague, so that they can change it and take payment.'],
         ['**Item**', 'Anything you sell or cook with, with its stock card.'],
         ['**Layby**', 'Goods held for a customer who pays them off in parts.'],
-        ['**Ledger**', 'The accounts. ZestPoint posts to it by itself from sales, payments, deliveries and stock.'],
+        ['**Journal**', 'An entry written as debits and credits. An accountant can type one on **Ledger Entries**; it must balance to the cent.'],
+        ['**Ledger**', 'The accounts. ZestPoint posts to it by itself from sales, payments, deliveries and stock, and an accountant can type entries into it, each with a reason.'],
         ['**Loyalty point**', 'Earned by a customer on what they buy, and spent as money off once you give a point a value.'],
         ['**Lot**', 'One delivery\'s worth of an item kept by batch, with its own expiry date.']
       ])
@@ -115,6 +119,7 @@ export const GLOSSARY: Chapter = {
     section('gl-n-z', 'N to Z', [
       table(['Word', 'What it means'], [
         ['**Par**', 'How much of an item you want ready. On the prep list it is the item\'s **Target stock**.'],
+        ['**Period lock**', 'The date the books are closed through. Nothing, typed or posted by ZestPoint, can be dated on or before it. Only the owner can open it again.'],
         ['**Plan**', 'What your company\'s subscription includes. Some screens belong to a plan.'],
         ['**Portion**', 'One slice, plate or serving made from a batch.'],
         ['**Post**', 'Send a purchase order to an approver. You cannot edit it afterwards.'],

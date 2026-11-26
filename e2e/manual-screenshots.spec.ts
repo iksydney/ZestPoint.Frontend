@@ -476,11 +476,68 @@ test.describe('The manual\'s pictures', () => {
       await expect(page.getByTestId('kitchen-tickets')).toBeVisible();
     });
 
+    // ---- The ledger: a few entries typed by hand, so the pictures show what a person types and who made it -----------------------------------------------------------
+    await stage('entries typed by hand', async () => {
+      await page.goto('/app/ledger/entries');
+      await expect(page.getByTestId('entry-new-opening')).toBeEnabled();
+      const post = async (kind: string, fill: () => Promise<void>): Promise<void> => {
+        await page.getByTestId(`entry-new-${kind}`).click();
+        await fill();
+        await page.getByTestId('entry-submit').click();
+        await expect(page.getByTestId('entry-form')).toHaveCount(0);
+      };
+      await post('opening', async () => {
+        await chooseContaining(page, 'opening-account-0', '1000 Cash');
+        await page.getByTestId('opening-amount-0').fill('150000');
+        await page.getByTestId('opening-add').click();
+        await chooseContaining(page, 'opening-account-1', '1010 Bank');
+        await page.getByTestId('opening-amount-1').fill('2400000');
+        await page.getByTestId('entry-reason').fill('Balances on the day we started using ZestPoint');
+      });
+      await post('deposit', async () => {
+        await page.getByTestId('entry-amount').fill('80000');
+        await page.getByTestId('entry-reference').fill('Slip 5531');
+        await page.getByTestId('entry-reason').fill('Weekend takings banked');
+      });
+      await post('expense', async () => {
+        await chooseContaining(page, 'expense-account', '5400 Rent');
+        await page.getByTestId('entry-amount').fill('300000');
+        await page.getByTestId('expense-tax').fill('22500');
+        await page.getByTestId('expense-payee').fill('Marina Properties');
+        await page.getByTestId('entry-reason').fill('Rent for November');
+      });
+    });
+    await shoot(page, 'ledger-entries', async () => {
+      await page.goto('/app/ledger/entries');
+      await expect(page.locator('[data-testid="entries-table"] tbody tr[data-status]').first()).toBeVisible();
+      await expect(page.locator('[data-testid="entries-table"] tbody tr[data-status]')).toHaveCount(3);
+    });
     await shoot(page, 'ledger', async () => {
       await page.goto('/app/ledger/accounts');
       await expect(page.getByTestId('accounts-table')).toBeVisible();
       await page.getByTestId('ledger-sync').click().catch(() => undefined);
-      await page.waitForTimeout(1500);
+      await expect(page.getByTestId('ledger-status')).toContainText('Posted up to');
+    });
+    await stage('close the books through yesterday', async () => {
+      await page.goto('/app/ledger/lock');
+      await expect(page.getByTestId('lock-form')).toBeVisible();
+      const yesterday = new Date();
+      yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+      await page.getByTestId('lock-date').fill(yesterday.toISOString().slice(0, 10));
+      await page.getByTestId('lock-reason').fill('Last month agreed with the accountant');
+      await page.getByTestId('lock-save').click();
+      await page.getByTestId('confirm-ok').click();
+      await expect(page.getByTestId('lock-through')).toContainText('The books are closed through');
+    });
+    await shoot(page, 'ledger-lock', async () => {
+      await page.goto('/app/ledger/lock');
+      await expect(page.getByTestId('lock-through')).toContainText('The books are closed through');
+      await expect(page.getByTestId('lock-history').locator('tbody tr')).toHaveCount(1);
+    });
+    await shoot(page, 'ledger-balance', async () => {
+      await page.goto('/app/ledger/reports/balance-sheet');
+      await expect(page.getByTestId('report-summary')).toBeVisible();
+      await expect(page.getByTestId('report-table')).toContainText('Profit since the books began');
     });
 
     // ---- The owner's views -------------------------------------------------------------------------------------------------------------------

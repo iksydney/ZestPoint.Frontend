@@ -15,6 +15,8 @@ export interface ReportDefinition {
   readonly itemRequired?: boolean;
   readonly supplier?: boolean;
   readonly supplierRequired?: boolean;
+  /** A ledger account pick-list (the account statement: it cannot run without one). The id is sent as `accountId`. */
+  readonly account?: { readonly required: boolean };
   /** A staff member picker; the text is its label. */
   readonly staff?: string;
   /** Payments history: payment method, a yes/no kind of filter, and an amount range. */
@@ -236,8 +238,12 @@ export const REPORTS = {
   },
 
   // ---- Ledger ------------------------------------------------------------------------------------
-  /** Each of these first brings the ledger up to date on the server, so it includes everything that has happened. */
+  /** A ledger report only reads: ZestPoint posts the ledger by itself every few minutes, and each report says how far posting has got. */
   trialBalance: { path: 'ledger/reports/trial-balance', period: 'range', branch: true },
   profitAndLoss: { path: 'ledger/reports/profit-and-loss', period: 'range', branch: true },
-  ledgerJournal: { path: 'ledger/reports/journal', period: 'range', branch: true, search: 'Account code, account name or description' }
+  ledgerJournal: { path: 'ledger/reports/journal', period: 'range', branch: true, search: 'Account code, account name or description' },
+  /** Management accounts: every account with a balance on a day (the server's notes say so). */
+  balanceSheet: { path: 'ledger/reports/balance-sheet', period: 'asof', branch: true },
+  /** One account over a period, with a running balance. It cannot run without an account. */
+  accountStatement: { path: 'ledger/reports/account-statement', period: 'range', branch: true, account: { required: true } }
 } as const satisfies Record<string, ReportDefinition>;

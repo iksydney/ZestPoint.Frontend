@@ -1,9 +1,10 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { ApiError, toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { LEDGER_ACCOUNT_TYPES, LedgerAccountDto, LedgerAccountType, LedgerApi, LedgerStatusDto, SaveLedgerAccountRequest } from '../../core/services/ledger.services';
@@ -13,13 +14,13 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 const blank = (): SaveLedgerAccountRequest => ({ code: '', name: '', type: 'Income', description: null, isActive: true, rowVersion: null });
 
 /**
- * The company's list of ledger accounts with today's balances. Entries are never typed here: the ledger is worked out from sales,
- * payments, refunds, goods received, stock movements, supplier payments and drawer cash, each dated when it happened. Opening this
- * screen (or any ledger report) brings it up to date first.
+ * The company's list of ledger accounts with today's balances. Most entries are worked out by ZestPoint from sales, payments, refunds, goods received, stock movements, supplier
+ * payments and drawer cash, each dated when it happened, and posted by itself every few minutes; the rest are typed by hand on Ledger Entries. Opening this screen posts nothing
+ * (FND-089): it reads the accounts and how far posting has got, and "Bring up to date" posts at once.
  */
 @Component({
     selector: 'zp-ledger-accounts',
-    imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, DialogComponent, StatusBadgeComponent],
+    imports: [DecimalPipe, FormsModule, RouterLink, TenantTimePipe, DialogComponent, StatusBadgeComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -31,19 +32,25 @@ const blank = (): SaveLedgerAccountRequest => ({ code: '', name: '', type: 'Inco
       </div>
     </div>
 
-    <p class="mb-3 text-sm text-ink/80">Nobody types entries into the ledger. Every sale, payment, refund, goods receipt, stock movement, supplier payment and drawer movement posts its own balanced entry, dated when it happened. An item's sales and stock go to the account on its stock card; if it has none, to its stock group's account; if the group has none, to <strong>Sales</strong> and <strong>Stock</strong>.</p>
+    <p class="mb-3 text-sm text-ink/80" data-testid="accounts-intro">ZestPoint posts most entries by itself: every sale, payment, refund, goods receipt, stock movement, supplier payment and drawer movement posts its own balanced entry, dated when it happened. A few are typed by a person, each with a reason, on <a class="underline" routerLink="/app/ledger/entries">Ledger Entries</a>. An item's sales and stock go to the account on its stock card; if it has none, to its stock group's account; if the group has none, to <strong>Sales</strong> and <strong>Stock</strong>.</p>
     @if (status(); as s) {
-      <p class="mb-3 text-sm" role="status" data-testid="ledger-status" [class]="s.caughtUp ? 'text-ink/70' : 'sys-alert sys-alert-warning'">
-        @if (s.caughtUp) { Up to date{{ s.lastSyncedAtUtc ? ' as of ' + (s.lastSyncedAtUtc | date: 'medium') : '' }}. {{ s.journalCount | number }} entries. }
-        @else { Still posting past activity ({{ s.journalCount | number }} entries so far). Press Bring up to date again to continue. }
+      <p class="mb-3 text-sm" role="status" data-testid="ledger-status" [attr.data-caught-up]="s.caughtUp ? 'yes' : 'no'" [class]="s.lastSyncedAtUtc && !s.caughtUp ? 'sys-alert sys-alert-warning' : 'text-ink/70'">
+        @if (!s.lastSyncedAtUtc) { Nothing has been posted yet. ZestPoint posts by itself every few minutes; Bring up to date does it now. }
+        @else if (s.caughtUp) { Posted up to {{ s.lastSyncedAtUtc | tenantTime }}. ZestPoint posts by itself every few minutes; Bring up to date does it now. {{ s.journalCount | number }} entries. }
+        @else { Posted up to {{ s.lastSyncedAtUtc | tenantTime }}, and still catching up on past activity ({{ s.journalCount | number }} entries so far). It carries on by itself; Bring up to date does more now. }
       </p>
+      @if (s.lockedThroughDate) {
+        <p class="mb-3 text-sm" role="status" data-testid="ledger-lock-banner">The books are closed through <strong>{{ s.lockedThroughDate }}</strong>: nothing is dated on or before that day. <a class="underline" routerLink="/app/ledger/lock">Period Lock</a></p>
+      }
     }
     @if (readOnly()) { <p class="sys-alert sys-alert-warning mb-3" role="status">Read-only: your subscription limits this screen.</p> }
     @if (error()) { <p class="sys-alert sys-alert-danger mb-3" role="alert" data-testid="accounts-error">{{ error() }}</p> }
 
     <div class="mb-3 flex flex-wrap gap-2 text-sm">
+      <a class="btn-outline" routerLink="/app/ledger/entries" data-testid="link-entries">Ledger Entries</a>
       <a class="btn-outline" routerLink="/app/ledger/reports/trial-balance" data-testid="link-trial">Trial Balance</a>
       <a class="btn-outline" routerLink="/app/ledger/reports/profit-and-loss">Profit and Loss</a>
+      <a class="btn-outline" routerLink="/app/ledger/reports/balance-sheet" data-testid="link-balance">Balance Sheet</a>
       <a class="btn-outline" routerLink="/app/ledger/reports/journal">Ledger Journal</a>
     </div>
 
@@ -61,7 +68,7 @@ const blank = (): SaveLedgerAccountRequest => ({ code: '', name: '', type: 'Inco
               <td class="text-right font-mono" [attr.data-testid]="'balance-' + a.code">{{ a.balance | number: '1.2-2' }}</td>
               <td><zp-status-badge [tone]="a.isActive ? 'success' : 'danger'">{{ a.isActive ? 'Active' : 'Switched off' }}</zp-status-badge></td>
               <td class="whitespace-nowrap text-right">
-                <a class="btn-ghost px-2 py-1 text-sm" routerLink="/app/ledger/reports/journal" [queryParams]="{ search: a.code }">Entries</a>
+                <a class="btn-ghost px-2 py-1 text-sm" routerLink="/app/ledger/reports/account-statement" [queryParams]="{ accountId: a.id }" [attr.data-testid]="'account-statement-' + a.code" [attr.aria-label]="'Statement of ' + a.code + ' ' + a.name">Statement</a>
                 @if (canManage() && !readOnly()) { <button type="button" class="btn-ghost px-2 py-1 text-sm" [attr.data-testid]="'account-edit-' + a.code" (click)="openEdit(a)">Edit</button> }
               </td>
             </tr>
@@ -115,7 +122,7 @@ export class LedgerAccountsComponent implements OnInit {
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.FINANCIAL_REPORTING) === 'readonly');
   protected readonly canManage = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.LEDGER_ACCOUNTS_MANAGE));
 
-  ngOnInit(): void { void this.sync(); }
+  ngOnInit(): void { void this.refresh(); }
 
   protected fe = (name: string): string | null => this.fieldErrors()[name]?.[0] ?? null;
   protected patch(p: Partial<SaveLedgerAccountRequest>): void { this.form.update((f) => ({ ...f, ...p })); }
@@ -127,7 +134,15 @@ export class LedgerAccountsComponent implements OnInit {
     finally { this.loading.set(false); }
   }
 
-  /** Posts what has happened since last time, then shows the balances. */
+  /** Opening the screen only reads: how far posting has got, and the accounts. Nothing is posted (ZestPoint does that by itself, and the button does it now). */
+  private async refresh(): Promise<void> {
+    this.error.set(null);
+    try { this.status.set(await firstValueFrom(this.api.status())); }
+    catch (err) { this.error.set(toApiError(err).message); }
+    await this.load();
+  }
+
+  /** The "Bring up to date" button: posts what has happened since last time, then shows the balances. */
   protected async sync(): Promise<void> {
     this.syncing.set(true);
     this.error.set(null);

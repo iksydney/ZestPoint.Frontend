@@ -9,7 +9,7 @@ const AREAS: [string, string[], number][] = [
   ['stock', ['Stock Overview', 'Items', 'Stock Groups', 'Adjustments', 'Bulk Changes', 'Bin Locations', 'Labels', 'Consignment Out'], 17],
   ['kitchen', ['Production', 'Store Issues', 'Food Cost'], 4],   // 2026-11-21: Prep List, Kitchen Waste, Production Variance and Actual Against Expected Use are its reports
   ['purchasing', ['Purchase Orders', 'Goods Receiving', 'Market Runs', 'Suppliers', 'Supplier Payments'], 13],   // + Market Runs and its expenses report (2026-11-21)
-  ['finance', ['Chart of Accounts'], 3],
+  ['finance', ['Chart of Accounts', 'Entries', 'Set-up'], 5],   // 2026-11-26: Entries and Period Lock (under Set-up); the Balance Sheet and the Account Statement join the three ledger reports
   ['head', ['Set-up'], 3],   // Overview and Comparison are its reports; Prices and Menus is behind Set-up (2026-11-15)
   ['admin', ['Staff', 'Subscription', 'Support', 'Set-up'], 0]   // Branches, Tables, Settings and Branding are behind Set-up (2026-11-15)
 ];
@@ -70,7 +70,7 @@ test.describe('Navigation', () => {
     }
     // No report is listed in the menu itself: the menu is the short list of places to work.
     await expect(page.locator('[data-testid="main-nav"] [data-nav*=".report."]')).toHaveCount(0);
-    expect(await page.locator('[data-testid="main-nav"] a.nav-link').count()).toBeLessThanOrEqual(38);   // 32 until 2026-11-21: the Kitchen area adds three working screens and its Reports page, and Purchasing adds Market Runs
+    expect(await page.locator('[data-testid="main-nav"] a.nav-link').count()).toBeLessThanOrEqual(40);   // 32 until 2026-11-21: the Kitchen area adds three working screens and its Reports page, and Purchasing adds Market Runs; 38 until 2026-11-26: Finance adds Entries and its Set-up page
 
     // An area can be folded away, and the choice is kept.
     await page.getByTestId('nav-group-purchasing').click();
@@ -135,7 +135,7 @@ test.describe('Navigation', () => {
         reports++;
       }
     }
-    expect(reports).toBe(54);   // + Gift Cards (2026-11-16);   // + Loyalty Points Report (2026-11-16);   // + Loss Prevention (2026-11-15);   // + Daily Summary (2026-11-15);   // + Head Office Overview and Branch Comparison (2026-11-15)
+    expect(reports).toBe(56);   // + the Balance Sheet and the Account Statement (2026-11-26);   // + Gift Cards (2026-11-16);   // + Loyalty Points Report (2026-11-16);   // + Loss Prevention (2026-11-15);   // + Daily Summary (2026-11-15);   // + Head Office Overview and Branch Comparison (2026-11-15)
   });
 
   test('search (Ctrl+K) reaches any screen or report, by its old name too, and the keyboard moves through the menu', async ({ page }) => {
