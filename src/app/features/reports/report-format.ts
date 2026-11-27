@@ -25,14 +25,14 @@ export function isNumeric(type: ReportColumn['type']): boolean {
   return type === 'int' || type === 'number' || type === 'money' || type === 'percent';
 }
 
-/** The text of a cell for non-date types. Dates need the company time zone and are rendered by the page. */
-export function formatCell(value: ReportCell, column: ReportColumn, currency: string): string {
+/** The text of a cell for non-date types. Dates need the company time zone and are rendered by the page. A percent shows `percentDecimals` decimals at most (a tax rate may have four). */
+export function formatCell(value: ReportCell, column: ReportColumn, currency: string, percentDecimals = 1): string {
   if (value === null || value === undefined || value === '') return '';
   switch (column.type) {
     case 'money': return typeof value === 'number' ? formatMoney(value, currency) : String(value);
     case 'int': return typeof value === 'number' ? formatNumber(value, 0) : String(value);
     case 'number': return typeof value === 'number' ? formatNumber(value) : String(value);
-    case 'percent': return typeof value === 'number' ? `${formatNumber(value, 1)}%` : String(value);
+    case 'percent': return typeof value === 'number' ? `${formatNumber(value, percentDecimals)}%` : String(value);
     case 'bool': return value === true ? 'Yes' : value === false ? 'No' : String(value);
     case 'date': return typeof value === 'string' ? formatDateOnly(value) : String(value);
     default: return String(value);

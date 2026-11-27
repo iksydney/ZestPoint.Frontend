@@ -4,7 +4,9 @@ import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { TaxRateDto } from '../../core/models/tax.model';
 import { LedgerAccountDto, LedgerApi, LedgerLockDto, PostedEntry } from '../../core/services/ledger.services';
+import { TaxRatesApi } from '../../core/services/tax-rates.service';
 import { DialogComponent } from '../../shared/ui/feedback';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { Amount, dayProblem, entryDays, formatCents, journalTotals, parseAmount, toNumber } from './ledger-rules';
@@ -14,7 +16,7 @@ export type EntryFormKind = 'opening' | 'deposit' | 'tax' | 'expense' | 'journal
 
 const MAX_LINES = 50;
 /** The words of a field error that this form draws beside its field; anything else the server says is shown in one box so nothing is lost. */
-const DRAWN = /^(date|branchId|reference|reason|amount|fee|from|taxSettled|inputTaxClaimed|paidFrom|expenseAccountId|tax|payee|what|rows|rows\[\d+\]\.(amount|accountId)|lines|lines\[\d+\]\.(accountId|debit|credit))$/;
+const DRAWN = /^(date|branchId|reference|reason|amount|fee|from|taxAccountId|taxSettled|inputTaxClaimed|paidFrom|expenseAccountId|tax|payee|what|rows|rows\[\d+\]\.(amount|accountId)|lines|lines\[\d+\]\.(accountId|debit|credit))$/;
 
 const TITLES: Readonly<Record<EntryFormKind, string>> = {
   opening: 'Opening balances', deposit: 'Bank deposit', tax: 'Pay tax', expense: 'Expense', journal: 'Journal'
@@ -117,9 +119,20 @@ interface JournalLine { accountId: string; debit: string; credit: string }
               <p class="text-sm" role="status" data-testid="deposit-summary">{{ depositSummary() }}</p>
             }
             @case ('tax') {
+              @if (taxAccountChoices().length > 0) {
+                <div>
+                  <label class="app-label" for="ef-taxaccount">Tax settled from</label>
+                  <select id="ef-taxaccount" class="app-input" data-testid="tax-account" [attr.aria-invalid]="fe('taxAccountId') ? 'true' : null" [ngModel]="taxAccountId()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="set(taxAccountId, $event)">
+                    <option value="">Tax collected (where a rate's tax goes unless it has an account of its own)</option>
+                    @for (c of taxAccountChoices(); track c.id) { <option [value]="c.id">{{ c.label }} (kept for {{ c.rates }})</option> }
+                  </select>
+                  @if (fe('taxAccountId'); as m) { <p class="app-error" role="alert" data-testid="error-taxAccountId">{{ m }}</p> }
+                </div>
+              }
+              @if (ratesProblem(); as note) { <p class="text-sm text-ink/80" role="status" data-testid="tax-accounts-note">{{ note }}</p> }
               <div class="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label class="app-label" for="ef-settled">Tax collected, settled</label>
+                  <label class="app-label" for="ef-settled">Tax settled</label>
                   <input id="ef-settled" type="text" inputmode="decimal" autocomplete="off" class="app-input text-right font-mono" data-testid="tax-settled" placeholder="0.00" [attr.aria-invalid]="amountError(settled(), 'taxSettled', false) ? 'true' : null"
                          [ngModel]="settled()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="set(settled, $event)" />
                   @if (amountError(settled(), 'taxSettled', false); as m) { <p class="app-error" role="alert" data-testid="error-taxSettled">{{ m }}</p> }
@@ -246,6 +259,7 @@ export class LedgerEntryFormComponent {
   private readonly api = inject(LedgerApi);
   private readonly auth = inject(AuthService);
   private readonly branches = inject(BranchContextService);
+  private readonly taxRates = inject(TaxRatesApi);
 
   /** Which form is open; null while it is shut. */
   readonly kind = input<EntryFormKind | null>(null);
@@ -266,6 +280,10 @@ export class LedgerEntryFormComponent {
   protected readonly amount = signal('');
   protected readonly fee = signal('');
   protected readonly settled = signal('');
+  /** The account the tax is settled from: empty is Tax collected (the server's default), otherwise one a tax rate keeps its tax in. */
+  protected readonly taxAccountId = signal('');
+  private readonly rates = signal<readonly TaxRateDto[]>([]);
+  protected readonly ratesProblem = signal<string | null>(null);
   protected readonly claimed = signal('');
   protected readonly paidFrom = signal<'cash' | 'bank'>('bank');
   protected readonly expenseAccountId = signal('');
@@ -293,6 +311,22 @@ export class LedgerEntryFormComponent {
   protected readonly openingOptions = computed<readonly SelectOption[]>(() => this.accounts().filter((a) => a.isActive && (a.type === 'Asset' || a.type === 'Liability')).map(LedgerEntryFormComponent.option));
   protected readonly expenseOptions = computed<readonly SelectOption[]>(() => this.accounts().filter((a) => a.isActive && a.type === 'Expense' && !a.isSystem).map(LedgerEntryFormComponent.option));
   protected readonly journalOptions = computed<readonly SelectOption[]>(() => this.accounts().filter((a) => a.isActive).map(LedgerEntryFormComponent.option));
+  /**
+   * The accounts a tax payment may settle besides Tax collected: each account that one of the company's tax rates keeps its tax in, once (several rates may share one), with the rates that use it.
+   * The server accepts no other account for this entry and says so; a company whose rates have no account of their own is offered nothing to choose.
+   */
+  protected readonly taxAccountChoices = computed(() => {
+    const byAccount = new Map<string, { label: string; rates: string[] }>();
+    for (const r of this.rates()) {
+      if (!r.outputAccountId) continue;
+      const known = this.byId().get(r.outputAccountId);
+      const entry = byAccount.get(r.outputAccountId) ?? { label: known ? `${known.code} ${known.name}` : r.outputAccountName ?? 'An account of a rate', rates: [] };
+      entry.rates.push(r.name);
+      byAccount.set(r.outputAccountId, entry);
+    }
+    return [...byAccount].map(([id, e]) => ({ id, label: e.label, rates: e.rates.join(', ') }));
+  });
+  private readonly taxAccountLabel = computed(() => this.taxAccountChoices().find((c) => c.id === this.taxAccountId())?.label ?? null);
 
   /** The form's own check of the day first (the lock and today, from the server's last answer); the server's sentence when it refused a day the form had let through (the lock was moved meanwhile). */
   protected readonly dateError = computed(() => (this.date() === '' ? null : dayProblem(this.date(), this.limits(), this.lockedThrough())) ?? this.fe('date'));
@@ -340,7 +374,8 @@ export class LedgerEntryFormComponent {
     const c = parseAmount(this.claimed());
     if (s.kind !== 'ok') return 'The money paid is the tax settled less the tax claimed back.';
     const claimed = c.kind === 'ok' ? c.cents : 0;
-    return claimed > s.cents ? 'The tax claimed back cannot be more than the tax settled.' : `Money paid from ${this.paidFrom() === 'cash' ? 'cash' : 'the bank'}: ${formatCents(s.cents - claimed)}.`;
+    const account = this.taxAccountLabel();
+    return claimed > s.cents ? 'The tax claimed back cannot be more than the tax settled.' : `Money paid from ${this.paidFrom() === 'cash' ? 'cash' : 'the bank'}: ${formatCents(s.cents - claimed)}.${account ? ` The tax is taken off ${account}.` : ''}`;
   });
 
   protected readonly expenseSummary = computed(() => {
@@ -385,8 +420,19 @@ export class LedgerEntryFormComponent {
   constructor() {
     effect(() => {
       const k = this.kind();
-      untracked(() => { if (k) this.reset(); });
+      untracked(() => { if (k) this.reset(); if (k === 'tax') void this.readRateAccounts(); });
     });
+  }
+
+  /** The tax rates are read each time the Pay tax form opens (an account may have been given to a rate since the last time). Not being able to read them does not stop the entry: it settles Tax collected, and says so. */
+  private async readRateAccounts(): Promise<void> {
+    this.ratesProblem.set(null);
+    try {
+      this.rates.set(await firstValueFrom(this.taxRates.list()));
+    } catch {
+      this.rates.set([]);
+      this.ratesProblem.set('The accounts that your tax rates keep their tax in could not be read, so this entry settles Tax collected. Close this window and open it again to try once more.');
+    }
   }
 
   /** The server's own words for a field, or nothing. */
@@ -461,6 +507,7 @@ export class LedgerEntryFormComponent {
     this.amount.set('');
     this.fee.set('');
     this.settled.set('');
+    this.taxAccountId.set('');
     this.claimed.set('');
     this.paidFrom.set('bank');
     this.expenseAccountId.set('');
@@ -516,7 +563,7 @@ export class LedgerEntryFormComponent {
     switch (k) {
       case 'opening': return this.api.postOpening({ ...base, rows: this.rows().map((r) => ({ accountId: r.accountId, amount: money(r.amount) })), confirmWarnings });
       case 'deposit': return this.api.postDeposit({ ...base, from: this.from(), amount: money(this.amount()), fee: optionalMoney(this.fee()), confirmWarnings });
-      case 'tax': return this.api.postTax({ ...base, taxSettled: money(this.settled()), inputTaxClaimed: optionalMoney(this.claimed()), paidFrom: this.paidFrom(), confirmWarnings });
+      case 'tax': return this.api.postTax({ ...base, taxAccountId: this.taxAccountId() || null, taxSettled: money(this.settled()), inputTaxClaimed: optionalMoney(this.claimed()), paidFrom: this.paidFrom(), confirmWarnings });
       case 'expense': return this.api.postExpense({ ...base, expenseAccountId: this.expenseAccountId(), amount: money(this.amount()), tax: optionalMoney(this.tax()), paidFrom: this.paidFrom(), payee: this.payee().trim() || null, confirmWarnings });
       case 'journal': return this.api.postJournal({ ...base, what: this.what().trim(), lines: this.lines().map((l) => ({ accountId: l.accountId, debit: money(l.debit), credit: money(l.credit) })) });
     }

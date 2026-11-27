@@ -92,7 +92,7 @@ test.describe('Item boxes in a company with more than 500 items (FND-209)', () =
     await expect(page.getByTestId('adjust-item-more')).toContainText(`first 50 of ${TOTAL + 5}`);
   });
 
-  test('Bin Locations: the item is chosen for a default bin, and the defaults name their items, also after a reload', async () => {
+  test('Bin Locations: the item is chosen for a default bin, and the defaults name their items by what the server says, also after a reload, with no item read by its id (FND-234)', async () => {
     await page.goto('/app/inventory/bins');
     await page.getByTestId('bin-new').click();
     await page.getByTestId('bin-code').fill('A1');
@@ -103,9 +103,14 @@ test.describe('Item boxes in a company with more than 500 items (FND-209)', () =
     await choose(page, 'default-bin', 'A1');
     await page.getByTestId('default-save').click();
     await expect(page.getByTestId('default-list')).toContainText(LATE);
+    // The default comes with its item's name and part number: the list reads no item by its id (it used to, six at a time, and showed the id until the name arrived).
+    const reads: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'GET' && /\/api\/v1\/inventory\/items\/[0-9a-f]{8}-[0-9a-f]{4}-/.test(r.url())) reads.push(r.url()); });
     await page.reload();
-    await expect(page.getByTestId('default-list')).toContainText(LATE);            // the defaults carry only the id of the item: its name is read
+    await expect(page.getByTestId(`default-row-${LATE}`)).toContainText(LATE);
     await expect(page.getByTestId('default-list')).not.toContainText(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+    await page.waitForTimeout(1500);
+    expect(reads, 'the defaults name their items: nothing reads an item by its id').toEqual([]);
   });
 
   test('Labels: chosen by typing, and an item named in the link from a purchase order is read by its id (one that cannot be read is said)', async () => {
@@ -119,7 +124,7 @@ test.describe('Item boxes in a company with more than 500 items (FND-209)', () =
     await expect(page.getByTestId('labels-error')).toContainText('1 of the items in the link could not be read');
   });
 
-  test('Serial Numbers: the item that tracks serials is found by typing, and the list says that only the first 500 were looked at, not that none tracks serials', async () => {
+  test('Serial Numbers: the box lists exactly the items that track serials, however many items the company has, and has no cut-off line (FND-235)', async () => {
     await page.goto('/app/inventory/reports/serial-numbers');
     await page.getByTestId('serial-register').click();
     await choose(page, 'serial-item', LATE);
@@ -127,11 +132,15 @@ test.describe('Item boxes in a company with more than 500 items (FND-209)', () =
     await page.getByTestId('serial-register-save').click();
     await expect(page.getByTestId('report-table')).toContainText('SN-1');
 
-    // With nothing typed none of the first 500 items tracks serials: the box says what was looked at (it does not say that no item has it).
+    // With nothing typed the server lists the items that track serials, which is the one: it is there at once (it is the 525th item by name, where the old box looked at the first 500
+    // and kept the ones that tracked serials, so it listed none and said only that the first 500 were looked at).
     await page.getByTestId('serial-register').click();
     await page.getByTestId('serial-item').click();
-    await expect(page.getByTestId('serial-item-more')).toContainText(`Only the first 500 of the ${TOTAL + 5} items were looked at for serial tracking`);
+    await expect(page.getByTestId('serial-item-list').locator('[role="option"]:not([data-value=""])')).toHaveCount(1);      // the first entry of the list, "Choose an item...", is not an item
+    await expect(page.getByTestId('serial-item-list')).toContainText(LATE);
+    await expect(page.getByTestId('serial-item-more')).toHaveCount(0);
     await expect(page.getByText('No item has serial tracking switched on')).toHaveCount(0);
+    await expect(page.getByText('were looked at for serial tracking')).toHaveCount(0);
   });
 
   test('Stock Take: an item that is on the count is not offered again, and one made after the count began is found by typing and added', async () => {

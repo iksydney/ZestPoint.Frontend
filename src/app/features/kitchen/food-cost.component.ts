@@ -66,7 +66,7 @@ const money = (n: number): string => n.toFixed(2);
       <section class="app-card flex flex-wrap items-end gap-3" aria-label="Target">
         <div><label class="app-label" for="fc-target">Food cost I want (%)</label><input id="fc-target" type="number" min="1" max="99" step="any" class="app-input w-32" data-testid="foodcost-target" [ngModel]="target()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="target.set(+$event)" /></div>
         <button type="button" class="btn-outline" data-testid="foodcost-refresh" [disabled]="loading() || busy() || target() < 1 || target() > 99" (click)="load()">Work it out</button>
-        @if (data(); as d) { <p class="text-sm text-ink/70">Prices {{ d.taxInclusive ? 'include' : 'do not include' }} tax; the food cost % is against the price without it. Amounts in {{ d.currencyCode }}.</p> }
+        @if (data(); as d) { <p class="text-sm text-ink/70" data-testid="foodcost-tax-note">Each dish is taken at the tax rate and the way of pricing on its stock card (the company's default where the card says nothing); the food cost % is against the dish's price without its own tax. Amounts in {{ d.currencyCode }}.</p> }
       </section>
 
       @if (canEdit()) {

@@ -37,7 +37,8 @@ export interface BinStockRowDto {
 }
 
 export interface MoveBetweenBinsRequest { branchId: string; inventoryItemId: string; fromBinId: string | null; toBinId: string | null; quantity: number; reason: string | null; idempotencyKey: string }
-export interface ItemBinDefaultDto { inventoryItemId: string; branchId: string; binId: string | null }
+/** An item's default bin at a branch. The server names the item (and its part number) with the default, so a screen reads no item by id to say what it is (FND-234). */
+export interface ItemBinDefaultDto { inventoryItemId: string; itemName: string; sku: string | null; branchId: string; binId: string | null }
 
 export interface SupplierStandingDto { supplierId: string; code: string | null; balance: number; onOrder: number; creditLimit: number | null; available: number | null; currencyCode: string }
 

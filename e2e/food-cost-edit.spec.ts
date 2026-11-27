@@ -1,5 +1,6 @@
 import { Page, expect, test } from '@playwright/test';
 import { Registered, newContext, registerViaUi, setCompanyTax, signInViaUi } from './helpers';
+import { api, makeRate, rates } from './till-tax-helpers';
 
 /**
  * Food cost: single edits (owner's decisions, 2026-11-22). A person who may set prices can type a price for a dish, give one dish a food cost target of its own, and edit several dishes
@@ -317,6 +318,36 @@ test.describe('Food cost: single edits', () => {
     await expect(price(page, RICE)).toHaveValue('88.00');
     await expect(percent(page, RICE)).toHaveText('25%');
     await expect(suggested(page, RICE)).toContainText('88.00');
+  });
+
+  test('FND-263: each dish is taken at the tax rate and the way of pricing on its own stock card, the sentence says so and never claims the company\'s one choice, and the figures are per dish', async ({ page }) => {
+    test.slow();
+    await ownerInApp(page);
+    await setCompanyTax(page, 'VAT', 10, true);                                                  // the company's default: 10 %, prices include it
+    const exempt = (await rates(page)).find((r) => r.isExempt)!.id;
+    const reduced = await makeRate(page, 'Reduced', 5);
+    const dish = async (name: string, extra: { taxRateId?: string; pricesIncludeTax?: boolean }): Promise<void> => {
+      const made = await api(page, 'POST', '/api/v1/inventory/items', { name, kind: 'FinishedGood', baseUnit: 'Each', sellingPrice: 110, minimumLevel: 0, reorderLevel: 0, targetDaysOfStock: 14, averageCost: 20, isActive: true, ...extra });
+      expect(made.status, JSON.stringify(made.body).slice(0, 200)).toBe(201);
+    };
+    await dish('Plain dish', {});                                                                // the default rate and mode: 110 holds 10.00 of tax, 100.00 without it
+    await dish('Exempt dish', { taxRateId: exempt });                                            // nothing to take out: 110.00
+    await dish('Reduced dish', { taxRateId: reduced, pricesIncludeTax: false });                 // 5 % added on top of 110: the price without tax is 110.00
+    await page.goto('/app/inventory/food-cost');
+    await expect(page.getByTestId('dish-Plain dish')).toBeVisible();
+
+    // The sentence names the rule, not one choice of the company's.
+    const note = page.getByTestId('foodcost-tax-note');
+    await expect(note).toContainText('Each dish is taken at the tax rate and the way of pricing on its stock card');
+    await expect(note).toContainText("the company's default where the card says nothing");
+    await expect(note).toContainText("the food cost % is against the dish's price without its own tax");
+    await expect(note).not.toContainText('Prices include tax');
+    await expect(note).not.toContainText('do not include tax');
+
+    // The figures are each dish's own: 20 of 100, 20 of 110 and 20 of 110.
+    await expect(percent(page, 'Plain dish')).toHaveText('20%');
+    await expect(percent(page, 'Exempt dish')).toHaveText('18.2%');
+    await expect(percent(page, 'Reduced dish')).toHaveText('18.2%');
   });
 
   test('a price that falls exactly half way between two cents is rounded the way the server rounds it (to the even cent), before and after saving (FND-169)', async ({ page }) => {

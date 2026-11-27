@@ -12,6 +12,8 @@ import { GiftCardIssuedComponent } from '../customers/gift-card-issued.component
 import { TableRequestsComponent } from './table-requests.component';
 import { BarLineState, LocalOrder, OrderDto, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
 import { lineKey, round2, splitEvenly, sum2 } from '../../core/offline/order-calc';
+import * as payBox from '../../core/offline/pay-box-math';
+import type { PayPart } from '../../core/offline/pay-box-math';
 import type { TaxSummaryRowDto } from '../../core/models/tax.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -68,11 +70,6 @@ function stateMarks(sent: readonly OrderLineDto[]): readonly { readonly state: B
   }
   return [...marks.values()].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).map((m) => ({ ...m, quantity: q3(m.quantity) })).filter((m) => m.quantity > 0);
 }
-
-/** One part of a split payment: how it is paid, how much, and (cash) what was handed over or (card, transfer) its reference. */
-interface PayPart { readonly method: PaymentMethod; readonly amount: number; readonly tendered: number; readonly reference: string }
-
-const cents = (value: number): number => Math.round(value * 100) / 100;
 
 type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 'pay' | 'void' | 'discount' | 'split' | 'merge' | 'transfer' | 'receipt' | 'approvals' | 'tip' | 'giftsale' | 'giftissued' | null;
 
@@ -978,12 +975,13 @@ export class PosBillingComponent implements OnInit {
       const first = lines[0]!;
       const sent = lines.filter((l) => l.confirmed);
       const unsent = lines.filter((l) => !l.confirmed);
-      const sum = (list: readonly OrderLineDto[], pick: (l: OrderLineDto) => number) => list.reduce((s, l) => s + pick(l), 0);
+      const sum = (list: readonly OrderLineDto[], pick: (l: OrderLineDto) => number) => list.reduce((s, l) => s + pick(l), 0);   // quantities (three decimals), not money
+      const money = (pick: (l: OrderLineDto) => number): number => sum2(...lines.map(pick));
       return {
         key, name: first.productName, first, sent, unsent,
         quantity: q3(sum(lines, (l) => l.quantity)), sentQty: q3(sum(sent, (l) => l.quantity)), unsentQty: q3(sum(unsent, (l) => l.quantity)),
         plainSentQty: q3(sum(sent.filter((l) => !l.barState), (l) => l.quantity)),
-        total: Math.round(sum(lines, (l) => l.lineTotal) * 100) / 100, discount: Math.round(sum(lines, (l) => l.discountAmount) * 100) / 100,
+        total: money((l) => l.lineTotal), discount: money((l) => l.discountAmount),
         voidPending: lines.some((l) => l.voidPending),
         locked: !!first.serialNumber,
         states: stateMarks(sent),
@@ -992,7 +990,7 @@ export class PosBillingComponent implements OnInit {
     });
   });
   protected readonly mergeCandidates = computed(() => this.store.bills().filter((b) => b.id !== this.store.current()?.id && !b.numberPending));
-  protected readonly change = computed(() => Math.max(0, Math.round((this.tendered() - this.payAmount()) * 100) / 100));
+  protected readonly change = computed(() => payBox.changeOf(this.tendered(), this.payAmount()));
   /** The default rate's id: a line at another rate carries that rate's name, one at the default does not. */
   protected readonly defaultRateId = computed(() => this.store.settings()?.defaultTax?.rateId ?? null);
   protected readonly abs = Math.abs;
@@ -1012,9 +1010,9 @@ export class PosBillingComponent implements OnInit {
   protected readonly parts = signal<readonly PayPart[]>([]);
   protected readonly shareText = computed(() => this.parts().map((p) => p.amount.toFixed(2)).join(' + '));
   /** What the parts must add up to: the balance, and the tip when one was typed. */
-  protected readonly toAllocate = computed(() => cents((this.store.current()?.balance ?? 0) + this.payTip()));
+  protected readonly toAllocate = computed(() => payBox.toAllocate(this.store.current()?.balance ?? 0, this.payTip()));
   /** Positive: still to share out. Negative: the parts are too much. Zero: they balance. */
-  protected readonly splitLeft = computed(() => cents(this.toAllocate() - this.parts().reduce((sum, p) => sum + p.amount, 0)));
+  protected readonly splitLeft = computed(() => payBox.splitLeft(this.toAllocate(), this.parts()));
   protected readonly splitNeedsOnline = computed(() => this.parts().some((p) => p.method !== 'Cash'));
   protected readonly splitReady = computed(() => this.parts().length >= 2 && this.splitLeft() === 0 && this.parts().every((p) => p.amount > 0 && (p.method !== 'Cash' || p.tendered >= p.amount))
     && (!this.splitNeedsOnline() || this.online()) && this.pointsReady() && this.giftReady());
@@ -1026,7 +1024,7 @@ export class PosBillingComponent implements OnInit {
   protected readonly giftSale = computed(() => (this.store.current()?.giftCardAmount ?? 0) > 0);
   protected readonly usesGiftCard = computed(() => (this.parts().length ? this.parts().some((p) => p.method === 'GiftCard') : this.payMethod() === 'GiftCard'));
   protected readonly giftCodeComplete = computed(() => this.giftCode().replace(/[^A-Za-z0-9]/g, '').length === 16);
-  protected readonly giftAmount = computed(() => cents(this.parts().length ? this.parts().filter((p) => p.method === 'GiftCard').reduce((sum, p) => sum + p.amount, 0) : this.payMethod() === 'GiftCard' ? this.payAmount() : 0));
+  protected readonly giftAmount = computed(() => payBox.amountBy('GiftCard', this.parts(), this.payMethod(), this.payAmount()));
   protected readonly giftShort = computed(() => { const b = this.giftBalance(); return b !== null && this.giftAmount() > b.balance; });
   protected readonly giftTipBlocked = computed(() => this.payTip() > 0 && (this.parts().length ? this.parts()[0]?.method === 'GiftCard' : this.payMethod() === 'GiftCard'));
   protected readonly giftReady = computed(() => !this.usesGiftCard() || (this.giftCodeComplete() && this.giftAmount() > 0 && !this.giftShort() && !this.giftTipBlocked()));
@@ -1037,10 +1035,10 @@ export class PosBillingComponent implements OnInit {
   protected readonly pointsAvailable = computed(() => this.pointValue() > 0 && this.auth.accessModeFor(FEATURES.LOYALTY_GIFT_CARDS) === 'full');
   protected readonly usesPoints = computed(() => (this.parts().length ? this.parts().some((p) => p.method === 'Points') : this.payMethod() === 'Points'));
   protected readonly pointsBalance = computed(() => this.store.current()?.customer?.pointsBalance ?? 0);
-  protected readonly pointsWorth = computed(() => cents(this.pointsBalance() * this.pointValue()));
+  protected readonly pointsWorth = computed(() => payBox.pointsWorth(this.pointsBalance(), this.pointValue()));
   /** How much of this payment is to be paid with points (money), and how many points that is. */
-  protected readonly pointsAmount = computed(() => cents(this.parts().length ? this.parts().filter((p) => p.method === 'Points').reduce((sum, p) => sum + p.amount, 0) : this.payMethod() === 'Points' ? this.payAmount() : 0));
-  protected readonly pointsToSpend = computed(() => (this.pointValue() > 0 ? Math.round((this.pointsAmount() / this.pointValue()) * 100) / 100 : 0));
+  protected readonly pointsAmount = computed(() => payBox.amountBy('Points', this.parts(), this.payMethod(), this.payAmount()));
+  protected readonly pointsToSpend = computed(() => payBox.pointsFor(this.pointsAmount(), this.pointValue()));
   protected readonly pointsShort = computed(() => this.pointsAmount() > this.pointsWorth());
   /** The tip goes with the first payment; it cannot be paid with points. */
   protected readonly pointsTipBlocked = computed(() => this.payTip() > 0 && (this.parts().length ? this.parts()[0]?.method === 'Points' : this.payMethod() === 'Points'));
@@ -1474,17 +1472,16 @@ export class PosBillingComponent implements OnInit {
   protected setPayTip(tip: number): void {
     const o = this.store.current();
     if (!o) return;
-    const clean = Number.isFinite(tip) && tip > 0 ? Math.round(tip * 100) / 100 : 0;
+    const clean = payBox.cleanTip(tip);
     if (this.parts().length) {
       // In a split, the tip is one more thing to share out: the last part takes it.
-      const change = clean - this.payTip();
+      const before = this.payTip();
       this.payTip.set(clean);
-      this.parts.update((list) => list.map((x, n) => (n === list.length - 1 ? { ...x, amount: Math.max(0, cents(x.amount + change)), tendered: x.method === 'Cash' ? Math.max(0, cents(x.amount + change)) : x.tendered } : x)));
+      this.parts.update((list) => payBox.partsAfterTip(list, before, clean));
       return;
     }
-    const before = this.payAmount() - this.payTip();
+    const amount = payBox.amountAfterTip(this.payAmount(), this.payTip(), clean);
     this.payTip.set(clean);
-    const amount = Math.round((Math.max(0, before) + clean) * 100) / 100;
     this.payAmount.set(amount);
     this.tendered.set(amount);
   }
@@ -1508,14 +1505,7 @@ export class PosBillingComponent implements OnInit {
    * typed, or that would make it negative; then the line under the parts says how much is over or still to share).
    */
   protected setPartAmount(i: number, value: number): void {
-    const amount = Number.isFinite(value) && value > 0 ? cents(value) : 0;
-    this.parts.update((list) => {
-      const next = list.map((x, n) => (n === i ? { ...x, amount, tendered: x.method === 'Cash' ? amount : x.tendered } : x));
-      const last = next.length - 1;
-      if (i === last) return next;
-      const rest = cents(this.toAllocate() - next.slice(0, last).reduce((sum, x) => sum + x.amount, 0));
-      return rest < 0 ? next : next.map((x, n) => (n === last ? { ...x, amount: rest, tendered: x.method === 'Cash' ? rest : x.tendered } : x));
-    });
+    this.parts.update((list) => payBox.partsAfterTyping(list, i, value, this.toAllocate()));
   }
 
   protected addPart(): void {
@@ -1524,12 +1514,7 @@ export class PosBillingComponent implements OnInit {
   }
 
   protected removePart(i: number): void {
-    this.parts.update((list) => {
-      const gone = list[i]!.amount;
-      const next = list.filter((_, n) => n !== i);
-      const last = next.length - 1;
-      return next.map((x, n) => (n === last ? { ...x, amount: cents(x.amount + gone), tendered: x.method === 'Cash' ? cents(x.amount + gone) : x.tendered } : x));
-    });
+    this.parts.update((list) => payBox.partsAfterRemoving(list, i));
   }
 
   /**

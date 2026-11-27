@@ -98,7 +98,8 @@ interface HandEntryBase { id: string; date: string; branchId: string | null; ref
 
 export interface OpeningBalancesBody extends HandEntryBase { rows: { accountId: string; amount: number }[]; confirmWarnings: boolean }
 export interface BankDepositBody extends HandEntryBase { from: 'cash' | 'card' | 'transfer'; amount: number; fee: number | null; confirmWarnings: boolean }
-export interface TaxPaymentBody extends HandEntryBase { taxSettled: number; inputTaxClaimed: number | null; paidFrom: 'cash' | 'bank'; confirmWarnings: boolean }
+/** `taxAccountId`: the account the tax is settled from. Null settles Tax collected (the server's default); the server also accepts an account that one of the company's tax rates keeps its tax in (FND-262). */
+export interface TaxPaymentBody extends HandEntryBase { taxAccountId: string | null; taxSettled: number; inputTaxClaimed: number | null; paidFrom: 'cash' | 'bank'; confirmWarnings: boolean }
 export interface ExpenseBody extends HandEntryBase { expenseAccountId: string; amount: number; tax: number | null; paidFrom: 'cash' | 'bank'; payee: string | null; confirmWarnings: boolean }
 export interface JournalBody extends HandEntryBase { what: string; lines: { accountId: string; debit: number; credit: number }[] }
 export interface ReverseBody { id: string; date: string | null; reason: string }

@@ -29,6 +29,8 @@ export const OWNER: Chapter = {
         ['**Head Office Overview** and **Branch Comparison**', 'Branches side by side, and over time as a chart', '**Head Office**, **Reports**'],
         ['**Loss Prevention**', 'Unusual voids, discounts, refunds and cash, found for you', '**Head Office**, **Reports**'],
         ['**Payments History**, **Void History Report**, **Tips Report**', 'Every payment, every void with who asked and who allowed it, every tip', '**Sell**, **Reports**'],
+        ['**Sales Tax Report**', 'The tax on your sales rate by rate, with the tax refunds gave back', '**Sell**, **Reports**'],
+        ['**Offline Price Differences**', 'Cash an offline till took that does not match ZestPoint\'s total, and where a manager clears each one', '**Sell**, **Reports**'],
         ['**Stock Value Report**, **Stock Expiry Report**', 'What your stock is worth, and what has expired or soon will', '**Stock**, **Reports**'],
         ['**Aged Suppliers Report**', 'What you owe each supplier, by how old the debt is', '**Purchasing**, **Reports**'],
         ['**Profit and Loss**, **Trial Balance**, **Balance Sheet**', 'The books (the Balance Sheet is management accounts)', '**Finance**, **Reports**'],
@@ -57,10 +59,27 @@ export const OWNER: Chapter = {
         '**A stock adjustment** above the limit you set in Settings, and **a stock take** sent for review: on **Stock**, **Adjustments** and **Stock Take Report**.',
         '**A shift** that ended with a cash difference over your limit: on **Sell**, **Start / End of Day**.',
         '**A market run**: on **Purchasing**, **Market Runs**, **Confirm** it or query it with a question the buyer must answer.',
+        '**A cash difference from an offline till**: on **Sell**, **Reports**, **Offline Price Differences**, press **Clear** and say why. See the next section.',
         '**A loss-prevention alert**: mark it reviewed. You cannot review an alert about yourself.'
       ),
       p('A person who may approve purchase orders but not manage them sees, under **Purchase Orders**, only the orders that wait for their approval and the ones they approved. They can read them, approve them or send them back, and do nothing else with them.'),
       tip('On the phone app, the **Owner** part has **Waiting for your approval**, with a count, for stock adjustments, stock takes and purchase orders.')
+    ]),
+    section('owner-price-differences', 'Cash an offline till took that does not match: Offline Price Differences', [
+      p('A till with no connection works a bill out itself and takes the cash. When the bill reaches ZestPoint, ZestPoint works it out again, and **its total is the one that counts**. All the cash the till took is kept and the sale is never lost. If the till charged more than ZestPoint\'s total, the bill is paid at ZestPoint\'s total and the part above is **owed back to the customer**. If it charged less, the bill stays part paid and the rest is **still to collect**. A branch that rounds the bill\'s total, or a price or a rate that changed while the till was offline, is how this happens.'),
+      p('The people who may approve voids at that branch are told with a notice in the bell and a notification on their phones, and the cashier sees a message with what ZestPoint worked the bill out as. Every difference is listed on **Sell**, **Reports**, **Offline Price Differences**: the bill, the branch, who took the cash, what the till said the bill was, what ZestPoint worked out, the cash taken, the difference and, once dealt with, how, by whom and why. The screen opens on every **open** one, whatever its date. Choose **Cleared** to read what was settled in the dates you pick, and narrow by branch, kind, who took the cash or a bill number. An older till does not say what it charged, so its shortfalls look like ordinary part payments and are not listed here; its excesses are.'),
+      steps(
+        'Press **Clear** on an open row. The window repeats the figures and says what clearing does.',
+        'Type **why it is being cleared**, at least three letters. The reason, your name and the time are kept.',
+        'Press **Record as paid back** (for an excess) or **Forgive the shortfall** (for a shortfall). If ZestPoint refuses, the window stays open and shows its sentence.'
+      ),
+      list(
+        '**An excess is recorded as paid back.** You hand the customer the cash, and the cash comes out of **your own open shift**: that shift will expect that much less in the drawer. With no shift open it is counted in no drawer, so start one first if the money is to come out of a drawer. An excess the customer never claims stays open: there is no other way to close it.',
+        '**A shortfall is forgiven.** The bill then counts as paid and the amount is booked as a discount given. Forgiving a shortfall is for the owner or a general manager, and never for the person who took the payment: ZestPoint refuses anyone else and says so. If the customer pays the rest on the bill before you clear it, the item clears itself as **Collected**.',
+        '**The balance on a layby, a consignment bill or a gift card sale is collected, not forgiven.** ZestPoint refuses to forgive it.',
+        '**Clearing needs the right to approve voids,** which supervisors and branch managers hold by default, and you must work at the bill\'s branch.'
+      ),
+      shot('price-differences', 'Offline Price Differences: every open item with what the till said, what ZestPoint worked out and a Clear button.', 'The Offline Price Differences screen with the amounts still owed back and still to collect above a table of differences, each with the bill, who took the cash, the till total, the server total, the cash taken, the difference and a Clear button.')
     ]),
     section('owner-loss', 'Loss prevention: pointers, never proof', [
       p('Each hour ZestPoint looks over what is already recorded (voids, discounts, refunds, cash, receipts printed again, stock, tips, prices and open bills) and raises an alert for anything unusual. An alert is a pointer for you to look at. It is never proof that someone did wrong.'),
@@ -134,6 +153,7 @@ export const MANAGER: Chapter = {
         ['**A purchase order**', 'Approve or send back with a reason.', '**Purchasing**, **Purchase Orders**'],
         ['**A stock adjustment or stock take**', 'Approve or reject.', '**Stock**'],
         ['**A market run**', 'Confirm it, or query it with a question. You must not be the buyer.', '**Purchasing**, **Market Runs**'],
+        ['**A cash difference from an offline till**', 'Press **Clear** and say why. An excess is recorded as paid back out of your open shift. Forgiving a shortfall is for the owner or a general manager.', '**Sell**, **Reports**, **Offline Price Differences**'],
         ['**A tip paid out**', 'Record what is paid to a person or given away. It cannot be more than what is held.', '**Sell**, **Tips**']
       ]),
       careful('A wrong PIN counts toward a lock. Five wrong PINs on one person lock them for 15 minutes. ZestPoint\'s sentence for a wrong code never says which part was wrong.')

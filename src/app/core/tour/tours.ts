@@ -243,13 +243,14 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'inventory.foodcost', nav: 'inventory.foodcost', title: 'Food cost', version: 3,
+    key: 'inventory.foodcost', nav: 'inventory.foodcost', title: 'Food cost', version: 4,
     changes: [{ version: 2, steps: [
       { id: 'edit', target: '[data-testid="foodcost-table"]', optional: true, title: 'Type a price, or a target for one dish', body: 'If you may set prices, each dish now has a price box and a box for a food cost of its own. As you type, its food cost % and its price for the target follow at once. Leave the box for its own target empty and the dish follows the food cost you want above. A dish you have changed is marked Changed.' },
       { id: 'save', target: '[data-testid="foodcost-bar"]', optional: true, title: 'Save one dish, or all of them at once', body: 'Save on a dish saves just that dish. Save changes saves every dish you changed together, after asking you to confirm what will change; Discard throws the changes away. A dish that cannot be saved, for example a price under its minimum, is named with the reason and the others are still saved.' }
-    ] }, { version: 3, steps: [{ id: 'target', target: '[data-testid="foodcost-target"]', title: 'Your food cost is remembered', body: 'The food cost you type and work out is now kept in this browser, for you and your company, so the screen opens with it the next time instead of starting at 30 again.' }] }],
+    ] }, { version: 3, steps: [{ id: 'target', target: '[data-testid="foodcost-target"]', title: 'Your food cost is remembered', body: 'The food cost you type and work out is now kept in this browser, for you and your company, so the screen opens with it the next time instead of starting at 30 again.' }] }, { version: 4, steps: [{ id: 'tax', target: '[data-testid="foodcost-tax-note"]', title: 'Each dish at its own tax rate', body: 'The sentence above the table now says how the tax is taken out. Every dish is taken at the tax rate and the way of pricing on its stock card (the company\'s default where the card says nothing), so its food cost % is against the price without its own tax.' }] }],
     steps: [
-      { id: 'what', title: 'What each dish costs', body: 'The cost of one portion from what its ingredients cost, allowing for what is lost in trimming, against the price without tax. The food cost % shows red when it is above what you want.' },
+      { id: 'what', title: 'What each dish costs', body: 'The cost of one portion from what its ingredients cost, allowing for what is lost in trimming, against the price without the dish\'s own tax. The food cost % shows red when it is above what you want.' },
+      { id: 'tax', target: '[data-testid="foodcost-tax-note"]', title: 'Each dish at its own tax rate', body: 'Every dish is taken at the tax rate and the way of pricing on its stock card (the company\'s default where the card says nothing), so its food cost % is against the price without its own tax.' },
       { id: 'target', target: '[data-testid="foodcost-target"]', title: 'The food cost you want', body: 'Type the food cost you aim for, for example 30, and press Work it out. Each dish then shows the price that would reach it. The screen remembers your figure for next time.' },
       { id: 'table', target: '[data-testid="foodcost-table"]', title: 'Cost now, and last bought', body: 'The average cost is what stock is valued at; the last-bought cost beside it shows a price rise early. Use this price sets the company price in one click, if you may set prices.' },
       { id: 'edit', target: '[data-testid="foodcost-table"]', optional: true, title: 'Type a price, or a target for one dish', body: 'If you may set prices, each dish has a price box and a box for a food cost of its own. As you type, its food cost % and its price for the target follow at once. Leave the box for its own target empty and the dish follows the food cost you want above. A dish you have changed is marked Changed.' },
@@ -301,6 +302,26 @@ export const TOURS: readonly TourDefinition[] = [
       { id: 'figures', target: '[data-testid="report-summary"]', optional: true, title: 'Your figures', body: 'What you sold, and the money you took by cash, card and transfer. The cash figure is what your drawer should hold from sales.' },
       { id: 'receipt', target: '[data-testid="my-sales"]', title: 'Send a receipt again', body: 'Receipt on a row opens that bill\'s receipt. Print it, or send it to the customer by WhatsApp, e-mail, SMS or a code they scan.' },
       { id: 'refund', target: '[data-testid="my-sales"]', title: 'Refund a payment', body: 'If you take payments, Refund on a row opens that bill\'s payments, each with a Refund button of its own. Choose how much (part or all, never more than is left on that payment) and why. A manager who may refund types their own staff code and PIN for it; if you may refund yourself, nobody else needs to. A refund needs a connection, and the receipt stays as it was: the refund shows on the bill, in Payments History and in the activity log.' }
+    ]
+  },
+  {
+    key: 'pos.report.tax', nav: 'pos.report.tax', title: 'Sales tax report', version: 1,
+    steps: [
+      { id: 'what', title: 'The tax you charged, rate by rate', body: 'For the sales of a period: the net sales, the tax charged and the gross of each rate, then the tax that refunds gave back and the net tax. A rate whose percentage changed is one row for each percentage: nothing is worked out again at today\'s rate.' },
+      { id: 'period', target: '[data-testid="report-filters"]', title: 'Choose the period, the branch and the view', body: 'Pick the dates and, if you like, one branch. Show changes the rows: by rate, by branch and rate, by business day and rate, or by month and rate. Then press Apply.' },
+      { id: 'summary', target: '[data-testid="report-summary"]', title: 'The headlines', body: 'The tax charged on the sales of the period, the tax that refunds made in it gave back, and the net tax: what the ledger\'s tax accounts hold for the period.' },
+      { id: 'table', target: '[data-testid="report-table"]', title: 'Each rate', body: 'Net plus tax is gross on every row, and Exempt and a rate of 0% are rows of their own. A bill closed before tax by rate was recorded shows its tax only: its net and gross read not recorded, and the Basis column says why.' },
+      { id: 'notes', target: '[data-testid="report-notes"]', title: 'How it is worked out', body: 'The notes say what charged and refunded mean, and that the tax charged here is the same figure as Tax charged on the Summary Income Report.' },
+      { id: 'export', target: '[data-testid="report-export"]', optional: true, title: 'Export it', body: 'Export CSV makes a file that a spreadsheet opens, if your role allows exports. The export is recorded in the activity log.' }
+    ]
+  },
+  {
+    key: 'pos.report.pricediffs', nav: 'pos.report.pricediffs', title: 'Offline price differences', version: 1,
+    steps: [
+      { id: 'what', title: 'When an offline till and the server disagree', body: 'A till with no connection works the bill out itself. When the cash it took is not what the server says the bill comes to, the server\'s total is the price of record and all the cash is kept: more than the total is owed back to the customer, less leaves the bill part paid. Each one is listed here until a manager clears it.' },
+      { id: 'filters', target: '[data-testid="report-filters"]', title: 'The open ones come first', body: 'The screen opens on every open item, whatever its date. Choose Cleared to read what was settled in the dates you pick, and narrow by branch, kind, who took the cash or a bill number.' },
+      { id: 'summary', target: '[data-testid="report-summary"]', title: 'What is waiting', body: 'How much is still owed back to customers and how much is still to collect, with how many of each.' },
+      { id: 'table', target: '[data-testid="report-table"]', title: 'Clear each one with a reason', body: 'Each row shows what the till said, what the server worked out, the cash taken and the difference. Clear on an open row asks why. An excess is recorded as paid back to the customer, in cash, out of your open shift. A shortfall is forgiven, which is for the owner or a general manager and never for the person who took the payment; the button is left out for anyone else. The bill then counts as paid.' }
     ]
   },
   {

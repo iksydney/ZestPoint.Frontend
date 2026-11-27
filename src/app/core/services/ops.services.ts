@@ -196,7 +196,8 @@ export class SyncApi {
 export class InventoryApi {
   private readonly http = inject(HttpClient);
 
-  items(filter: { branchId?: string; search?: string; lowOnly?: boolean; groupId?: string; active?: boolean; page?: number; pageSize?: number }): Observable<PagedResult<InventoryItemDto>> {
+  /** `tracksSerials` asks for exactly the items that carry serial numbers (true) or the ones that do not (false); the total and the paging follow. Left out: every item. */
+  items(filter: { branchId?: string; search?: string; lowOnly?: boolean; groupId?: string; active?: boolean; tracksSerials?: boolean; page?: number; pageSize?: number }): Observable<PagedResult<InventoryItemDto>> {
     return this.http.get<ApiEnvelope<PagedResult<InventoryItemDto>>>('/api/v1/inventory/items', { params: q(filter) }).pipe(unwrap());
   }
 

@@ -5,7 +5,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { ReportColumn, ReportDto, ReportQuery, ReportRow } from '../../core/models/nav-ops.model';
+import { ReportCell, ReportColumn, ReportDto, ReportQuery, ReportRow } from '../../core/models/nav-ops.model';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { InventoryItemDto, SupplierDto } from '../../core/models/ops.model';
 import { ReportDefinition } from '../../core/navigation/report-definitions';
@@ -93,7 +93,7 @@ const ITEM_SEARCH_WAIT_MS = 250;
       @if (definition().status; as st) {
         <div><label class="app-label" for="rf-status">{{ st.label }}</label>
           <select id="rf-status" class="app-input" data-testid="filter-status" (change)="set('status', $any($event.target).value)">
-            @for (o of st.options; track o.value) { <option [value]="o.value" [selected]="(draft().status ?? st.options[0].value) === o.value">{{ o.label }}</option> }</select></div>
+            @for (o of st.options; track o.value) { <option [value]="o.value" [selected]="(draft().status ?? st.default ?? st.options[0].value) === o.value">{{ o.label }}</option> }</select></div>
       }
       @if (definition().method; as md) {
         <div><label class="app-label" for="rf-method">{{ md.label }}</label>
@@ -163,7 +163,7 @@ const ITEM_SEARCH_WAIT_MS = 250;
         <p class="text-sm text-ink/80" data-testid="report-count">{{ r.total === 0 ? 'No rows' : 'Showing ' + first() + '-' + last() + ' of ' + r.total }}</p>
         <details class="relative text-sm"><summary class="btn-ghost cursor-pointer px-2 py-1">Columns</summary>
           <div class="absolute right-0 z-10 mt-1 max-h-72 w-56 overflow-auto rounded-lg border border-ink/20 bg-panel p-2 shadow-lg">
-            @for (c of allColumns(); track c.key) { <label class="flex items-center gap-2 py-1"><input type="checkbox" [checked]="!hidden().has(c.key)" (change)="toggleColumn(c.key)" /> {{ c.label }}</label> }
+            @for (c of allColumns(); track c.key) { <label class="flex items-center gap-2 py-1"><input type="checkbox" [checked]="isShown(c.key)" (change)="toggleColumn(c.key)" /> {{ c.label }}</label> }
           </div></details>
       </div>
 
@@ -186,7 +186,7 @@ const ITEM_SEARCH_WAIT_MS = 250;
               <tr>
                 @if (definition().selectable) { <td class="no-print"><input type="checkbox" [attr.aria-label]="'Select row ' + ($index + 1)" [checked]="isSelected(row)" (change)="toggleRow(row)" /></td> }
                 @for (c of columns(); track c.key) {
-                  <td [class.text-right]="numeric(c)" [class.whitespace-nowrap]="numeric(c)">
+                  <td [class.text-right]="numeric(c)" [class.whitespace-nowrap]="numeric(c)" [class.italic]="notRecorded(row[c.key], c)" [attr.data-state]="notRecorded(row[c.key], c) ? 'not-recorded' : null">
                     @switch (c.type) {
                       @case ('datetime') { {{ str(row[c.key]) | tenantTime }} }
                       @case ('badge') { @if (row[c.key]) { <zp-status-badge [tone]="tone(str(row[c.key]) ?? '')">{{ row[c.key] }}</zp-status-badge> } }
@@ -292,7 +292,15 @@ export class ReportViewComponent implements OnInit {
   /** The report to show: none while an input is still missing or the last run failed. */
   protected readonly visibleReport = computed(() => (this.needsInput() || this.error() ? null : this.report()));
   protected readonly allColumns = computed<readonly ReportColumn[]>(() => (this.report()?.columns ?? []).filter((c) => c.type !== 'id'));
-  protected readonly columns = computed(() => this.allColumns().filter((c) => !this.hidden().has(c.key)));
+  /** Columns the person asked to see although the definition leaves them out for the status on show. */
+  private readonly shownAnyway = signal<ReadonlySet<string>>(new Set());
+  /** The columns the definition leaves out for the status on show (what is asked for when nothing was chosen counts as the status on show). */
+  private readonly leftOut = computed<ReadonlySet<string>>(() => {
+    const rule = this.definition().hideWhen;
+    const status = this.applied().status ?? this.definition().status?.default;
+    return rule && status === rule.status ? new Set(rule.columns) : new Set<string>();
+  });
+  protected readonly columns = computed(() => this.allColumns().filter((c) => this.isShown(c.key)));
   protected readonly pages = computed(() => { const r = this.report(); return r ? Math.max(1, Math.ceil(r.total / r.pageSize)) : 1; });
   protected readonly hasItemLink = computed(() => !!this.definition().itemIdColumn && this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_REPORT_HISTORY));
   protected readonly allSelected = computed(() => { const r = this.report(); return !!r && r.rows.length > 0 && r.rows.every((x) => this.selected().has(this.rowKey(x))); });
@@ -425,6 +433,7 @@ export class ReportViewComponent implements OnInit {
     const d = this.definition();
     const merged: ReportQuery = { ...q, ...this.fixed() };
     if (!merged.type && d.view?.default) merged.type = d.view.default;
+    if (!merged.status && d.status?.default) merged.status = d.status.default;
     if (!merged.sort && d.sort) { merged.sort = d.sort; merged.desc = d.desc; }
     if (!merged.page) merged.page = 1;
     if (!merged.pageSize) merged.pageSize = 50;
@@ -512,7 +521,9 @@ export class ReportViewComponent implements OnInit {
   protected str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
   protected tone = badgeTone;
   protected date = formatDateOnly;
-  protected cell = formatCell;
+  /** A cell of a column the report calls "not recorded" (a figure that was never kept for an old bill) says so in words; any other empty cell stays empty. */
+  protected notRecorded = (value: ReportCell | undefined, c: ReportColumn): boolean => (value === null || value === undefined || value === '') && !!this.definition().notRecorded?.includes(c.key);
+  protected cell = (value: ReportCell, c: ReportColumn, currency: string): string => (this.notRecorded(value, c) ? 'not recorded' : formatCell(value, c, currency, this.definition().percentDecimals));
   protected first = (): number => { const r = this.report(); return r ? (r.page - 1) * r.pageSize + 1 : 0; };
   protected last = (): number => { const r = this.report(); return r ? Math.min(r.total, (r.page - 1) * r.pageSize + r.rows.length) : 0; };
 
@@ -532,8 +543,13 @@ export class ReportViewComponent implements OnInit {
     return list.length > 1 ? 'All my branches' : list[0]?.name ?? 'All branches';
   }
 
+  protected isShown(key: string): boolean {
+    return !this.hidden().has(key) && (!this.leftOut().has(key) || this.shownAnyway().has(key));
+  }
+
   protected toggleColumn(key: string): void {
-    this.hidden.update((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
+    const flip = (s: ReadonlySet<string>): ReadonlySet<string> => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; };
+    if (this.leftOut().has(key)) this.shownAnyway.update(flip); else this.hidden.update(flip);
   }
 
   protected historyParams(id: string | number | boolean): Record<string, string> {

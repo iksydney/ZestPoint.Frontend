@@ -76,7 +76,7 @@ interface BinForm { id: string | null; code: string; name: string; isHighSecurit
             <button type="button" class="btn-primary" data-testid="default-save" [disabled]="!defaultItem() || !defaultBin() || busy()" (click)="saveDefault()">Set default</button>
           </div>
           <ul class="divide-y divide-ink/10 text-sm" data-testid="default-list">@for (d of defaults(); track d.inventoryItemId) {
-            <li class="flex items-center justify-between py-1.5"><span>{{ itemName(d.inventoryItemId) }} &rarr; <strong class="font-data">{{ binCode(d.binId) }}</strong></span><button type="button" class="text-xs underline" (click)="clearDefault(d)">Clear</button></li> }
+            <li class="flex items-center justify-between py-1.5" [attr.data-testid]="'default-row-' + d.itemName"><span>{{ d.itemName }} @if (d.sku) { <span class="font-data text-[11px] text-ink/60">{{ d.sku }}</span> } &rarr; <strong class="font-data">{{ binCode(d.binId) }}</strong></span><button type="button" class="text-xs underline" (click)="clearDefault(d)">Clear</button></li> }
             @empty { <li class="py-2 text-ink/70">No defaults set.</li> }</ul>
         </section>
       }
@@ -169,7 +169,6 @@ export class BinsComponent implements OnInit {
   }
 
   protected unit = (u: StockUnit): string => UNIT[u];
-  protected itemName(id: string): string { return this.finder.nameOf(id) ?? id; }
   protected binCode(id: string | null): string { return this.bins().find((b) => b.id === id)?.code ?? '-'; }
 
   private async reload(): Promise<void> {
@@ -184,11 +183,9 @@ export class BinsComponent implements OnInit {
     await this.loadStock();
   }
 
-  /** The defaults carry only the id of their item, so the names of the ones the finder has not listed are read (a few at a time) and appear as they come. */
+  /** The defaults come with the name and part number of their item, so no item is read by its id to say what a default is (FND-234). */
   private async readDefaults(branch: string): Promise<void> {
-    const defaults = await firstValueFrom(this.api.defaults(branch));
-    this.defaults.set(defaults);
-    void this.finder.ensure(defaults.map((d) => d.inventoryItemId));
+    this.defaults.set(await firstValueFrom(this.api.defaults(branch)));
   }
 
   protected showBin(id: string): void { this.stockBin.set(id); void this.loadStock(); }
@@ -258,7 +255,7 @@ export class BinsComponent implements OnInit {
 
   protected async clearDefault(d: ItemBinDefaultDto): Promise<void> {
     const branch = this.branches.activeId();
-    if (!branch || !(await this.confirm.ask({ title: 'Clear the default bin?', message: `${this.itemName(d.inventoryItemId)} will no longer be pre-assigned.`, confirmLabel: 'Clear' }))) return;
+    if (!branch || !(await this.confirm.ask({ title: 'Clear the default bin?', message: `${d.itemName} will no longer be pre-assigned.`, confirmLabel: 'Clear' }))) return;
     try {
       await firstValueFrom(this.api.setDefault(d.inventoryItemId, branch, null));
       await this.readDefaults(branch);

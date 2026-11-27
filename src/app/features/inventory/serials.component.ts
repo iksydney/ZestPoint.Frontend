@@ -86,16 +86,8 @@ export class SerialsComponent implements OnInit {
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly canAct = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST));
   protected readonly canRegister = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_ITEMS_MANAGE));
-  /**
-   * The items that have serial tracking on. The server has no filter for that, so it is asked for the most it gives (500) of what fits the words typed and the box keeps the ones
-   * that track serials: a name typed in full always finds its item, and the line under the list says when not everything was looked at (FND-209).
-   */
-  protected readonly finder = itemFinder({
-    ask: () => ({ active: true }),
-    leave: (i) => !i.tracksSerials,
-    pageSize: 500,
-    cutShort: (read, total, typed) => `Only the first ${read} of the ${total} items${typed ? ' that fit' : ''} were looked at for serial tracking. Type more of the name, code or barcode to narrow it.`
-  });
+  /** The items that have serial tracking on: the server filters them (`tracksSerials=true`), so the box lists exactly the items that can be chosen, however many items the company has (FND-235). */
+  protected readonly finder = itemFinder({ ask: () => ({ active: true, tracksSerials: true }) });
   protected readonly regCount = computed(() => this.parse().length);
 
   ngOnInit(): void {

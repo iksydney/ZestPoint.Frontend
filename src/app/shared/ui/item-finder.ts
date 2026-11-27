@@ -16,7 +16,7 @@ const WAIT_MS = 250;
 
 export interface ItemFinderOptions {
   /** What is asked of the server besides the words typed (the branch whose stock is shown, only the items in use). Read at each search, so a branch that changed is used. */
-  readonly ask?: () => { readonly branchId?: string; readonly active?: boolean };
+  readonly ask?: () => { readonly branchId?: string; readonly active?: boolean; readonly tracksSerials?: boolean };
   /** How an item is listed. By default its name, with its part number under it. */
   readonly entry?: (item: InventoryItemDto) => SelectOption;
   /** Items to leave out of the list: the item itself, the ones already chosen, the ones that do not suit this box. Read each time the list is drawn. */

@@ -11,15 +11,15 @@ export const NOT_YET: Chapter = {
   roles: 'all',
   sections: [
     section('ny-intro', 'Why this list is here', [
-      p('A manual that promised things ZestPoint does not do would cost you money and trust. This chapter lists what is partly done or not done, as of 26 November 2026. The same notes appear in the chapters where they matter.')
+      p('A manual that promised things ZestPoint does not do would cost you money and trust. This chapter lists what is partly done or not done, as of 27 November 2026. The same notes appear in the chapters where they matter.')
     ]),
     section('ny-money', 'Money and the books', [
       list(
         '**Card and bank transfer are recorded, not charged.** ZestPoint talks to no bank, card machine or payment provider. The customer pays on your own card machine or by transfer, and the cashier confirms it. A refund is recorded the same way.',
-        '**Bills do not follow the rates yet.** The rates, the rate you give an item, whether its price includes the tax, a branch\'s own percentage and a branch\'s rounding are all kept, but the till still works out every bill with the company\'s default rate and its choice of whether prices include tax. The one thing it takes from an item is the Exempt rate, which leaves the item untaxed. Receipts still show one tax line, and the reports and the ledger still use one tax figure. A percentage set for a later date is kept and shown, and does not change a bill when it starts.',
+        '**Tax has limits.** Bills, receipts, the reports and the ledger follow the rates, the dates, a branch\'s own percentage, whether a price includes its tax and the branch\'s rounding of the bill\'s total. What is not there: a tax exemption for one customer, tax on a tip (a tip is never taxed), rounding of cash only (the whole total is rounded whatever the way of paying), a ledger account of its own for a rate from the **Tax Rates** screen, a fiscal printer or an electronic invoice, and a working-out of the tax you may reclaim on what you buy (the tax on purchases is recorded and reported, nothing more).',
         '**No exchange rates.** The Multi-Currency Report shows each currency as it is and does not convert one into another.',
         '**The Balance Sheet is management accounts, not audited statements.** It has one **Profit since the books began** line: there is no year-end close, no comparison with an earlier year and no tax return.',
-        '**A refund is posted whole.** It goes to **Refunds given** for the full amount, not split into the goods, the tax and the tip, so **Tax collected** and **Tips owed** do not fall when a bill is refunded.',
+        '**An old refund keeps its old posting.** A refund gives back its share of the goods, of the tax and of the tip: the goods go to **Refunds given** and off net sales, the tax off **Tax collected** rate by rate, the tip off **Tips owed**. A refund made before ZestPoint separated the tip from the goods keeps its tip in **Refunds given**, as it was posted: nothing already posted is rewritten.',
         '**A dish thrown away after it was sent stays in Cost of goods sold,** not in **Stock losses**.',
         '**Market runs and production runs are not posted to the ledger,** so **Stock** and cash on the Balance Sheet are off for a company that uses them. A cost typed by hand on an item is not posted either, so **Stock** and the **Stock Value Report** can differ for it.',
         '**No supplier invoice register.** Purchases are recorded when goods are received and payments separately.',
@@ -101,6 +101,7 @@ export const GLOSSARY: Chapter = {
         ['**Bar man method**', 'Orders sent from the table go to a bar man, who makes them and marks them ready. The setting is called **Send orders to preparation stations**.'],
         ['**Batch**', 'Something made once and sold in portions, such as a cake. Also a lot of stock with one expiry date.'],
         ['**Bell**', 'The speech-bubble button at the top, where ZestPoint tells you things.'],
+        ['**Bill rounding**', 'What rounding a bill\'s total to the nearest 0.05, 0.10, 0.50 or 1.00 added or took off. It shows as a **Rounding** line on the bill and the receipt, and the ledger keeps it in the account **Bill rounding**.'],
         ['**Bin**', 'A place stock is kept: a shelf, a cage, a cellar. A **high-security** bin needs a second person to confirm goods going in. A station can have a bin of its own.'],
         ['**Branch**', 'A place you trade from.'],
         ['**Bump**', 'Press **Bump: ready** on the kitchen display to say an order is ready.'],
@@ -120,12 +121,14 @@ export const GLOSSARY: Chapter = {
     ]),
     section('gl-n-z', 'N to Z', [
       table(['Word', 'What it means'], [
+        ['**Offline price difference**', 'When a till that had no connection took cash that does not match the total ZestPoint worked the bill out to. ZestPoint\'s total counts, all the cash is kept, and a manager clears each one on **Offline Price Differences**.'],
         ['**Par**', 'How much of an item you want ready. On the prep list it is the item\'s **Target stock**.'],
         ['**Period lock**', 'The date the books are closed through. Nothing, typed or posted by ZestPoint, can be dated on or before it. Only the owner can open it again.'],
         ['**Plan**', 'What your company\'s subscription includes. Some screens belong to a plan.'],
         ['**Portion**', 'One slice, plate or serving made from a batch.'],
         ['**Post**', 'Send a purchase order to an approver. You cannot edit it afterwards.'],
         ['**Prep list**', 'What to prepare today.'],
+        ['**Prices include tax**', 'Said on an item, or for the company in **Settings**: the price already contains the tax, so the tax is taken out of it to show and report it. When it is not, the tax is added on top.'],
         ['**Production**', 'Recording a batch the kitchen made.'],
         ['**Rate (tax)**', 'A name and a percentage, such as VAT 7.5%. A percentage changes from a date you choose, and the old one stays in the history. Rates are kept on **Tax Rates**.'],
         ['**Recipe**', 'What one sale of a dish uses from stock.'],
@@ -133,6 +136,7 @@ export const GLOSSARY: Chapter = {
         ['**Right**', 'One thing a role may do, such as taking payment. A role is a set of rights.'],
         ['**Role**', 'A named set of rights given to people, such as Cashier.'],
         ['**Rounding**', 'How a branch rounds tax (on the whole bill or on each line) and the bill\'s total (to the nearest 0.05, 0.10, 0.50 or 1.00). It is set for each branch on **Branches**.'],
+        ['**Sales Tax Report**', 'The tax on the sales of a period, rate by rate, with the tax that refunds gave back. It is under **Sell**, **Reports**.'],
         ['**Second key**', 'A second person\'s confirmation before goods in a secure bin count as stock.'],
         ['**Server**', 'The computer that runs ZestPoint for everyone. The website and the phone app talk to it, and it decides prices, totals and who may do what.'],
         ['**Shift**', 'One person\'s working period at a till, from a counted float to a counted drawer. Everyone who sells or takes orders starts one when they open the Point of Sale.'],
@@ -166,7 +170,7 @@ export const FAQ: Chapter = {
     ]),
     section('faq-tax', 'How do I charge a different tax on one item?', [
       p('Add the rate on **Admin**, **Set-up**, **Tax Rates**, then open the item\'s stock card and choose it in **Tax rate**. For an item whose price already includes its tax, say yes under **Prices include tax**.'),
-      notYet('Today the till still works out every bill with the company\'s default rate, except that an item with the Exempt rate is left untaxed. See **What ZestPoint does not do yet**.')
+      p('From the next item added to a bill, the till charges that item at its rate and the bill, the receipt and the **Sales Tax Report** show the tax rate by rate. Items already on a bill keep the rate they were added at. To charge no tax at all on an item, give it **Exempt**; to charge a rate of 0% that you report apart from exempt goods, make a rate at 0%. The limits are in **What ZestPoint does not do yet**.')
     ]),
     section('faq-card', 'A customer paid by card. Did ZestPoint charge it?', [
       p('No. ZestPoint records that the customer paid. The money moves on your own card machine or by bank transfer, and the cashier confirms it. Check it against your card machine or bank statement.')

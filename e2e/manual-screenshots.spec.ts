@@ -1,9 +1,12 @@
 import { Page, expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { screenshotIds } from '../src/app/features/help/manual.content';
 import { choose, registerViaUi, setCompanyTax } from './helpers';
+import { makeBill, takeCashOffline } from './price-difference-helpers';
+import { api } from './till-tax-helpers';
 
 /**
  * Takes the pictures the manual shows, from the real application with demonstration data: a lounge that cooks, in the light theme, at 1280 x 800.
@@ -634,6 +637,33 @@ test.describe('The manual\'s pictures', () => {
     });
     await shoot(page, 'receipt-tax', async () => { await expect(page.getByTestId('receipt-tax-summary')).toBeVisible(); });
     await stage('closing the receipt', async () => { await page.keyboard.press('Escape'); });
+
+    // ---- The Sales Tax Report (with a part refund in it), and Offline Price Differences (an excess and a shortfall an offline till left) ---------------------------------------
+    await stage('a part refund of the corporate lunch', async () => {
+      await page.goto('/app/dashboard');
+      const found = (await api(page, 'GET', `/api/v1/orders?search=${encodeURIComponent('Corporate lunch')}&pageSize=20`)).body.result.items as { id: string; label: string | null }[];
+      const bill = (await api(page, 'GET', `/api/v1/orders/${found.find((o) => o.label === 'Corporate lunch')!.id}`)).body.result as { id: string; payments: { id: string }[] };
+      const refund = await api(page, 'POST', `/api/v1/orders/${bill.id}/payments/${bill.payments[0]!.id}/refunds/authorised`, { amount: 2500, reason: 'A dish came back cold', idempotencyKey: randomUUID() });
+      if (refund.status >= 300) throw new Error(`the refund was refused: ${JSON.stringify(refund.body).slice(0, 200)}`);
+    });
+    await shoot(page, 'sales-tax-report', async () => {
+      await page.goto('/app/pos/reports/sales-tax');
+      await expect(page.getByTestId('report-table')).toBeVisible();
+      await expect(page.getByTestId('report-summary')).toBeVisible();
+      await page.getByTestId('report-summary').evaluate((el) => el.scrollIntoView({ block: 'start' }));   // the headline figures and the table, not the filters
+    });
+    await stage('two bills an offline till took the wrong cash for', async () => {
+      const excess = await makeBill(page, 'Table 6 lunch', [['Bottled water', 3]]);
+      const short = await makeBill(page, 'Table 9 dinner', [['Bottled water', 2]]);
+      await takeCashOffline(page, excess, 1550, 1550);   // the server works the bill out to 1,500.00 (3 x 500.00 at 0%): 50.00 more was taken
+      await takeCashOffline(page, short, 900, 900);      // 1,000.00: 100.00 less was taken
+    });
+    await shoot(page, 'price-differences', async () => {
+      await page.goto('/app/pos/reports/price-differences');
+      await expect(page.getByTestId('report-table')).toBeVisible();
+      await expect(page.locator('[data-testid="pd-clear"]').first()).toBeVisible();
+      await page.getByTestId('report-summary').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    });
 
     await shoot(page, 'dashboard', async () => { await page.goto('/app/dashboard'); await expect(page.getByTestId('main-nav')).toBeVisible(); });
 

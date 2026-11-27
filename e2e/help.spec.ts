@@ -113,6 +113,8 @@ const TOUR_IN_MANUAL: Readonly<Record<string, { readonly section: string; readon
   'pos.printers': { section: 'fd-stations', screen: 'Printers' },
   'pos.taxrates': { section: 'fd-tax', screen: 'Tax Rates' },
   'pos.sales': { section: 'cashier-receipt', screen: 'My Sales' },
+  'pos.report.tax': { section: 'acc-sales-tax', screen: 'Sales Tax Report' },
+  'pos.report.pricediffs': { section: 'owner-price-differences', screen: 'Offline Price Differences' },
   'pos.tips': { section: 'owner-money', screen: 'Tips' },
   'pos.laybys': { section: 'cashier-points-cards', screen: 'Laybys' },
   'stock.consignment': { section: 'sk-consignment', screen: 'Consignment Out' },

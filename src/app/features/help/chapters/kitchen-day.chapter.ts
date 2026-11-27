@@ -111,7 +111,7 @@ export const KITCHEN_DAY: Chapter = {
       notYet('ZestPoint warns about stock that is expiring but **does not write it off**. Expired stock stays on the count until a person writes it off as an adjustment, with the reason **Expired stock**. This is the owner\'s choice.')
     ]),
     section('kd-cost', 'Food cost and setting prices', [
-      p('**Kitchen**, **Food Cost** shows what each dish costs against its price. The cost of one portion comes from what its ingredients cost, allowing for what is lost in trimming. The **food cost %** is that cost against the price **without** tax, and shows red when it is above what you want.'),
+      p('**Kitchen**, **Food Cost** shows what each dish costs against its price. The cost of one portion comes from what its ingredients cost, allowing for what is lost in trimming. The **food cost %** is that cost against the price **without** tax, and shows red when it is above what you want. Each dish is taken at the tax rate and the way of pricing on its own stock card (the company\'s default where the card says nothing), so a dish at a reduced rate and a dish that is exempt are each costed against their own price without tax.'),
       steps(
         'Type the food cost you aim for, for example 30, and press **Work it out**. Each dish now shows the price that would reach it. The screen keeps your figure in this browser, for you and your company, so it is there the next time you open it (it starts at 30).',
         'Look at the two costs side by side. **Cost (average)** is what the stock is valued at. **Cost (last bought)** shows a price rise early.',

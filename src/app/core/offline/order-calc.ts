@@ -29,6 +29,9 @@ export const sum2 = (...amounts: number[]): number => money(amounts.reduce((tota
 /** `percent` of `amount`, to the cent, exactly. */
 export const percentOf2 = (amount: number, percent: number): number => money(div(mul(dec(amount), dec(percent)), dec(100)));
 
+/** `amount` divided by `by`, to two decimals, exactly (money into points at what a point is worth). Nothing for a `by` of 0 or less: 0. */
+export const over2 = (amount: number, by: number): number => (sign(dec(by)) > 0 ? money(div(dec(amount), dec(by))) : 0);
+
 /**
  * One bill line as the tax maths takes it: the rate it was added with (none for a line from before rates), the shares of a package by rate when it has them, and, for an old mixed package,
  * the three shares of its price that follow other rules (each share says what it is; the shares by rate win when both are there).

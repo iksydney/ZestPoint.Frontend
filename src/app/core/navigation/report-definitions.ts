@@ -24,7 +24,8 @@ export interface ReportDefinition {
   readonly flag?: { readonly label: string; readonly options: readonly FilterOption[] };
   readonly amount?: boolean;
   readonly search?: string;
-  readonly status?: { readonly label: string; readonly options: readonly FilterOption[] };
+  /** `default` is what is asked for when the person has chosen nothing (it is also the entry shown as chosen); without it the first entry is, and it asks for nothing. */
+  readonly status?: { readonly label: string; readonly options: readonly FilterOption[]; readonly default?: string };
   readonly view?: { readonly label: string; readonly options: readonly FilterOption[]; readonly default: string };
   readonly compare?: boolean;
   readonly warningDays?: { readonly label: string; readonly default: number };
@@ -36,6 +37,12 @@ export interface ReportDefinition {
   readonly itemIdColumn?: string;
   /** Rows can be ticked (the re-order report) so the page can offer an action on the selection. */
   readonly selectable?: boolean;
+  /** Columns whose empty cell means "not recorded", not "nothing": the cell says so in words (the Sales Tax Report for a bill from before tax by rate was kept). */
+  readonly notRecorded?: readonly string[];
+  /** How many decimals a percent column shows at most (1 unless said): a tax rate may have four. */
+  readonly percentDecimals?: number;
+  /** Columns left out of the table while the status named is the one on show (an open list has nothing in the columns of a cleared one); the Columns menu still lists them, and ticking one shows it. */
+  readonly hideWhen?: { readonly status: string; readonly columns: readonly string[] };
 }
 
 const opts = (...pairs: [string, string][]): readonly FilterOption[] => pairs.map(([value, label]) => ({ value, label }));
@@ -71,6 +78,21 @@ export const REPORTS = {
   },
   /** Head office: every branch the person may see side by side for a period. The server adds each branch up and applies the person's own branches first. */
   headOffice: { path: 'head-office/overview', period: 'range' },
+  /**
+   * The tax of the sales by rate and the percentage each bill recorded, with what refunds gave back. The first column of the three other views (branch, day, month) comes in the answer.
+   * A bill from before tax by rate was kept has no net or gross: those cells read "not recorded", and the Basis column says why.
+   */
+  salesTax: {
+    path: 'pos/reports/sales-tax', period: 'range', branch: true, notRecorded: ['net', 'gross'], percentDecimals: 4,
+    view: { label: 'Show', default: 'rate', options: opts(['rate', 'By rate'], ['branch', 'By branch and rate'], ['day', 'By business day and rate'], ['month', 'By month and rate']) }
+  },
+  /** Where an offline till's cash differed from the server's total: every open item is listed whatever its date (a job does not stop being one after thirty days). */
+  priceDifferences: {
+    path: 'pos/reports/price-differences', period: 'range', branch: true, staff: 'Taken by', search: 'Bill number, who took it or the reason',
+    status: { label: 'Show', default: 'open', options: opts(['open', 'Open: every one still waiting, whatever its date'], ['cleared', 'Cleared, in the dates']) },
+    hideWhen: { status: 'open', columns: ['how', 'clearedBy', 'clearedAt', 'reason'] },
+    view: { label: 'Kind', default: '', options: opts(['', 'Both kinds'], ['owedback', 'Owed back to the customer'], ['shortfall', 'Short: still to collect']) }
+  },
   /** Every voided item with who asked and who authorised it. Read by people who may authorise voids. */
   voidHistory: { path: 'pos/reports/void-history', period: 'range', branch: true, staff: 'Asked or authorised by', search: 'Item or reason' },
   /** A person's own sales: the bills they served or took a payment on. The server shows nobody else's without the right to. */

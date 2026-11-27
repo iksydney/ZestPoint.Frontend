@@ -152,7 +152,7 @@ export const ACCOUNTANT: Chapter = {
     section('acc-ledger', 'The ledger: posted for you, and typed by you', [
       p('Most of the ledger is kept for you. Every sale, payment, refund, delivery, stock movement and supplier payment posts its own balanced entry, from what was recorded, and ZestPoint does this by itself every few minutes. **Finance**, **Chart of Accounts** shows each account and what it holds today, and how far posting has got; **Statement** beside an account shows every movement on it. **Trial Balance**, **Profit and Loss**, **Balance Sheet**, **Account Statement** and **Ledger Journal** are under **Finance**, **Reports**. What only you know, such as the cash and bank balances you started with, the rent you paid or a tax payment, you type yourself on **Ledger Entries**.'),
       table(['What happened', 'What posts'], [
-        ['A bill is paid or refunded', 'Customer bills and the way it was paid; sales per account; tax collected; tips owed to staff; discounts given; refunds given'],
+        ['A bill is paid or refunded', 'Customer bills and the way it was paid; sales per account; tax collected; tips owed to staff; discounts given; what rounding the bill\'s total added or took off (**Bill rounding**); refunds given (the goods), with the tax a refund gave back taken off tax collected and its tip off tips owed'],
         ['A payment is taken', 'Cash on hand, card takings or transfer takings, against customer bills'],
         ['Goods are received', 'Stock (at what was paid, after discount, without tax), tax on purchases, and suppliers owed'],
         ['Stock is sold', 'Cost of goods sold against stock, at the cost recorded at the time'],
@@ -174,7 +174,7 @@ export const ACCOUNTANT: Chapter = {
         ['**Opening balances**', 'What the books held on the day you start: cash, bank, loans and other plain accounts', 'Each thing the company has is a debit, each debt a credit, and the difference goes to **Opening balances**'],
         ['**Bank deposit**', 'Cash, card takings or transfer takings taken to the bank, with the bank\'s fee if it kept one', 'The bank receives the amount less the fee, **Bank and card charges** takes the fee, and the cash or takings account gives up the whole amount'],
         ['**Pay out tips**', 'Tips paid to a staff member', 'Nothing typed into the ledger: it is the Tips register\'s own payout (see below)'],
-        ['**Pay tax**', 'A tax payment you have already made', '**Tax collected** falls by the amount settled, **Tax on purchases** falls by the amount claimed back, and cash or the bank pays the difference. ZestPoint pays nothing'],
+        ['**Pay tax**', 'A tax payment you have already made', '**Tax collected** falls by the amount settled (or the account a rate keeps its tax in, which you choose under **Tax settled from** when a rate has one), **Tax on purchases** falls by the amount claimed back, and cash or the bank pays the difference. ZestPoint pays nothing'],
         ['**Expense**', 'Rent, wages, utilities and the like, paid from cash or the bank, with the tax on it if there was any', 'The running-cost account and **Tax on purchases** rise, and cash or the bank falls by both'],
         ['**Journal**', 'Any entry you can write as debits and credits', 'Exactly the lines you type, which must balance to the cent']
       ]),
@@ -185,7 +185,7 @@ export const ACCOUNTANT: Chapter = {
         '**A branch, or the whole company.** An entry for the whole company needs access to every branch; someone who works at some branches chooses one of theirs.',
         '**Some forms warn you before they post:** banking more than the account holds that day, settling more tax than is owed, giving an opening balance to an account that already has entries, or paying an expense in cash (a shift\'s drawer count does not know about it). Read the note, and press **Post anyway** if it is right.',
         '**Sent twice, posted once.** If the connection drops as you press the button, press it again: ZestPoint recognises the same entry and says **That entry was already posted.**',
-        '**Some accounts cannot be typed into.** Stock, Customer bills, Suppliers owed, Tips owed, Gift cards, goods out on consignment, Drawer cash in and out and Rounding are kept by their own screens (and so is any account an item or stock group uses for its stock), so an entry on them is refused with a note on where to change it. The refusal appears under the line that chose the account.',
+        '**Some accounts cannot be typed into.** Stock, Customer bills, Suppliers owed, Tips owed, Gift cards, goods out on consignment, Drawer cash in and out, Rounding and Bill rounding are kept by their own screens (and so is any account an item or stock group uses for its stock), so an entry on them is refused with a note on where to change it. The refusal appears under the line that chose the account.',
         '**A journal must balance exactly.** Each line is a debit or a credit, never both, with at most two decimals; no account can be on both sides; at most 50 lines. The window shows the debits, the credits and the difference as you type, and ZestPoint refuses an entry that does not balance and says by how much.'
       ),
       p('**Pay out tips** is a shortcut to the **Tips** screen\'s own payout, for a person who holds both the right to post ledger entries and the right to manage tips. It is the same payout with the same limits: nobody can be paid more than they are holding. It does not appear in the list of entries typed by hand, because ZestPoint posts it to the ledger by itself from the Tips register, like any other tips payout; look for it in **Ledger Journal**. A donation is recorded on the **Tips** screen.'),
@@ -226,6 +226,24 @@ export const ACCOUNTANT: Chapter = {
       p('**Ledger Journal** has two columns for entries a person typed, **By** and **Why**, and names where every entry came from in words (**Sale**, **Payment**, **Stock movement**, **Expense (typed)** and so on).'),
       shot('ledger-balance', 'The Balance Sheet: assets, liabilities and equity on one day, with the note that they are management accounts.', 'The Balance Sheet report showing total assets, total liabilities, equity with the profit so far and whether the two sides are in balance, a table of accounts in three sections, and notes saying these are management accounts and not audited statements.')
     ]),
+    section('acc-sales-tax', 'Tax: the Sales Tax Report, tax by rate and Bill rounding', [
+      p('ZestPoint works the tax out for each item at the rate on its stock card (see **Your first day**, **Tax rates**), so the books can show it rate by rate. The **Sales Tax Report** is under **Sell**, **Reports**, for the people who may read the **Summary Income Report**. Choose the dates, a branch if you like, and **Show**: **By rate**, **By branch and rate**, **By business day and rate** or **By month and rate**.'),
+      table(['Column', 'What it holds'], [
+        ['**Rate** and **Percent**', 'A rate and the percentage the bills recorded when they were sold. If a rate\'s percentage changed in the period you see one row for each percentage, and nothing is worked out again at today\'s rate. A branch\'s own percentage is its own row, and **Exempt** and a rate of 0% are rows of their own.'],
+        ['**Net sales**, **Tax charged**, **Gross sales**', 'What was sold before tax, the tax on it and the two together. Where prices include the tax it is taken out of the price; where they do not, it is added. Net plus tax is gross on every row.'],
+        ['**Tax refunded**, **Net tax**', 'The tax that refunds made in the period gave back (by the date of the refund, whichever sale it was on), and the tax charged less that: what the ledger\'s tax accounts hold for the period.'],
+        ['**Basis**', 'Empty for a bill whose tax was kept by rate. For an older bill it says that only the tax is known.']
+      ]),
+      list(
+        '**Tax charged is the same figure as on the Summary Income Report,** for the same dates and branch. A **Total** row adds the columns up, and the notes under the report say how it is read.',
+        '**Bills closed before ZestPoint kept the tax by rate** have no net or gross to show. They are listed under the one rate they were charged at, with the tax only: **Net sales** and **Gross sales** read **not recorded**, and the Basis column says so. Refunds made before then have no tax by rate either, and a note names how many.',
+        '**A refund** gives back its share of each rate\'s tax in the proportions of the whole bill (items, tax, rounding and tip), and the refund that gives the last of the money back takes whatever tax is left.',
+        '**Export CSV** makes a file a spreadsheet opens, if your role may export. It is recorded in the activity log.'
+      ),
+      p('The **Summary Income Report** has a line **Bill rounding** (and, branch by branch, a column of that name) when a branch has rounded some bill\'s total in the period: what rounding added, or below zero took off. It is not part of sales.'),
+      p('In the ledger, a sale credits its tax to **Tax collected**. A bill that holds tax inside its prices has that tax taken out of the sales of just those items, to the cent. What rounding a bill\'s total added or took off is posted to **Bill rounding**, a running-cost account kept by the till: a gain shows as a minus. A refund takes the tax it gave back off **Tax collected** rate by rate, its tip off **Tips owed**, and only the goods go to **Refunds given**. An older bill is posted as it always was. **Ledger Journal** and **Account Statement** show all of it.'),
+      shot('sales-tax-report', 'The Sales Tax Report: each rate with its net sales, tax charged, gross sales, tax refunded and net tax.', 'The Sales Tax Report listing the standard rate, a zero rate and the exempt rate with their percentages, net sales, tax charged, gross sales, tax refunded and net tax, a totals row, the three headline figures above the table and the notes below it.')
+    ]),
     section('acc-suppliers', 'Paying suppliers', [
       steps(
         'Open **Purchasing**, **Supplier Payments**. It shows what you owe each supplier: the **Goods received**, what you have **Paid**, the **Credit notes** and what is **Owed**, which is the goods received less what you paid and less the credit notes.',
@@ -238,6 +256,8 @@ export const ACCOUNTANT: Chapter = {
     section('acc-reports', 'Reports to check each month', [
       table(['Check', 'Report', 'Where'], [
         ['Sales, discounts, tax, tips and payments', '**Summary Income Report**, **Payments History**', '**Sell**, **Reports**'],
+        ['The tax you charged, rate by rate, and what refunds gave back', '**Sales Tax Report**', '**Sell**, **Reports**'],
+        ['Cash an offline till took that does not match ZestPoint\'s total, and what is still open', '**Offline Price Differences**', '**Sell**, **Reports**'],
         ['Every void, and who authorised it', '**Void History Report**', '**Sell**, **Reports**'],
         ['Tips held and paid out', '**Tips Report**', '**Sell**, **Reports**'],
         ['What the stock is worth', '**Stock Value Report**, **Cost Prices Report**', '**Stock**, **Reports**'],
@@ -252,10 +272,10 @@ export const ACCOUNTANT: Chapter = {
       p('Reports can be exported to a file (a CSV that a spreadsheet opens) and printed, if your role allows it. Export is recorded in the activity log.')
     ]),
     section('acc-limits', 'What to know about the figures', [
-      notYet('Tax is kept as a list of rates on **Tax Rates**, but **bills, receipts, the reports and the ledger do not follow them yet**: the till works out every bill with the company\'s default rate, and the reports and the ledger use one tax figure. Only an item with the Exempt rate is left untaxed. See **Your first day**, **Tax rates**.'),
+      notYet('Tax is posted to **Tax collected** for every rate: a rate cannot yet be tied to an account of its own from **Tax Rates**. ZestPoint records the tax paid on purchases (**Tax on purchases**, the **Purchases Tax Report**) but does not work out what you may reclaim, and there is no exemption for one customer, no tax on a tip and no fiscal printer or electronic invoice. Whether a figure is the one your tax office wants is for your accountant.'),
       notYet('The **Multi-Currency Report** shows sales and payments in each currency and uses no exchange rates: it does not convert one currency into another.'),
       notYet('The **Balance Sheet** is management accounts, not audited statements. It has one **Profit since the books began** line: ZestPoint does not close a year, compare with an earlier year, write notes or work out a tax return.'),
-      notYet('A refund is posted to **Refunds given** for the whole amount. It is not yet split into the goods, the tax and the tip, so **Tax collected** and **Tips owed** do not fall when a bill is refunded.'),
+      notYet('A refund made before ZestPoint separated the tip from the goods keeps its tip in **Refunds given**, as it was posted: nothing already posted is rewritten. From then on a refund\'s goods go to **Refunds given**, its tax comes off **Tax collected** rate by rate and its tip comes off **Tips owed**.'),
       notYet('A dish or drink that was made and then voided as thrown away stays in **Cost of goods sold**. It is not yet moved to **Stock losses**.'),
       notYet('The goods and cash of a market run, and the ingredients and portions of a production run, are not posted to the ledger yet, so **Stock** and cash on the Balance Sheet are off for a company that uses them.'),
       notYet('Changing an item\'s average cost by hand is not posted to the ledger yet, so the **Stock** account and the **Stock Value Report** can differ for that item.'),
