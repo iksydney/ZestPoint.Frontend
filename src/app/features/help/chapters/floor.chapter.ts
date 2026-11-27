@@ -42,6 +42,7 @@ export const CASHIER: Chapter = {
         'Add a **tip** first if the customer leaves one. It belongs to whoever served the bill.'
       ),
       tip('To take only part of the bill now, type a smaller **Amount**. **Cash handed over** follows the amount, so the change shown is only what is really owed, and the rest stays on the bill for the next payment.'),
+      p('The **Amount** can be at most what the bill still needs, with the tip if you typed one. While you have a connection, a bigger amount is refused where you type it ("That is more than the bill\'s balance") and **Confirm** stays off. To give change, leave the **Amount** as it is and type the larger sum under **Cash handed over**. Without a connection the amount is taken as you typed it: see **Cash taken without a connection** below.'),
       careful('**Card and transfer are recorded, not charged.** The customer pays on your own card machine or by bank transfer. You press confirm only once the money has been paid, and you may type a reference such as the slip number. ZestPoint checks nothing with a bank.'),
       tip('On the phone, the pay screen has the way of paying at the top, under **Still to pay**: the **Discount** button (if you may give discounts), the tip, how it is paid, the amount and the cash handed over. The customer, the items and the totals are below it, and **Take payment** stays at the bottom.'),
       tip('On the phone, **Split evenly** on the pay screen lets you choose how many people share what is left. The phone shows each share (the server works them out; the first shares carry the odd cents). Pick a share to put its amount in the payment box, take it, then do the next. It needs a signal.'),
@@ -58,8 +59,32 @@ export const CASHIER: Chapter = {
       ]),
       p('A supervisor or an administrator can allow payment before the bar is ready: press **Take payment anyway (supervisor)** and they type their staff code and PIN. The record names them.')
     ]),
+    section('cashier-tax', 'Tax and rounding on the bill', [
+      p('Each item is taxed at the rate on its stock card (**Tax rate**), and whether its price already includes the tax is set there too (**Prices include tax**). An item with no rate of its own follows your default rate. So one bill can hold items at several rates, some with the tax in the price and some with it added on top.'),
+      list(
+        '**A bill with one rate** shows a single **Tax** line with the rate\'s name and percentage.',
+        '**A bill with more than one rate** shows **the tax by rate**: for each rate the net (before tax), the tax and the gross, then the totals. The same table is above the payment boxes when you press **Pay**.',
+        '**On the item\'s row,** **no tax** means the item is Exempt, or at a rate of 0% that is not your default one. Another rate that is not your default one is named on the row, for example "Reduced 5%". An item at your default rate carries no mark.',
+        '**A Rounding line** appears when your branch rounds the bill\'s total (to the nearest 0.05, 0.10, 0.50 or 1.00; the rule is set for each branch on **Branches**). It shows what was added or taken off. The tip comes after the rounding and is never rounded.'
+      ),
+      p('Without a connection the till works all this out itself, from the prices, rates and the branch\'s rounding rule it last read. When the bill reaches the server, the server works it out again and its figures replace the till\'s, so the bill can change by a few cents. A rate that changes on a date is applied by the till\'s own clock while it is offline, so a till whose clock is wrong can show a different total until the server answers.'),
+      shot('pos-till-tax', 'The till with a bill that has three rates: the tax by rate, and a Rounding line.', 'The bill on the till with its items, a table of the tax by rate with the net, the tax and the gross of each rate and the totals, a Rounding line, the total and the balance.'),
+      careful('The tax on a bill is worked out by ZestPoint from the rates; nobody types a tax at the till. Each item keeps the rate it was added at: changing a rate afterwards does not change items that are already on a bill.')
+    ]),
+    section('cashier-offline-cash', 'Cash taken without a connection', [
+      p('Cash can be taken when the till is offline; it is recorded on the device and sent when the connection returns. The server then works the bill out again, and **its total is the one that counts**. If the cash you took does not match it, ZestPoint keeps all of the cash and never loses the sale:'),
+      list(
+        '**You took more than the server\'s total.** The bill is closed at the server\'s total and the part above it is recorded as **owed back to the customer**.',
+        '**You took less.** The bill stays part paid, with the rest still to collect.'
+      ),
+      p('Either way a yellow message appears at the top of the screen, whatever screen you are on, for example "The server works this bill out as 117.50; 200.00 was taken. A manager has been told." It stays until you press **I have read this**. The bill shows the same words under its totals while the difference is still open. The managers of the branch are told with a notice in the bell and a notification on their phones.'),
+      p('The till tells the server what it showed as the bill\'s total when the cash was taken, so that a total that was too low is recognised as a mistake and not taken for a part payment.'),
+      notYet('The screen where a manager settles these differences, by paying the customer back or by forgiving a shortfall, is not built yet.')
+    ]),
     section('cashier-receipt', 'The receipt', [
-      p('After payment, press **Receipt**. It shows the lines, discounts, tax, tip, how it was paid, the change and any points earned. You can print it, or send it to the customer by WhatsApp, e-mail, SMS, your device\'s share options, a QR code the customer scans, or as a picture to download. The customer\'s copy is a web page that opens from its link without signing in.'),
+      p('After payment, press **Receipt**. It shows the lines, discounts, the tax by rate (the net, the tax and the gross of each rate, then the totals), any **Rounding**, the tip, how it was paid, the change and any points earned. You can print it, or send it to the customer by WhatsApp, e-mail, SMS, your device\'s share options, a QR code the customer scans, or as a picture to download. The customer\'s copy is a web page that opens from its link without signing in.'),
+      p('A receipt that was issued before tax rates shows its one tax line, as it always did. A company whose rates are all 0%, with nothing exempt, has no tax lines on its receipts.'),
+      shot('receipt-tax', 'A receipt with the tax by rate and a Rounding line.', 'A receipt listing the items, a tax summary table with the net, the tax and the gross of each rate, a Rounding line, the total and how it was paid.'),
       p('To find a receipt again, open **Sell**, **My Sales**: every bill you served or took payment on, today\'s first. **Receipt** on a row opens it. Printing a receipt again is recorded.')
     ]),
     section('cashier-points-cards', 'Points, gift cards and laybys', [
@@ -93,6 +118,7 @@ export const CASHIER: Chapter = {
         ['**Points**', 'The points go back to the customer. Points the customer earned on the bill are taken back in proportion to any other money refunded.'],
         ['**Gift card**', 'The money goes back onto the gift card. The window also offers **Pay it out in cash instead of back onto the card**; for a card that has been cancelled or has expired it is the only way.']
       ]),
+      p('When there was tax on the bill, the window also says how much of what was given back was **tax**, rate by rate, after the refund is recorded. ZestPoint works the share out in the same proportions as the bill, and the refund that gives the last of the money back takes whatever tax is left, so the tax given back never adds up to more than the bill held.'),
       p('A refund can be found afterwards in four places: on the bill (the payment says how much of it was refunded, and in **My Sales** the bill reads **Paid, part refunded** until every payment has been given back, after which it no longer appears in **My Sales**), on **Payments History** (the amount refunded beside the payment), on **Start / End of Day** (cash refunds come off the cash expected in the drawer), and in the **Activity log** on **Staff**, under the kind **Refunds**: who asked, who approved it, how much and why.'),
       careful('A refund gives money back and nothing else. It does **not** put the goods back in stock: if they come back, add them back on **Stock Qty Adjustments**. The receipt is not changed either: it is the record of the sale, and it does not list refunds.'),
       notYet('A refund cannot be made without a connection: the server records it and checks who approves it, so nothing is queued. A bill that sold a **gift card** cannot be refunded here (a manager cancels the card and issues a new one on **Gift Cards**). A cash refund made while no shift is running is counted in no drawer: the server does not insist on a shift for a refund.')

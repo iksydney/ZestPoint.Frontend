@@ -108,3 +108,59 @@ export interface BranchRoundingDto {
 }
 
 export const STANDARD_BRANCH_ROUNDING: BranchRoundingDto = { taxBasis: 'PerBill', taxMode: 'HalfUp', totalUnit: 0.01, totalMode: 'HalfUp' };
+
+/**
+ * One rate's row in a bill's tax summary (a bill's own and the receipt's): what the lines at the rate came to before tax, the tax on them, and the two added up. A rate whose prices include
+ * the tax and the same rate on an item whose prices do not are one row. Net plus tax is gross on every row. Mirrors the backend's `TaxSummaryRowDto`.
+ */
+export interface TaxSummaryRowDto {
+  /** Null for tax at a bill's own old rate (a bill from before rates). */
+  readonly rateId: string | null;
+  readonly name: string;
+  /** The percentage the lines were taxed at; 0 for Exempt. */
+  readonly percent: number;
+  readonly isExempt: boolean;
+  readonly net: number;
+  readonly tax: number;
+  readonly gross: number;
+}
+
+/** The tax the refunds of a bill have given back in one rate. Mirrors the backend's `RefundTaxRowDto`. */
+export interface RefundTaxRowDto {
+  readonly rateId: string | null;
+  readonly name: string;
+  readonly percent: number;
+  readonly tax: number;
+}
+
+/** One share of a package's price that is taxed at one rate and mode (per one package). Mirrors the backend's `PackageTaxPartDto`. */
+export interface PackageTaxPartDto {
+  readonly rateId: string | null;
+  readonly name: string;
+  readonly percent: number;
+  readonly inclusive: boolean;
+  readonly isExempt: boolean;
+  readonly amount: number;
+  /** No discount may come off this share. */
+  readonly noDiscount: boolean;
+}
+
+/**
+ * Where an offline cash payment differed from what the server worked the bill out to (backend section 70): an excess owed back to the customer, or a shortfall left as the bill's balance.
+ * Mirrors the backend's `PriceDifferenceDto`.
+ */
+export interface PriceDifferenceDto {
+  readonly id: string;
+  readonly paymentId: string;
+  readonly kind: 'OwedBack' | 'Shortfall';
+  readonly amount: number;
+  readonly tillTotal: number | null;
+  readonly serverTotal: number;
+  readonly taken: number;
+  readonly recordedAtUtc: string;
+  readonly status: 'Open' | 'Cleared';
+  readonly clearedHow: 'PaidBack' | 'WrittenOff' | 'Collected' | null;
+  readonly clearedAtUtc: string | null;
+  readonly clearedByName: string | null;
+  readonly clearedReason: string | null;
+}

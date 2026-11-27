@@ -1,12 +1,17 @@
 import type { LocalOrder, OrderLineDto } from '../models/ops.model';
-import { STANDARD_ROUNDING, ZERO, add, calculateOrder, cmp, dec, div, fromCents, max, min, mul, num, sign, sub, toCents } from '../tax-math';
+import type { TaxSummaryRowDto } from '../models/tax.model';
+import { ZERO, add, calculateOrder, cmp, dec, div, fromCents, max, min, mul, num, sign, sub, toCents } from '../tax-math';
 import type { Exact, LineInput, TaxContext } from '../tax-math';
+import { linePartsOf, roundingRuleOf, treatmentOf } from './till-tax';
 
 /**
  * Local mirror of the server's OrderCalculator (ZestPoint.Service/Domain/OrderCalculator.cs). It exists ONLY so the POS can show
  * totals while offline; the server recomputes everything when the order syncs and its figures replace these.
  * Rounding: two decimals, half away from zero, once per figure. Every figure is worked out in exact arithmetic by `core/tax-math.ts` (constitution Hard stop 7: no floating
  * point for money); the numbers the screens hold are read as the decimals they print as, and handed back as the numbers those decimals print as.
+ * A line is taxed at the rate it was added with (`line.tax`, copied from the catalogue; a line from before rates has none and takes the bill's own old rate), a package that has shares
+ * by rate carries them as `package.parts`, and the bill is rounded by the rule it was opened under (`order.rounding`; the standard rule when it has none): the same inputs as the server's
+ * `OrderCalculator`, so the figures are estimates that the server's own replace when the bill syncs.
  */
 
 /** A whole number of cents as the number a screen holds. */
@@ -24,29 +29,39 @@ export const sum2 = (...amounts: number[]): number => money(amounts.reduce((tota
 /** `percent` of `amount`, to the cent, exactly. */
 export const percentOf2 = (amount: number, percent: number): number => money(div(mul(dec(amount), dec(percent)), dec(100)));
 
-/** One bill line as the tax maths takes it. A mixed package keeps the three shares of its price that follow other rules (the old kind of package: each share says what it is). */
+/**
+ * One bill line as the tax maths takes it: the rate it was added with (none for a line from before rates), the shares of a package by rate when it has them, and, for an old mixed package,
+ * the three shares of its price that follow other rules (each share says what it is; the shares by rate win when both are there).
+ */
 function lineInputOf(l: OrderLineDto): LineInput {
   const p = l.package;
   return {
     unitPrice: l.unitPrice, modifierPerUnit: l.modifierTotal, quantity: l.quantity, discount: l.discountAmount,
     taxExempt: l.taxExempt ?? false, noOrderDiscount: l.blockDiscount ?? false,
-    split: p?.mixed ? { exempt: p.splitExempt, noDiscount: p.splitNoDiscount, exemptNoDiscount: p.splitExemptNoDiscount } : null
+    split: p?.mixed ? { exempt: p.splitExempt, noDiscount: p.splitNoDiscount, exemptNoDiscount: p.splitExemptNoDiscount } : null,
+    tax: l.tax ? treatmentOf(l.tax) : null, parts: linePartsOf(p?.parts)
   };
 }
 
+/** The bill's tax by rate as the screens hold it (whole cents, the percentage as the number it prints as). */
+const summaryOf = (rows: ReturnType<typeof calculateOrder>['summary']): TaxSummaryRowDto[] =>
+  rows.map((r) => ({ rateId: r.rateId, name: r.name, percent: num(r.percent), isExempt: r.isExempt, net: money(r.net), tax: money(r.tax), gross: money(r.gross) }));
+
 export function recalculate(order: LocalOrder): LocalOrder {
-  // One rate and one mode for the whole bill, the standard rounding rule, the line's own tick for what is exempt: how the till has always worked.
-  const context: TaxContext = { defaultName: order.taxName, defaultPercent: order.taxRatePercent, defaultInclusive: order.taxInclusive, rule: STANDARD_ROUNDING };
+  // The bill's own old rate and mode are what a line from before rates is taxed at; a line with its own rate takes that. The rule is the branch's, as it was when the bill was opened.
+  const context: TaxContext = { defaultName: order.taxName, defaultPercent: order.taxRatePercent, defaultInclusive: order.taxInclusive, rule: roundingRuleOf(order.rounding) };
   const totals = calculateOrder(order.lines.filter((l) => l.status !== 'Voided').map(lineInputOf), order.orderDiscount, order.tipAmount, context);
 
   let next = 0;
   const lines: OrderLineDto[] = order.lines.map((l) => (l.status === 'Voided' ? { ...l, lineTotal: 0 } : { ...l, lineTotal: money(totals.lineTotals[next++]!) }));
 
   const total = fromCents(toCents(totals.total));
+  // A shortfall a manager forgave counts as paid, as it does on the server.
   const paid = dec(order.amountPaid);
+  const covered = add(paid, dec(order.writtenOff ?? 0));
   const editable = order.status === 'Open' || order.status === 'PartiallyPaid';
   let status = order.status;
-  if (editable) status = sign(paid) <= 0 ? 'Open' : cmp(paid, total) >= 0 && sign(total) > 0 ? 'Paid' : 'PartiallyPaid';
+  if (editable) status = sign(paid) <= 0 ? 'Open' : cmp(covered, total) >= 0 && sign(total) > 0 ? 'Paid' : 'PartiallyPaid';
 
   return {
     ...order,
@@ -55,9 +70,12 @@ export function recalculate(order: LocalOrder): LocalOrder {
     discountTotal: money(totals.lineDiscounts),
     orderDiscount: money(totals.orderDiscount),
     taxTotal: money(totals.tax),
+    taxIncludedTotal: money(totals.taxIncluded),
+    roundingAdjustment: money(totals.roundingAdjustment),
+    taxSummary: summaryOf(totals.summary),
     tipAmount: Math.max(0, order.tipAmount),
     total: num(total),
-    balance: num(fromCents(toCents(max(ZERO, sub(total, paid))))),
+    balance: num(fromCents(toCents(max(ZERO, sub(total, covered))))),
     status
   };
 }
@@ -79,14 +97,16 @@ export function itemDiscountPerUnit(unitPrice: number, percent: number, floor: n
 export const itemDiscountOf = (line: OrderLineDto, quantity: number): number => times2(line.itemDiscountPerUnit ?? 0, quantity);
 
 /**
- * Lines with the same key are the same thing at the same price, and the bill shows them as one row however many times the item was
+ * Lines with the same key are the same thing at the same price and the same tax, and the bill shows them as one row however many times the item was
  * added or sent. A serial-numbered unit is always a row of its own.
  */
 export function lineKey(l: OrderLineDto): string {
   if (l.serialNumber) return l.id;
   return [
     l.productId, l.sellingUnitId ?? '', l.unitPrice, l.modifierTotal, l.itemDiscountPerUnit ?? 0, l.seat ?? '', l.notes ?? '',
-    l.modifiers.map((m) => m.id).sort().join(','), (l.package?.contents ?? []).map((c) => `${c.name}:${c.quantity}`).join(',')
+    l.modifiers.map((m) => m.id).sort().join(','), (l.package?.contents ?? []).map((c) => `${c.name}:${c.quantity}`).join(','),
+    // Two lines taxed differently (the rate changed between two adds) are never one row, as on the receipt.
+    l.tax ? `${l.tax.rateId ?? l.tax.name}:${l.tax.isExempt ? 'exempt' : l.tax.percent}:${l.tax.inclusive}` : ''
   ].join('|');
 }
 

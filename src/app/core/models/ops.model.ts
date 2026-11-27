@@ -3,7 +3,7 @@
  * CatalogModels.cs, InventoryModels.cs); change both together (constitution Article 4). Enums travel as their names.
  */
 import type { IssuedGiftCardDto, OrderGiftCardDto } from './gift-card.model';
-import type { TaxInfoDto } from './tax.model';
+import type { BranchRoundingDto, PackageTaxPartDto, PriceDifferenceDto, RefundTaxRowDto, TaxInfoDto, TaxSummaryRowDto } from './tax.model';
 import { PagedResult } from './staff.model';
 
 export type { PagedResult };
@@ -106,6 +106,11 @@ export interface ProductDto {
   onSpecial?: boolean;
   specialEndsAtUtc?: string | null;
   taxExempt?: boolean;
+  /**
+   * The rate and mode the product is sold at (the item's own, else the company's default), the percentage in force now at the branch the list was asked for, and the next change, so a till that
+   * is offline over a change can apply it by its own clock. For a package it is the line's own treatment (the default); `package.parts` holds the shares. The server decides when the bill arrives.
+   */
+  tax?: TaxInfoDto | null;
   blockQtyFractions?: boolean;
   editQtyOnSales?: boolean;
   blockDiscount?: boolean;
@@ -130,6 +135,8 @@ export interface ProductPackageDto {
   splitExempt: number;
   splitNoDiscount: number;
   splitExemptNoDiscount: number;
+  /** The same shares by tax group, each with its own rate and mode (per one package). A client that reads this ignores the three amounts above. */
+  parts?: PackageTaxPartDto[];
 }
 
 /** A content row on the stock card's Package content tab. Prices are null for people who may not see selling prices. */
@@ -244,6 +251,8 @@ export interface OrderLineDto {
   status: LineStatus;
   /** The company tax is not charged on this line. */
   taxExempt?: boolean;
+  /** The rate and mode this line was taxed at, copied when it was added so a later change of the rate never touches it. Absent on a line from before rates, which is taxed at the bill's own old rate. */
+  tax?: TaxInfoDto | null;
   /** The unit price was the item's special price when the line was added. */
   onSpecial?: boolean;
   /** The item blocks discounts: none on this line, and a whole-bill discount skips it. */
@@ -346,6 +355,10 @@ export interface PaymentDto {
   isDemo: boolean;
   completedAtUtc: string | null;
   refunded: number;
+  /** Offline cash only: the part of `amount` that was more than the server's total for the bill, so it was applied to nothing and is owed back to the customer. `amount` is the cash taken, whole. */
+  owedBack?: number;
+  /** The part of `refunded` that was tax. */
+  refundedTax?: number;
 }
 
 /** How a phone reaches a printer, the language it speaks, whose handheld a built-in printer is, and what a printer is for. Mirrors the backend enums. */
@@ -471,10 +484,25 @@ export interface OrderDto {
   discountTotal: number;
   orderDiscount: number;
   taxTotal: number;
+  /** The part of `taxTotal` that is already inside the prices; the rest is added on top. A bill from before this was recorded says the whole tax when its own tax was inclusive, else 0. */
+  taxIncludedTotal?: number;
+  /** What the branch's rounding of the total added (+) or took off (-): the "Rounding" line. 0 unless the branch rounds the total to 0.05, 0.10, 0.50 or 1.00. */
+  roundingAdjustment?: number;
+  /** The branch's rounding rule as it was when this bill was opened; a bill from before the rule is the standard one. */
+  rounding?: BranchRoundingDto;
+  /** The bill's tax by rate. Empty for a bill from before rates that has not been changed since: its single tax line is `taxName` and `taxTotal`. */
+  taxSummary?: TaxSummaryRowDto[];
   tipAmount: number;
   total: number;
   amountPaid: number;
   refundedTotal: number;
+  /** A shortfall a manager forgave on this bill: it counts as paid when `amountPaid` plus this reaches the total. */
+  writtenOff?: number;
+  /** Where an offline cash payment on this bill differed from what the server worked the bill out to (the server's total is the price of record). */
+  priceDifferences?: PriceDifferenceDto[];
+  /** The tax the refunds so far have given back, in all and by rate. */
+  refundedTax?: number;
+  refundTaxes?: RefundTaxRowDto[];
   balance: number;
   openedAtUtc: string;
   closedAtUtc: string | null;
@@ -564,6 +592,14 @@ export interface ReceiptDto {
   taxRatePercent: number;
   taxInclusive: boolean;
   tax: number;
+  /** The tax by rate as the bill had it when the receipt was issued, and their totals. Empty on a receipt issued before rates: it shows the single tax line above. */
+  taxSummary?: TaxSummaryRowDto[];
+  taxNet?: number;
+  taxGross?: number;
+  /** The part of `tax` that is already inside the prices. */
+  taxIncluded?: number;
+  /** The "Rounding" line: what the branch's rounding of the total added or took off. 0 when the branch does not round. */
+  roundingAdjustment?: number;
   tip: number;
   total: number;
   payments: PaymentDto[];
@@ -579,6 +615,11 @@ export interface PayRequest {
   amount: number;
   tip: number;
   cashTendered: number | null;
+  /**
+   * Cash payments sent through the sync: the total the till showed for the bill before the tip typed with this payment (the bill's `total` as the till has it, including any tip already on the bill).
+   * The server never charges it; it lets the server tell a till that charged LESS than the server's total from an ordinary part payment, and flag it for a manager.
+   */
+  totalSeen?: number | null;
   token: string | null;
   /** Points only: the customer's own four-digit code, or (for a customer with no code) a supervisor's credentials. */
   customerCode?: string | null;

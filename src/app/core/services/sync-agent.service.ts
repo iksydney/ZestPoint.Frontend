@@ -12,6 +12,20 @@ const MAX_ATTEMPTS = 5;
 const RETRY_MS = 15_000;
 /** Server codes that may resolve themselves, so the operation stays queued instead of being rejected for good. */
 const TRANSIENT = new Set(['conflict', 'failed']);
+/** What the server's `Response.Success` says when nothing more was meant (backend `Response<T>.Success`). */
+const DEFAULT_SUCCESS = 'Successful';
+
+/**
+ * Something the server said about an operation it applied that the person at the till must read (backend section 70: an offline cash payment that differed from what the server works the bill
+ * out to: "The server works this bill out as X; Y was taken. A manager has been told."). It stays until it is dismissed: a message that went by in a few seconds would be a silent one.
+ * Only that message is kept: every other operation answers with a message of its own too ("Order opened.", and the framework's "Successful"), which is not for the person to read.
+ */
+export interface SyncNotice {
+  readonly id: string;
+  /** The bill's number, when the server's answer carried the bill. */
+  readonly billNumber: number | null;
+  readonly text: string;
+}
 
 /**
  * Replays the operations queued on this device, in order, through POST /api/v1/sync.
@@ -37,6 +51,7 @@ export class SyncAgentService {
   private readonly _pending = signal(0);
   private readonly _issues = signal<readonly QueuedOperation[]>([]);
   private readonly _syncing = signal(false);
+  private readonly _notices = signal<readonly SyncNotice[]>([]);
   private flushing: Promise<void> | null = null;
   /** The `SessionScope` generation the run in progress began under. */
   private flushingFor = 0;
@@ -46,6 +61,8 @@ export class SyncAgentService {
   readonly pending = this._pending.asReadonly();
   readonly issues = this._issues.asReadonly();
   readonly syncing = this._syncing.asReadonly();
+  /** What the server said about applied operations that the person must read, until they dismiss it. Belongs to whoever is signed in. */
+  readonly notices = this._notices.asReadonly();
   readonly hasWork = computed(() => this._pending() > 0);
 
   /** Emits the ids of orders the server has just confirmed or changed, so open screens can refresh them. */
@@ -58,6 +75,7 @@ export class SyncAgentService {
     this.scope.register('SyncAgentService', () => {
       this._pending.set(0);
       this._issues.set([]);
+      this._notices.set([]);
       queueMicrotask(() => void this.refreshCounts());
     });
     if (typeof window !== 'undefined') {
@@ -75,14 +93,17 @@ export class SyncAgentService {
     this._online.set(false);
   }
 
-  /** Adds an operation to the durable queue and tries to send it straight away. */
-  async enqueue(kind: QueuedOperation['kind'], payload: unknown, summary: string, orderId?: string): Promise<void> {
+  /**
+   * Adds an operation to the durable queue and tries to send it straight away. `at` is the device time the operation was made at: for a line added to a bill it is the very moment the till priced
+   * the line (its rate is the one in force then), and it is what the server is sent as the operation's own time. Left out, it is now.
+   */
+  async enqueue(kind: QueuedOperation['kind'], payload: unknown, summary: string, orderId?: string, at?: Date): Promise<void> {
     const tenantId = this.auth.tenantId();
     const membershipId = this.auth.membership()?.id;
     if (!tenantId || !membershipId) throw new Error('Sign in first.');
 
     await this.db.enqueue({
-      clientOperationId: crypto.randomUUID(), tenantId, membershipId, kind, payload, orderId, summary, createdAtUtc: new Date().toISOString()
+      clientOperationId: crypto.randomUUID(), tenantId, membershipId, kind, payload, orderId, summary, createdAtUtc: (at ?? new Date()).toISOString()
     });
     await this.refreshCounts();
     if (this._online()) void this.flush();
@@ -104,6 +125,11 @@ export class SyncAgentService {
     this._issues.set(issues);
   }
 
+  /** Takes a notice off the screen once the person has read it. */
+  dismissNotice(id: string): void {
+    this._notices.update((list) => list.filter((n) => n.id !== id));
+  }
+
   /** Removes a rejected operation the user has read and acknowledged. */
   async dismissIssue(clientOperationId: string): Promise<void> {
     await this.db.queue.delete(clientOperationId);
@@ -119,6 +145,22 @@ export class SyncAgentService {
       this.flushing = this.run().finally(() => (this.flushing = null));
     }
     return this.flushing;
+  }
+
+  /**
+   * The answer to a cash payment that differed from the server's total: the payment's own message (not the framework's default "Successful" that every ordinary payment answers with) on a bill that
+   * holds a price difference. No other operation's message is a notice.
+   */
+  private isPriceDifference(r: SyncOperationResultDto): boolean {
+    const differences = (r.result as { priceDifferences?: unknown[] } | null | undefined)?.priceDifferences;
+    return r.kind === 'payment.cash' && !!r.message && r.message !== DEFAULT_SUCCESS && Array.isArray(differences) && differences.length > 0;
+  }
+
+  /** Keeps what the server said about an applied operation until it is dismissed (one notice for each operation, however many times the answer arrives). */
+  private note(r: SyncOperationResultDto): void {
+    const bill = (r.result as { number?: unknown } | null | undefined)?.number;
+    const notice: SyncNotice = { id: r.clientOperationId, billNumber: typeof bill === 'number' && bill > 0 ? bill : null, text: r.message! };
+    this._notices.update((list) => (list.some((n) => n.id === notice.id) ? list : [...list, notice]));
   }
 
   private async run(): Promise<void> {
@@ -155,6 +197,8 @@ export class SyncAgentService {
           if (r.outcome === 'applied' || r.outcome === 'duplicate') {
             await this.db.queue.delete(queued.clientOperationId);
             progressed = true;
+            // An applied operation can still carry something the person must read (a price difference on cash already taken). A repeated answer (the first never arrived) shows it too, once.
+            if (this.isPriceDifference(r) && this.scope.isCurrent(generation)) this.note(r);
           } else if (TRANSIENT.has(r.code ?? '') && queued.attempts + 1 < MAX_ATTEMPTS) {
             await this.db.queue.update(queued.clientOperationId, { attempts: queued.attempts + 1 });
           } else {

@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, statSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { screenshotIds } from '../src/app/features/help/manual.content';
-import { choose, registerViaUi } from './helpers';
+import { choose, registerViaUi, setCompanyTax } from './helpers';
 
 /**
  * Takes the pictures the manual shows, from the real application with demonstration data: a lounge that cooks, in the light theme, at 1280 x 800.
@@ -594,6 +594,46 @@ test.describe('The manual\'s pictures', () => {
       await page.getByTestId('rate-details-Reduced').click();
       await expect(page.getByTestId('rate-panel-Reduced')).toBeVisible();
     });
+
+    // ---- The till with the tax by rate and a Rounding line, and the receipt it prints --------------------------------------------------------------------------------
+    await stage('a bill with three rates and a rounding', async () => {
+      // Set up through the API as the signed-in owner (the rates, the items and the branch's rule have their own pictures and screens).
+      const call = async (method: string, path: string, body?: object): Promise<any> => page.evaluate(async ([m, p, b]) => {
+        const auth = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'ZestPoint' } });
+        const token = (await auth.json()).result.accessToken as string;
+        const r = await fetch(p as string, { method: m as string, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+        return (await r.json().catch(() => ({}))).result;
+      }, [method, path, body ?? null] as const);
+      await page.goto('/app/dashboard');
+      await setCompanyTax(page, 'VAT', 7.5, false);
+      const list = (await call('GET', '/api/v1/tax-rates')) as { id: string; name: string }[];
+      const rateId = (name: string): string => list.find((r) => r.name === name)!.id;
+      // The kitchen's group, so that the bill can be paid without waiting for a station that holds payment (the dishes of the stages above are in it).
+      const food = ((await call('GET', '/api/v1/inventory/groups')) as { id: string; name: string }[]).find((g) => g.name === 'Food')!.id;
+      for (const [name, price, rate] of [['Bottled water', 500, 'Zero rated'], ['Gift hamper', 11990.93, 'Reduced']] as const)
+        await call('POST', '/api/v1/inventory/items', { name, kind: 'FinishedGood', baseUnit: 'Each', sellingPrice: price, groupId: food, taxRateId: rateId(rate), minimumLevel: 0, reorderLevel: 0, targetDaysOfStock: 14, averageCost: 0, isActive: true });
+      const branch = ((await call('GET', '/api/v1/branches')) as { id: string; name: string; code: string; address: string | null; timeZoneId: string | null; isActive: boolean; isHeadOffice: boolean }[]).find((b) => b.isHeadOffice)!;
+      await call('PUT', `/api/v1/branches/${branch.id}`, { name: branch.name, code: branch.code, address: branch.address, timeZoneId: branch.timeZoneId, isActive: branch.isActive, rounding: { taxBasis: 'PerBill', taxMode: 'HalfUp', totalUnit: 0.05, totalMode: 'HalfUp' } });
+      await page.goto('/app/pos');
+      await expect(page.getByTestId('product-grid')).toContainText('Gift hamper');
+      await page.getByTestId('new-bill').click();
+      await page.getByTestId('nb-label').fill('Corporate lunch');
+      await page.getByTestId('nb-create').click();
+      await expect(page.getByTestId('current-bill')).toContainText('Corporate lunch');
+      await add('Jollof rice with chicken', 2); await add('Bottled water', 3); await add('Gift hamper');
+      await expect(page.getByTestId('bill-total')).toContainText('23,765.50');
+      await expect(page.getByTestId('sync-pending')).toHaveCount(0, { timeout: 30_000 });
+    });
+    await shoot(page, 'pos-till-tax', async () => { await expect(page.getByTestId('bill-tax-summary')).toBeVisible(); await expect(page.getByTestId('bill-rounding')).toBeVisible(); });
+    await stage('paying it', async () => {
+      await expect(page.getByTestId('pay')).toBeEnabled({ timeout: 10_000 });   // a bill waiting on a station that holds payment would leave this to wait for the whole test
+      await page.getByTestId('pay').click();
+      await page.getByTestId('pay-confirm').click();
+      await expect(page.getByTestId('bill-status')).toHaveText('Paid');
+      await page.getByTestId('receipt').click();
+    });
+    await shoot(page, 'receipt-tax', async () => { await expect(page.getByTestId('receipt-tax-summary')).toBeVisible(); });
+    await stage('closing the receipt', async () => { await page.keyboard.press('Escape'); });
 
     await shoot(page, 'dashboard', async () => { await page.goto('/app/dashboard'); await expect(page.getByTestId('main-nav')).toBeVisible(); });
 

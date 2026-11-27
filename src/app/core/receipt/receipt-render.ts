@@ -5,9 +5,12 @@ import { ReceiptDto } from '../models/ops.model';
  * shared or downloaded, and the text of a message. Change a line here and all of them change together.
  */
 export interface ReceiptRow {
-  readonly kind: 'title' | 'center' | 'rule' | 'pair' | 'total' | 'indent' | 'note' | 'right';
+  /** `head`: a bold line at the left. `cols`: three figures (net, tax, gross) in three right-aligned columns, bold when `bold`. */
+  readonly kind: 'title' | 'center' | 'rule' | 'pair' | 'total' | 'indent' | 'note' | 'right' | 'head' | 'cols';
   readonly left?: string;
   readonly right?: string;
+  readonly cells?: readonly [string, string, string];
+  readonly bold?: boolean;
   /** data-testid for the automated tests: on the right-hand figure of a pair, otherwise on the row. */
   readonly testId?: string;
 }
@@ -18,6 +21,33 @@ const money = (value: number, currency: string): string => {
 };
 
 const quantity = (value: number): string => String(Math.round(value * 1000) / 1000);
+
+/** A figure in a tax column: two decimals and thousands, no currency sign (the column heads say what they are and the total says the currency). */
+const figure = (value: number): string => new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+
+/** A figure that can be taken off or put on, with its sign: "+0.03", "-0.02". */
+const signed = (value: number, currency: string): string => `${value > 0 ? '+' : '-'}${money(Math.abs(value), currency)}`;
+
+/**
+ * The tax of a receipt, in the rows it is printed with. A receipt that has its tax by rate (`taxSummary`, every bill since rates) prints a table: for each rate its name and percentage, then the net,
+ * the tax and the gross, and the totals; a company that charges no tax at all (every rate 0 % and none exempt) prints none. A receipt issued before rates has no summary and prints the one line
+ * it always had. The rows are the receipt's own, frozen when it was issued: nothing here is worked out again.
+ */
+function taxRows(r: ReceiptDto, m: (v: number) => string): ReceiptRow[] {
+  const summary = r.taxSummary ?? [];
+  if (summary.length === 0) return [{ kind: 'pair', left: `${r.taxName} ${r.taxRatePercent}%${r.taxInclusive ? ' (incl.)' : ''}`, right: m(r.tax) }];
+  if (!summary.some((s) => s.isExempt || s.percent > 0 || s.tax !== 0)) return [];
+  const rows: ReceiptRow[] = [{ kind: 'head', left: 'Tax summary', testId: 'receipt-tax-summary' }, { kind: 'cols', cells: ['Net', 'Tax', 'Gross'], bold: true }];
+  for (const s of summary) {
+    rows.push({ kind: 'indent', left: s.isExempt ? s.name : `${s.name} ${s.percent}%`, testId: 'receipt-tax-name' });
+    rows.push({ kind: 'cols', cells: [figure(s.net), figure(s.tax), figure(s.gross)], testId: `receipt-tax-row-${s.name}` });
+  }
+  const net = r.taxNet ?? summary.reduce((total, s) => Math.round((total + s.net) * 100) / 100, 0);
+  const gross = r.taxGross ?? summary.reduce((total, s) => Math.round((total + s.gross) * 100) / 100, 0);
+  rows.push({ kind: 'indent', left: 'Total' });
+  rows.push({ kind: 'cols', cells: [figure(net), figure(r.tax), figure(gross)], bold: true, testId: 'receipt-tax-total' });
+  return rows;
+}
 
 /** The receipt's own date and time, in the time zone of the branch that issued it. */
 export function receiptWhen(r: ReceiptDto): string {
@@ -44,7 +74,8 @@ export function receiptRows(r: ReceiptDto): ReceiptRow[] {
   rows.push({ kind: 'rule' });
   rows.push({ kind: 'pair', left: 'Subtotal', right: m(r.subtotal) });
   if (r.discounts > 0) rows.push({ kind: 'pair', left: 'Discounts', right: '-' + m(r.discounts), testId: 'receipt-discounts' });
-  rows.push({ kind: 'pair', left: `${r.taxName} ${r.taxRatePercent}%${r.taxInclusive ? ' (incl.)' : ''}`, right: m(r.tax) });
+  rows.push(...taxRows(r, m));
+  if (r.roundingAdjustment) rows.push({ kind: 'pair', left: 'Rounding', right: signed(r.roundingAdjustment, r.currencyCode), testId: 'receipt-rounding' });
   if (r.tip > 0) rows.push({ kind: 'pair', left: 'Tip', right: m(r.tip) });
   rows.push({ kind: 'total', left: 'TOTAL', right: m(r.total), testId: 'receipt-total' });
   for (const p of r.payments) rows.push({ kind: 'pair', left: `${p.method === 'GiftCard' ? 'Gift card' : p.method}${p.isDemo ? ' (DEMO)' : ''}`, right: m(p.amount) });
@@ -68,6 +99,8 @@ export function receiptHtml(r: ReceiptDto): string {
       case 'pair': return `<p class="zpr-pair"><span>${esc(row.left ?? '')}</span><span${tid(row.testId)}>${esc(row.right ?? '')}</span></p>`;
       case 'total': return `<p class="zpr-pair zpr-b"><span>${esc(row.left ?? '')}</span><span${tid(row.testId)}>${esc(row.right ?? '')}</span></p>`;
       case 'title': return `<p class="zpr-c zpr-b"${tid(row.testId)}>${esc(row.left ?? '')}</p>`;
+      case 'head': return `<p class="zpr-b"${tid(row.testId)}>${esc(row.left ?? '')}</p>`;
+      case 'cols': return `<p class="zpr-cols${row.bold ? ' zpr-b' : ''}"${tid(row.testId)}>${(row.cells ?? []).map((c) => `<span>${esc(c)}</span>`).join('')}</p>`;
       case 'center': return `<p class="zpr-c"${tid(row.testId)}>${esc(row.left ?? '')}</p>`;
       case 'indent': return `<p class="zpr-in"${tid(row.testId)}>${esc(row.left ?? '')}</p>`;
       case 'right': return `<p class="zpr-r"${tid(row.testId)}>${esc(row.left ?? '')}</p>`;
@@ -88,6 +121,7 @@ export const RECEIPT_CSS = `
 .zpr-in { padding-left: 1rem; }
 .zpr-pair { display: flex; justify-content: space-between; gap: .75rem; }
 .zpr-pair > span:last-child { white-space: nowrap; }
+.zpr-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; text-align: right; padding-left: 1rem; }
 .zpr-rule { border: 0; border-top: 1px dashed #94a3b8; margin: .5rem 0; }
 `;
 
@@ -156,11 +190,11 @@ export async function receiptPng(r: ReceiptDto): Promise<Blob> {
     return out;
   };
 
-  type Draw = { text: string; x: number; align: CanvasTextAlign; bold: boolean; right?: string } | 'rule';
+  type Draw = { text: string; x: number; align: CanvasTextAlign; bold: boolean; right?: string; cells?: readonly string[] } | 'rule';
   const draws: Draw[] = [];
   const inner = width - pad * 2;
   for (const row of receiptRows(r)) {
-    const bold = row.kind === 'title' || row.kind === 'total';
+    const bold = row.kind === 'title' || row.kind === 'total' || row.kind === 'head';
     if (row.kind === 'rule') { draws.push('rule'); continue; }
     if (row.kind === 'pair' || row.kind === 'total') {
       probe.font = font(bold);
@@ -169,6 +203,7 @@ export async function receiptPng(r: ReceiptDto): Promise<Blob> {
       lines.forEach((text, i) => draws.push({ text, x: pad, align: 'left', bold, right: i === 0 ? row.right : undefined }));
       continue;
     }
+    if (row.kind === 'cols') { draws.push({ text: '', x: pad, align: 'right', bold: !!row.bold, cells: row.cells }); continue; }
     const centred = row.kind === 'title' || row.kind === 'center';
     const indent = row.kind === 'indent' ? 16 : 0;
     for (const text of wrap(row.left ?? '', inner - indent, bold))
@@ -191,6 +226,12 @@ export async function receiptPng(r: ReceiptDto): Promise<Blob> {
       return;
     }
     g.font = font(d.bold);
+    if (d.cells) {
+      // Three figures, each right-aligned to the edge of its third of the width.
+      g.textAlign = 'right';
+      d.cells.forEach((cell, n) => g.fillText(cell, pad + (inner * (n + 1)) / 3, y));
+      return;
+    }
     g.textAlign = d.align;
     g.fillText(d.text, d.x, y);
     if (d.right) { g.textAlign = 'right'; g.fillText(d.right, width - pad, y); }

@@ -11,7 +11,8 @@ import { TourService } from '../../core/tour/tour.service';
 import { GiftCardIssuedComponent } from '../customers/gift-card-issued.component';
 import { TableRequestsComponent } from './table-requests.component';
 import { BarLineState, LocalOrder, OrderDto, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
-import { lineKey, splitEvenly } from '../../core/offline/order-calc';
+import { lineKey, round2, splitEvenly, sum2 } from '../../core/offline/order-calc';
+import type { TaxSummaryRowDto } from '../../core/models/tax.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BarStore } from '../../core/services/bar.services';
@@ -27,6 +28,7 @@ import { printReceipt } from '../../core/receipt/receipt-render';
 import { tableWording } from '../../core/table-wording';
 import { ReceiptShareComponent, ReceiptViewComponent } from '../../shared/ui/receipt.components';
 import { RefundDialogComponent } from './refund-dialog.component';
+import { TaxTableComponent } from './tax-table.component';
 import { VoidAuthoriserComponent } from './void-authoriser.component';
 
 /** One row of the bill: every active line that is the same thing at the same price. Sent lines cannot change; the unsent one carries the rest. */
@@ -81,7 +83,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
  */
 @Component({
     selector: 'zp-pos-billing',
-    imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, DialogComponent, GiftCardIssuedComponent, TableRequestsComponent, StatusBadgeComponent, BranchPickerComponent, SyncStatusComponent, VoidAuthoriserComponent, RefundDialogComponent, ReceiptViewComponent, ReceiptShareComponent, CameraScannerComponent, SearchSelectComponent],
+    imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, DialogComponent, GiftCardIssuedComponent, TableRequestsComponent, StatusBadgeComponent, BranchPickerComponent, SyncStatusComponent, VoidAuthoriserComponent, RefundDialogComponent, ReceiptViewComponent, ReceiptShareComponent, CameraScannerComponent, SearchSelectComponent, TaxTableComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -216,7 +218,8 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
                     @if (r.sentQty > 0 && r.unsentQty > 0) { <span class="app-badge app-badge-warning" [attr.data-testid]="'unsent-' + r.name">{{ r.unsentQty | number: '1.0-3' }} not sent yet</span> }
                     @if (r.first.onSpecial) { <span class="app-badge app-badge-primary" [attr.data-testid]="'special-' + r.name">special price</span> }
                     @if (r.first.itemDiscountPercent) { <span class="app-badge app-badge-primary" [attr.data-testid]="'item-discount-' + r.name">{{ r.first.itemDiscountPercent | number: '1.0-2' }}% off</span> }
-                    @if (r.first.taxExempt) { <span class="app-badge bg-ink/10 text-ink/80" [attr.data-testid]="'exempt-' + r.name">no tax</span> }
+                    @if (r.first.taxExempt || (r.first.tax && r.first.tax.percent <= 0 && r.first.tax.rateId !== defaultRateId())) { <span class="app-badge bg-ink/10 text-ink/80" [attr.data-testid]="'exempt-' + r.name">no tax</span> }
+                    @else if (r.first.tax && r.first.tax.rateId !== defaultRateId()) { <span class="app-badge bg-ink/10 text-ink/80" [attr.data-testid]="'rate-' + r.name">{{ r.first.tax.name }} {{ r.first.tax.percent | number: '1.0-4' }}%</span> }
                     @if (r.first.blockDiscount) { <span class="app-badge bg-ink/10 text-ink/80">no discount</span> }
                     @if (r.voidPending) { <span class="app-badge app-badge-warning">void awaiting approval</span> }
                   </div>
@@ -254,12 +257,23 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
           <dl class="space-y-0.5 border-t border-ink/10 pt-2 text-sm" data-testid="bill-totals">
             <div class="flex justify-between"><dt>Subtotal</dt><dd>{{ o.subtotal | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div>
             @if (o.discountTotal + o.orderDiscount > 0) { <div class="flex justify-between"><dt>Discounts</dt><dd>-{{ o.discountTotal + o.orderDiscount | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div> }
-            <div class="flex justify-between"><dt>{{ o.taxName }} ({{ o.taxRatePercent }}%{{ o.taxInclusive ? ', included' : '' }})</dt><dd>{{ o.taxTotal | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div>
+            @if (taxRows(o).length > 1) {
+              <div class="py-1" data-testid="bill-tax-block"><dt class="sr-only">Tax by rate</dt><dd><zp-tax-table [rows]="taxRows(o)" testId="bill-tax-summary" /></dd></div>
+            } @else {
+              <div class="flex justify-between"><dt data-testid="bill-tax-label">{{ taxLabel(o) }}</dt><dd data-testid="bill-tax">{{ o.taxTotal | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div>
+            }
+            @if (o.roundingAdjustment) { <div class="flex justify-between" data-testid="bill-rounding"><dt>Rounding</dt><dd data-testid="bill-rounding-amount">{{ o.roundingAdjustment > 0 ? '+' : '-' }}{{ abs(o.roundingAdjustment) | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div> }
             @if (o.tipAmount > 0) { <div class="flex justify-between"><dt>Tip</dt><dd>{{ o.tipAmount | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div> }
             <div class="flex justify-between text-base font-bold"><dt>Total</dt><dd data-testid="bill-total">{{ o.total | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div>
             @if (o.amountPaid > 0) { <div class="flex justify-between"><dt>Paid</dt><dd>{{ o.amountPaid | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div> }
             <div class="flex justify-between font-semibold"><dt>Balance</dt><dd data-testid="bill-balance">{{ o.balance | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</dd></div>
           </dl>
+
+          @for (d of openDifferences(o); track d.id) {
+            <p class="sys-alert sys-alert-warning mt-2" role="status" data-testid="price-difference">The server works this bill out as {{ d.serverTotal | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}; {{ d.taken | currency: store.currency() : 'symbol-narrow' : '1.2-2' }} was taken,
+              @if (d.kind === 'OwedBack') { so {{ d.amount | currency: store.currency() : 'symbol-narrow' : '1.2-2' }} is owed back to the customer. } @else { so {{ d.amount | currency: store.currency() : 'symbol-narrow' : '1.2-2' }} is still to collect. }
+              A manager has been told.</p>
+          }
 
           @if (error()) { <p class="sys-alert sys-alert-danger mt-2" role="alert" data-testid="pos-error">{{ error() }}</p> }
 
@@ -412,6 +426,8 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
         <div class="space-y-4">
           <p class="text-lg">Balance due: <strong data-testid="pay-due">{{ o.balance | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</strong>
             @if (payTip() > 0) { <span class="text-sm text-ink/80" data-testid="pay-with-tip"> + tip = {{ toAllocate() | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}</span> }</p>
+          @if (taxRows(o).length > 1) { <zp-tax-table class="block" [rows]="taxRows(o)" testId="pay-tax-summary" /> }
+          @if (o.roundingAdjustment) { <p class="text-sm text-ink/80" data-testid="pay-rounding">Rounding {{ o.roundingAdjustment > 0 ? '+' : '-' }}{{ abs(o.roundingAdjustment) | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}: this branch rounds the bill's total to the nearest {{ (o.rounding?.totalUnit ?? 0.01) | number: '1.2-2' }}.</p> }
 
           @if (!parts().length) {
             <div class="flex flex-wrap gap-2" role="group" aria-label="Payment method">
@@ -428,6 +444,14 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
             <div><label class="app-label" for="pay-tip">Tip (optional)</label><input id="pay-tip" type="number" step="0.01" min="0" class="app-input" data-testid="pay-tip" [ngModel]="payTip()" (ngModelChange)="setPayTip(+$event)" />
               @if (payTip() > 0) { <p class="mt-1 text-xs text-ink/70" data-testid="pay-tip-note">The tip is added to the amount to collect. It is kept for {{ store.current()?.ownerName ?? 'whoever served this bill' }}.</p> }</div>
           </div>
+
+          @if (payOver(); as over) {
+            @if (online()) {
+              <p class="app-error" role="alert" data-testid="pay-over">That is more than the bill's balance. The bill needs {{ over.due | currency: store.currency() : 'symbol-narrow' : '1.2-2' }}{{ payTip() > 0 ? ' with the tip' : '' }}. To give change, type the cash handed over in the box below, not a bigger amount.</p>
+            } @else {
+              <p class="sys-alert sys-alert-warning" role="status" data-testid="pay-over-offline">You are offline and this is {{ over.over | currency: store.currency() : 'symbol-narrow' : '1.2-2' }} more than the bill's balance. It is taken as typed and recorded as an excess owed back to the customer; a manager is told when this till is back online.</p>
+            }
+          }
 
           <div class="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Split the payment">
             <span>Split into:</span>
@@ -553,7 +577,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
             @if (parts().length) {
               <button type="button" class="btn-primary touch-target" data-testid="pay-confirm" [disabled]="paying() || !splitReady()" (click)="submitSplitPay()">{{ paying() ? 'Processing...' : 'Confirm ' + parts().length + ' payments' }}</button>
             } @else {
-              <button type="button" class="btn-primary touch-target" data-testid="pay-confirm" [disabled]="paying() || payAmount() <= 0 || (payMethod() !== 'Cash' && !online()) || !pointsReady() || !giftReady()" (click)="submitPay()">{{ paying() ? 'Processing...' : 'Confirm payment' }}</button>
+              <button type="button" class="btn-primary touch-target" data-testid="pay-confirm" [disabled]="paying() || payAmount() <= 0 || (payMethod() !== 'Cash' && !online()) || (!!payOver() && online()) || !pointsReady() || !giftReady()" (click)="submitPay()">{{ paying() ? 'Processing...' : 'Confirm payment' }}</button>
             }
           </div>
         </div>
@@ -921,6 +945,27 @@ export class PosBillingComponent implements OnInit {
   protected readonly hasUnsent = computed(() => !!this.store.current()?.lines.some((l) => l.status === 'Active' && !l.confirmed));
   protected readonly activeLines = computed(() => this.store.current()?.lines.filter((l) => l.status === 'Active') ?? []);
 
+  /** The bill's tax by rate, as the server (or the till's copy of its maths) worked it out: empty for a bill from before rates that has not been changed since. */
+  protected taxRows(o: LocalOrder): readonly TaxSummaryRowDto[] {
+    return o.taxSummary ?? [];
+  }
+
+  /** The Tax line of a bill that has one rate (or none worked out yet): its name, percentage and whether the prices already include it. */
+  protected taxLabel(o: LocalOrder): string {
+    const rows = o.taxSummary ?? [];
+    if (rows.length !== 1) return `${o.taxName} (${o.taxRatePercent}%${o.taxInclusive ? ', included' : ''})`;
+    const row = rows[0]!;
+    if (row.isExempt) return row.name;
+    const inside = o.taxIncludedTotal ?? 0;
+    const how = o.taxTotal <= 0 ? '' : inside >= o.taxTotal ? ', included' : inside > 0 ? `, ${inside.toFixed(2)} of it included` : '';
+    return `${row.name} (${row.percent}%${how})`;
+  }
+
+  /** The price differences a manager has not settled yet: the sentence under the totals says what the server worked out. */
+  protected openDifferences(o: LocalOrder): readonly NonNullable<LocalOrder['priceDifferences']>[number][] {
+    return (o.priceDifferences ?? []).filter((d) => d.status === 'Open');
+  }
+
   /** The bill as the person sees it: one row per item, in the order each was first added. */
   protected readonly rows = computed<readonly BillRow[]>(() => {
     const groups = new Map<string, OrderLineDto[]>();
@@ -948,6 +993,21 @@ export class PosBillingComponent implements OnInit {
   });
   protected readonly mergeCandidates = computed(() => this.store.bills().filter((b) => b.id !== this.store.current()?.id && !b.numberPending));
   protected readonly change = computed(() => Math.max(0, Math.round((this.tendered() - this.payAmount()) * 100) / 100));
+  /** The default rate's id: a line at another rate carries that rate's name, one at the default does not. */
+  protected readonly defaultRateId = computed(() => this.store.settings()?.defaultTax?.rateId ?? null);
+  protected readonly abs = Math.abs;
+  /**
+   * A cash amount typed in the pay box that is more than the bill still needs (with the tip typed with it): `due` is what it needs, `over` how much more was typed. Null for every other case (a split
+   * has its own check: its parts must add up). While the till is online it is refused (the payment goes through the sync, which keeps whatever it is sent, so this is the only place that can say no:
+   * FND-256); offline it is allowed and the server records the excess for a manager when it syncs.
+   */
+  protected readonly payOver = computed(() => {
+    const o = this.store.current();
+    if (!o || this.parts().length || this.payMethod() !== 'Cash' || this.giftSale()) return null;
+    const due = round2(sum2(o.balance, this.payTip()));
+    const over = round2(sum2(this.payAmount(), -due));
+    return over > 0 ? { due, over } : null;
+  });
   /** A split payment in the making; empty when the bill is paid in one go. */
   protected readonly parts = signal<readonly PayPart[]>([]);
   protected readonly shareText = computed(() => this.parts().map((p) => p.amount.toFixed(2)).join(' + '));

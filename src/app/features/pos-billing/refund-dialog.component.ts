@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, Injector, LOCALE_ID, afterNextRende
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { OrderDto, PaymentDto, VoidAuthorizer } from '../../core/models/ops.model';
+import { sum2 } from '../../core/offline/order-calc';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -77,6 +78,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
                   <zp-void-authoriser role="manager" [clearSecret]="attempts()" (changed)="authorizer.set($event)" />
                 </div>
               }
+              @if (o.taxTotal > 0) { <p class="text-sm text-ink/80" data-testid="refund-tax-note">A refund gives back its share of the bill's tax, rate by rate, in the same proportions as the bill. ZestPoint works the share out when it records the refund, and shows it here afterwards.</p> }
               <p class="text-sm text-ink/80" data-testid="refund-stock-note">A refund gives money back only. It does not put the goods back in stock: if they come back, add them back on Stock Qty Adjustments.</p>
               @if (problem()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="refund-problem">{{ problem() }}</p> }
               <div class="flex justify-end gap-2">
@@ -87,6 +89,10 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
           } @else {
             <div class="space-y-3">
               <p class="text-sm" [id]="uid + '-summary'" tabindex="-1" data-testid="refund-summary">Paid <strong>{{ o.amountPaid | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong>@if (o.refundedTotal > 0) {. Refunded so far <strong>{{ o.refundedTotal | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong>}.@if (o.status === 'Refunded') { This bill is fully refunded.}</p>
+              @if ((o.refundedTax ?? 0) > 0) {
+                <p class="text-sm" data-testid="refund-tax-summary">Of what has been refunded, <strong>{{ o.refundedTax | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong> is tax:
+                  @for (t of o.refundTaxes ?? []; track $index; let last = $last) { <span [attr.data-testid]="'refund-tax-' + t.name">{{ t.name }}@if (t.percent > 0) { {{ t.percent }}%} {{ t.tax | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</span>{{ last ? '.' : ', ' }} }</p>
+              }
               @if (done()) { <p class="sys-alert sys-alert-success" role="status" data-testid="refund-done">{{ done() }}</p> }
               @if (o.giftCardAmount) {
                 <p class="sys-alert sys-alert-info" role="status" data-testid="refund-gift-sale">Money taken for a gift card that was sold cannot be refunded here. If the card was lost, a manager can cancel it and issue a new one (Gift Cards).</p>
@@ -98,7 +104,7 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
                     <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink/15 p-3" [attr.data-testid]="'refund-payment-' + i" [attr.data-method]="r.payment.method" [attr.data-left]="r.left">
                       <div class="min-w-0">
                         <p class="font-medium">{{ methodName(r.payment) }}</p>
-                        <p class="text-sm text-ink/80">{{ r.payment.amount | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}@if (r.payment.refunded > 0) {, <span [attr.data-testid]="'refund-refunded-' + i">{{ r.payment.refunded | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }} refunded</span>}</p>
+                        <p class="text-sm text-ink/80">{{ r.payment.amount | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}@if (r.payment.refunded > 0) {, <span [attr.data-testid]="'refund-refunded-' + i">{{ r.payment.refunded | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }} refunded</span>@if ((r.payment.refundedTax ?? 0) > 0) { <span class="text-ink/80" [attr.data-testid]="'refund-refunded-tax-' + i">(of which {{ r.payment.refundedTax | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }} tax)</span>}}</p>
                       </div>
                       @if (r.left > 0) {
                         <button type="button" class="btn-outline touch-target" [attr.data-testid]="'refund-open-' + i" [disabled]="!online() || o.status === 'Voided'" (click)="start(r.payment)">Refund</button>
@@ -285,9 +291,11 @@ export class RefundDialogComponent {
         ...(p.method === 'GiftCard' && this.cashOut() ? { payOutInCash: true } : {}),
         ...(this.holder() ? {} : { authorizer: this.authorizer() })
       }));
+      // The share of the tax this refund gave back is what the bill's refunded tax grew by.
+      const taxShare = sum2(next.refundedTax ?? 0, -(o.refundedTax ?? 0));
       this.order.set(next);
       this.selectedId.set(null);
-      this.done.set(`Refund of ${this.money(sent, next.currencyCode)} recorded.`);
+      this.done.set(`Refund of ${this.money(sent, next.currencyCode)} recorded.${taxShare > 0 ? ` ${this.money(taxShare, next.currencyCode)} of it was tax.` : ''}`);
       this.authorizer.set(null);
       this.attempts.update((n) => n + 1);
       this.refunded.emit(next);

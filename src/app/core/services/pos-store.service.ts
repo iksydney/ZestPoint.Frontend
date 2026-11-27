@@ -1,14 +1,18 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { itemDiscountOf, itemDiscountPerUnit, lineKey, percentOf2, recalculate, round2, sum2, times2 } from '../offline/order-calc';
+import { lineTaxFor } from '../offline/till-tax';
 import {
   CategoryDto, CompanySettingsDto, LocalOrder, OrderDto, OrderKind, OrderLineDto, PayRequest, PaymentMethod, ProductDto, SellingUnitDto, VoidAuthorizer
 } from '../models/ops.model';
+import { BranchRoundingDto, STANDARD_BRANCH_ROUNDING } from '../models/tax.model';
 import { ApiError, toApiError } from './api.util';
 import { AuthService } from './auth.service';
+import { BranchContextService } from './branch-context.service';
 import { LocalOrderRow, OfflineDbService } from './offline-db.service';
 import { CatalogApi, OperationSettingsApi, OrdersApi } from './ops.services';
 import { SessionScope } from './session-scope.service';
+import { BranchesApiService } from './staff.services';
 import { SyncAgentService } from './sync-agent.service';
 
 /** One row of the open-bills list: server bills plus bills that only exist on this device so far. */
@@ -55,11 +59,14 @@ export class PosStore {
   private readonly catalogApi = inject(CatalogApi);
   private readonly ordersApi = inject(OrdersApi);
   private readonly settingsApi = inject(OperationSettingsApi);
+  private readonly branchesApi = inject(BranchesApiService);
+  private readonly branchContext = inject(BranchContextService);
   private readonly scope = inject(SessionScope);
 
   private readonly _products = signal<readonly ProductDto[]>([]);
   private readonly _categories = signal<readonly CategoryDto[]>([]);
   private readonly _settings = signal<CompanySettingsDto | null>(null);
+  private readonly _rounding = signal<BranchRoundingDto | null>(null);
   private readonly _bills = signal<readonly OpenBill[]>([]);
   private readonly _current = signal<LocalOrder | null>(null);
   private readonly _catalogOffline = signal(false);
@@ -67,6 +74,8 @@ export class PosStore {
   readonly products = this._products.asReadonly();
   readonly categories = this._categories.asReadonly();
   readonly settings = this._settings.asReadonly();
+  /** How the branch the till is at rounds tax and the bill's total, as the server last said (or the device's copy); a new bill takes it when it opens. Null until a branch's rule has been read. */
+  readonly rounding = this._rounding.asReadonly();
   readonly bills = this._bills.asReadonly();
   readonly current = this._current.asReadonly();
   /** True when the catalogue on screen came from the device cache, not the server. */
@@ -97,6 +106,7 @@ export class PosStore {
     this._products.set([]);
     this._categories.set([]);
     this._settings.set(null);
+    this._rounding.set(null);
     this._bills.set([]);
     this._current.set(null);
     this._catalogOffline.set(false);
@@ -127,21 +137,26 @@ export class PosStore {
     this.catalogAskedAt = Date.now();
     this.catalogReading = true;
     try {
-      const [products, categories, settings] = await Promise.all([
+      const [products, categories, settings, branches] = await Promise.all([
         firstValueFrom(this.catalogApi.products({ branchId, activeOnly: true, pageSize: 500 })),
         firstValueFrom(this.catalogApi.categories()),
-        firstValueFrom(this.settingsApi.get())
+        firstValueFrom(this.settingsApi.get()),
+        firstValueFrom(this.branchesApi.list())
       ]);
       if (!this.scope.isCurrent(generation)) return;   // someone else signed in while this was loading: it is not their catalogue
       if (this.branchId !== branchId) return;          // the till moved to another branch while this was loading: it is not that branch's catalogue
+      // A server that does not say how the branch rounds (an older one) leaves the till on the standard rule, as it always was.
+      const rounding = branches.find((b) => b.id === branchId)?.rounding ?? STANDARD_BRANCH_ROUNDING;
       this._products.set(products.items);
       this._categories.set(categories.filter((c) => c.isActive));
       this._settings.set(settings);
+      this._rounding.set(rounding);
       this._catalogOffline.set(false);
       await Promise.all([
         this.db.cache(`${tenant}:products`, products.items),
         this.db.cache(`${tenant}:categories`, categories),
-        this.db.cache(`${tenant}:settings`, settings)
+        this.db.cache(`${tenant}:settings`, settings),
+        this.db.cache(`${tenant}:rounding:${branchId}`, rounding)
       ]);
     } catch (err) {
       if (toApiError(err).status === 0) this.sync.markOffline();
@@ -149,13 +164,16 @@ export class PosStore {
         if (toApiError(err).status !== 0) console.error('PosStore: the catalogue could not be read again; the one on screen is kept.', err);
         return;
       }
-      const [products, categories, settings] = await Promise.all([
-        this.db.cached<ProductDto[]>(`${tenant}:products`), this.db.cached<CategoryDto[]>(`${tenant}:categories`), this.db.cached<CompanySettingsDto>(`${tenant}:settings`)
+      const [products, categories, settings, rounding] = await Promise.all([
+        this.db.cached<ProductDto[]>(`${tenant}:products`), this.db.cached<CategoryDto[]>(`${tenant}:categories`), this.db.cached<CompanySettingsDto>(`${tenant}:settings`),
+        this.db.cached<BranchRoundingDto>(`${tenant}:rounding:${branchId}`)
       ]);
       if (!this.scope.isCurrent(generation)) return;
       this._products.set(products ?? []);
       this._categories.set((categories ?? []).filter((c) => c.isActive));
       this._settings.set(settings);
+      // Offline: the rule the device last read for this branch, else the one in the branch list it kept at sign-in, else the standard rule.
+      this._rounding.set(rounding ?? this.branchContext.branches().find((b) => b.id === branchId)?.rounding ?? null);
       this._catalogOffline.set(true);
     } finally {
       if (this.scope.isCurrent(generation)) this.catalogReading = false;
@@ -262,7 +280,8 @@ export class PosStore {
     const order: LocalOrder = recalculate({
       id: crypto.randomUUID(), branchId: this.branchId, number: 0, kind, status: 'Open', label, tableLabel, customerName: null, notes: null,
       ownerMembershipId: me?.id ?? '', ownerName: me?.displayName ?? null, taxName: s?.taxName ?? 'Tax', taxRatePercent: s?.taxRatePercent ?? 0,
-      taxInclusive: s?.taxInclusive ?? false, currencyCode: s?.currencyCode ?? this.auth.tenant()?.currencyCode ?? 'USD', subtotal: 0,
+      taxInclusive: s?.taxInclusive ?? false, rounding: { ...(this._rounding() ?? STANDARD_BRANCH_ROUNDING) },   // the branch's rule is copied when the bill opens, so a later change never touches it
+      currencyCode: s?.currencyCode ?? this.auth.tenant()?.currencyCode ?? 'USD', subtotal: 0,
       discountTotal: 0, orderDiscount: 0, taxTotal: 0, tipAmount: 0, total: 0, amountPaid: 0, refundedTotal: 0, balance: 0,
       openedAtUtc: new Date().toISOString(), closedAtUtc: null, mergedIntoOrderId: null, lines: [], payments: [], hasPendingVoids: false,
       rowVersion: '', pendingSync: true, numberPending: true
@@ -303,12 +322,17 @@ export class PosStore {
   private async addProductNow(product: ProductDto, quantity: number, modifierIds: string[], seat: number | null, serialNumber: string | null, unit: SellingUnitDto | null): Promise<void> {
     const o = this.requireEditable();
     const mods = product.modifiers.filter((m) => modifierIds.includes(m.id) && m.isActive);
+    // The moment the line is priced is the device's own time: the rate in force then is the one the line takes (a change that starts later is not applied before it starts), and the same moment is
+    // what the operation is stamped with when it is sent, so the server is told which time the till used.
+    const at = new Date();
+    const taxed = lineTaxFor(product, at.getTime());
     const line: OrderLineDto = {
       id: crypto.randomUUID(), productId: product.id, productName: unit ? `${product.name} (${unit.name} of ${unit.size})` : product.name,
       unitPrice: unit ? times2(product.price, unit.size) : product.price, sellingUnitId: unit?.id ?? null, unitSize: unit?.size ?? null, quantity, seat, serialNumber, notes: null,
       modifiers: mods.map((m) => ({ id: m.id, name: m.name, priceDelta: m.priceDelta })), modifierTotal: sum2(...mods.map((m) => m.priceDelta)),
       discountAmount: 0, lineTotal: 0, status: 'Active', confirmed: false, voidReason: null, voidPending: false,
-      taxExempt: product.taxExempt ?? false, onSpecial: product.onSpecial ?? false, blockDiscount: product.blockDiscount ?? false, package: product.package ?? null
+      taxExempt: product.taxExempt ?? taxed.tax?.isExempt ?? false, tax: taxed.tax, onSpecial: product.onSpecial ?? false, blockDiscount: product.blockDiscount ?? false,
+      package: product.package ? { ...product.package, parts: [...taxed.parts] } : null
     };
     // The item's own discount, as the server will set it: a percentage off the price charged, never below the minimum price.
     const perUnit = product.package ? 0 : itemDiscountPerUnit(line.unitPrice, product.discountPercent ?? 0, product.minimumPrice ?? null, unit?.size ?? 1);
@@ -322,7 +346,7 @@ export class PosStore {
     if (mate) { await this.setQuantityNow(mate.id, round3(mate.quantity + quantity)); return; }
     await this.commit(
       recalculate({ ...o, lines: [...o.lines, line] }), 'order.line.add',
-      { orderId: o.id, id: line.id, productId: product.id, quantity, seat, notes: null, modifierIds, serialNumber, sellingUnitId: unit?.id ?? null }, `Add ${line.productName}${serialNumber ? ' (' + serialNumber + ')' : ''} x${quantity}`
+      { orderId: o.id, id: line.id, productId: product.id, quantity, seat, notes: null, modifierIds, serialNumber, sellingUnitId: unit?.id ?? null }, `Add ${line.productName}${serialNumber ? ' (' + serialNumber + ')' : ''} x${quantity}`, at
     );
   }
 
@@ -384,10 +408,19 @@ export class PosStore {
     );
   }
 
-  /** Cash is single-phase and works offline; the change is the tendered amount minus what was due. */
+  /**
+   * Cash is single-phase and works offline; the change is the tendered amount minus what was due.
+   * While the till has a connection it refuses an amount above what the bill still needs (with the tip typed with the payment): every payment goes through the sync, so the server cannot tell this
+   * payment from one replayed after an outage and keeps whatever it is sent (FND-256). Offline the amount is taken and the server records any excess for a manager when it syncs.
+   * The payment says what the till showed for the bill before the tip typed with it (`totalSeen`), so a till that charged less than the server works out is flagged and not mistaken for a part payment.
+   */
   async payCash(amount: number, tendered: number, tip: number): Promise<void> {
     const o = this.requireEditable();
+    const due = round2(sum2(o.balance, tip));
+    if (this.sync.online() && round2(amount) > due)
+      throw new ApiError(`That is more than the bill's balance. The bill needs ${due.toFixed(2)}${tip > 0 ? ' with the tip' : ''}; to give change, type the cash handed over, not a bigger amount.`, 400, 'validation', {});
     const key = `pay-${crypto.randomUUID()}`;
+    const totalSeen = o.total;
     const withTip = tip > 0 ? { ...o, tipAmount: sum2(o.tipAmount, tip) } : o;
     const payment = {
       id: crypto.randomUUID(), method: 'Cash' as PaymentMethod, status: 'Succeeded' as const, amount, tipAmount: tip, cashTendered: tendered,
@@ -398,7 +431,7 @@ export class PosStore {
       ...withTip, amountPaid: sum2(o.amountPaid, amount), payments: [...o.payments, payment],
       lines: o.lines.map((l) => (l.status === 'Active' ? { ...l, confirmed: true } : l))
     });
-    await this.commit(next, 'payment.cash', { orderId: o.id, method: 'Cash', amount, tip, cashTendered: tendered, idempotencyKey: key }, `Cash payment ${amount.toFixed(2)}`);
+    await this.commit(next, 'payment.cash', { orderId: o.id, method: 'Cash', amount, tip, cashTendered: tendered, totalSeen, idempotencyKey: key }, `Cash payment ${amount.toFixed(2)}`);
   }
 
   /**
@@ -486,13 +519,13 @@ export class PosStore {
   }
 
   /** Applies a change locally, stores it, and queues the matching operation. */
-  private async commit(order: LocalOrder, kind: Parameters<SyncAgentService['enqueue']>[0], payload: unknown, summary: string): Promise<void> {
+  private async commit(order: LocalOrder, kind: Parameters<SyncAgentService['enqueue']>[0], payload: unknown, summary: string, at?: Date): Promise<void> {
     this.edits.set(order.id, this.editsOf(order.id) + 1);   // before anything is awaited: a read that began earlier now knows it is out of date
     const next = { ...order, pendingSync: true };
     const generation = this.scope.generation;
     await this.save(next, true);
     if (this.scope.isCurrent(generation)) this._current.set(next);   // the change is stored and queued for whoever made it; it is only SHOWN to them
-    await this.sync.enqueue(kind, payload, summary, order.id);
+    await this.sync.enqueue(kind, payload, summary, order.id, at);
     await this.refreshBills();
   }
 
