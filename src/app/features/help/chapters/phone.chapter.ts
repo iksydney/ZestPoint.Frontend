@@ -111,7 +111,7 @@ export const PHONE: Chapter = {
         ['**A handheld\'s own printer**', 'For example a Sunmi handheld. It prints on itself.']
       ]),
       list(
-        'It prints the customer\'s **receipt**, a **gift card slip**, the **shift summary**, **price and barcode labels** and **table QR stickers**, and a bill\'s **kitchen and bar tickets**.',
+        'It prints the customer\'s **receipt**, a **refund slip**, a **gift card slip**, the **shift summary**, **price and barcode labels** and **table QR stickers**, and a bill\'s **kitchen and bar tickets**.',
         'The phone uses the **first printer, in the order set on the website, that is for what it is printing**. Kitchen and bar tickets go to the printer that lists that ticket\'s station.',
         '**Test print** on the printers page of the Till tab prints a test page, to check the paper and the connection. Printers are added and changed on the website, not on the phone.',
         'Labels need the right to print labels. Table stickers need the right to set up tables, because a sticker lets anyone order at that table.',

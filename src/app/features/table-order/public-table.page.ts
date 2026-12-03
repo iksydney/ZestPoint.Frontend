@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { PublicMenuItemDto, PublicTableMenuDto, PublicTableRequestDto } from '../../core/models/table-ordering.model';
+import { sum2, sumOfProducts2 } from '../../core/offline/order-calc';
 import { toApiError } from '../../core/services/api.util';
 import { PublicTableApi } from '../../core/services/table-ordering.service';
 import { tableWording } from '../../core/table-wording';
@@ -173,7 +174,7 @@ export class PublicTablePageComponent implements OnInit {
   protected readonly chosenOptions = signal<readonly string[]>([]);
 
   protected readonly basketCount = computed(() => this.basket().reduce((n, l) => n + l.quantity, 0));
-  protected readonly basketTotal = computed(() => Math.round(this.basket().reduce((sum, l) => sum + l.unitPrice * l.quantity, 0) * 100) / 100);
+  protected readonly basketTotal = computed(() => sumOfProducts2(this.basket().map((l) => [l.unitPrice, l.quantity] as const)));
 
   constructor() { this.destroyRef.onDestroy(() => this.stopPolling()); }
 
@@ -234,7 +235,7 @@ export class PublicTablePageComponent implements OnInit {
   private add(item: PublicMenuItemDto, optionIds: readonly string[]): void {
     const options = item.options.filter((o) => optionIds.includes(o.id));
     const key = `${item.id}|${[...optionIds].sort().join(',')}`;
-    const unitPrice = Math.round(((item.price ?? 0) + options.reduce((sum, o) => sum + o.priceDelta, 0)) * 100) / 100;
+    const unitPrice = sum2(item.price ?? 0, ...options.map((o) => o.priceDelta));
     this.basket.update((list) => {
       const same = list.find((l) => l.key === key);
       return same ? list.map((l) => (l.key === key ? { ...l, quantity: Math.min(50, l.quantity + 1) } : l))

@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { DailySummaryDto, DailySummaryHeadDto } from '../../core/models/daily-summary.model';
+import { DailySummaryDto, DailySummaryHeadDto, SummarySalesDto } from '../../core/models/daily-summary.model';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -68,7 +68,10 @@ import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-sele
           <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Sales" data-testid="sum-sales">
             <div class="app-card"><p class="text-xs font-medium uppercase tracking-wide text-ink/70">Net sales</p><p class="mt-1 text-xl font-bold">{{ c.sales.net | currency: c.currencyCode : 'symbol-narrow' : '1.2-2' }}</p>
               @if (c.sales.changePercent !== null) { <p class="text-xs text-ink/70">{{ c.sales.changePercent > 0 ? 'Up' : c.sales.changePercent < 0 ? 'Down' : 'Level' }} {{ (c.sales.changePercent < 0 ? -c.sales.changePercent : c.sales.changePercent) }}% on the same day last week ({{ c.sales.sameDayLastWeekNet | currency: c.currencyCode : 'symbol-narrow' : '1.2-2' }})</p> }
-              @else { <p class="text-xs text-ink/70">Nothing last week to compare with.</p> }</div>
+              @else { <p class="text-xs text-ink/70">Nothing last week to compare with.</p> }
+              @if (refundedAny(c.sales)) {
+                <p class="mt-1 text-xs text-ink/70" data-testid="sum-refunded">After {{ (c.sales.refundedGoods ?? 0) | currency: c.currencyCode : 'symbol-narrow' : '1.2-2' }} of goods refunded. Refunds also gave back {{ (c.sales.refundedTax ?? 0) | currency: c.currencyCode : 'symbol-narrow' : '1.2-2' }} of tax and {{ (c.sales.refundedTip ?? 0) | currency: c.currencyCode : 'symbol-narrow' : '1.2-2' }} of tips, which are not taken off net sales.</p>
+              }</div>
             <div class="app-card"><p class="text-xs font-medium uppercase tracking-wide text-ink/70">Bills</p><p class="mt-1 text-xl font-bold">{{ c.sales.bills | number }}</p></div>
             <div class="app-card"><p class="text-xs font-medium uppercase tracking-wide text-ink/70">Average bill</p><p class="mt-1 text-xl font-bold">{{ c.sales.average | currency: c.currencyCode : 'symbol-narrow' : '1.2-2' }}</p></div>
             <div class="app-card"><p class="text-xs font-medium uppercase tracking-wide text-ink/70">Cash difference</p><p class="mt-1 text-xl font-bold" [class.text-danger]="c.shifts.cashDifference < 0">{{ c.shifts.cashDifference | currency: c.currencyCode : 'symbol-narrow' : '1.2-2' }}</p><p class="text-xs text-ink/70">Counted minus expected, of the shifts closed.</p></div>
@@ -160,6 +163,9 @@ export class DailySummaryComponent implements OnInit {
   protected readonly sentNote = signal<string | null>(null);
 
   protected readonly canSetUp = computed(() => this.auth.hasPermission('settings.daily_summary.manage'));
+
+  /** The day had a refund: net sales are after the goods it gave back, and the tax and tip it gave back are told apart. A summary built before these figures existed says nothing. */
+  protected refundedAny(s: SummarySalesDto): boolean { return (s.refundedGoods ?? 0) > 0 || (s.refundedTax ?? 0) > 0 || (s.refundedTip ?? 0) > 0; }
 
   ngOnInit(): void { void this.load(this.route.snapshot.queryParamMap.get('date')); }
 

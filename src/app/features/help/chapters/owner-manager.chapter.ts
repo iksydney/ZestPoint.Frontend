@@ -14,7 +14,7 @@ export const OWNER: Chapter = {
     section('owner-morning', 'Your morning in five minutes', [
       steps(
         '**The bell.** Open the speech-bubble button at the top. It lists what ZestPoint has to tell you, newest first. Open a notice to go to the screen it is about, or mark them all read.',
-        '**Yesterday.** Open **Sell**, **Reports**, **Daily Summary**. It was built that morning and is kept as it was: sales against the same day last week, money taken, shifts, voids and discounts, stock and what sold best. Choose a branch to see just that one. It can also be sent to you each morning (see **Daily Summary Set-up**).',
+        '**Yesterday.** Open **Sell**, **Reports**, **Daily Summary**. It was built that morning and is kept as it was: sales against the same day last week, money taken, shifts, voids and discounts, stock and what sold best. Choose a branch to see just that one. On a day with refunds, the **Net sales** card says how much of the goods was refunded (net sales are after that) and that the tax and the tips those refunds gave back are not taken off. It can also be sent to you each morning (see **Daily Summary Set-up**).',
         '**All branches.** Open **Head Office**, **Reports**, **Head Office Overview**: every branch side by side for the period you choose, with each branch\'s share and how it moved on the period before.',
         '**Anything unusual.** Open **Head Office**, **Reports**, **Loss Prevention** and look at the alerts.',
         '**What waits for you.** Stock adjustments, stock takes, purchase orders, shifts and market runs wait for someone to approve them. Your bell and, if you use the phone app, its **Owner** part tell you (the owner finds it under **More**, then **More of ZestPoint**).'
@@ -43,7 +43,7 @@ export const OWNER: Chapter = {
     section('owner-money', 'Where the money is', [
       p('Some money in your business is not yours yet, or not in the till. ZestPoint keeps each of these apart so you can see them.'),
       table(['Money', 'Whose it is until', 'Where to see it'], [
-        ['**Tips**', 'Held by the business until paid to the person who served the bill, or given away', '**Sell**, **Tips**'],
+        ['**Tips**', 'Held by the business until paid to the person who served the bill, or given away. When a bill is refunded, the refund gives back its share of the bill\'s tip, and the register falls by that share: what is collected for the person, and what is held for them, are less by it. A tip that has already been paid out is not taken back, so what is held for that person can then be a minus figure, and nothing more is paid out of it', '**Sell**, **Tips**'],
         ['**Gift cards**', 'Owed to whoever holds the card until it is spent. A card sold is not a sale; spending it is.', '**Customers**, **Reports**, **Gift Cards**'],
         ['**Loyalty points**', 'Owed to customers as money off, once you give a point a value', '**Customers**, **Reports**, **Loyalty Points Report**'],
         ['**Supplier debts**', 'Owed to suppliers until you record a payment', '**Purchasing**, **Supplier Payments**'],
@@ -145,7 +145,7 @@ export const MANAGER: Chapter = {
       p('Many things in ZestPoint need a second person. You are often that person.'),
       table(['What', 'What you do', 'Where'], [
         ['**A void** of a sent item or a whole bill', 'Type your staff code and PIN (or an administrator\'s e-mail and password) on the till where the void is made. This is asked **every time**, even if you are signed in.', 'At the till'],
-        ['**A refund**', 'Only a role that holds the refund right can approve one: type your staff code and PIN in the refund window. By default that is the General Manager, the Company Administrator and the owner, not the Supervisor. If you hold the right and are the one refunding, nothing is typed: your own name is recorded.', 'At the till, or **My Sales**'],
+        ['**A refund**', 'Only a role that holds the refund right can approve one: type your staff code and PIN in the refund window. By default that is the General Manager, the Company Administrator and the owner, not the Supervisor. If you hold the right and are the one refunding, nothing is typed: your own name is recorded. The refund ends with a slip for the customer; you may switch a slip\'s link off if it should no longer be opened.', 'At the till, or **My Sales**'],
         ['**A discount over the limit**', 'Only someone who may approve can give it. Cashiers, by default, cannot give discounts at all.', 'At the till'],
         ['**Paying before the bar is ready**', 'Type your code and PIN to let a bill be paid while the bar still holds it. The record names you.', 'At the till'],
         ['**A layby cancelled**', 'Needs a supervisor\'s staff code and PIN; the customer gets back what was paid less the fee you set.', '**Customers**, **Laybys**'],
@@ -154,7 +154,7 @@ export const MANAGER: Chapter = {
         ['**A stock adjustment or stock take**', 'Approve or reject.', '**Stock**'],
         ['**A market run**', 'Confirm it, or query it with a question. You must not be the buyer.', '**Purchasing**, **Market Runs**'],
         ['**A cash difference from an offline till**', 'Press **Clear** and say why. An excess is recorded as paid back out of your open shift. Forgiving a shortfall is for the owner or a general manager.', '**Sell**, **Reports**, **Offline Price Differences**'],
-        ['**A tip paid out**', 'Record what is paid to a person or given away. It cannot be more than what is held.', '**Sell**, **Tips**']
+        ['**A tip paid out**', 'Record what is paid to a person or given away. It cannot be more than what is held, and what is held falls when a bill with a tip is refunded. If the signal is lost while you record it, press again: it is recorded once.', '**Sell**, **Tips**']
       ]),
       careful('A wrong PIN counts toward a lock. Five wrong PINs on one person lock them for 15 minutes. ZestPoint\'s sentence for a wrong code never says which part was wrong.')
     ]),

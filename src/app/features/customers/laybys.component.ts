@@ -1,9 +1,11 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CompanySettingsDto, PaymentMethod, VoidAuthorizer } from '../../core/models/ops.model';
 import { FEATURES } from '../../core/models/rbac.model';
+import { percentOf2, round2, sum2 } from '../../core/offline/order-calc';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
@@ -20,7 +22,7 @@ import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.componen
  */
 @Component({
     selector: 'zp-laybys',
-    imports: [CurrencyPipe, DatePipe, FormsModule, DialogComponent, StatusBadgeComponent, VoidAuthoriserComponent],
+    imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, DialogComponent, StatusBadgeComponent, VoidAuthoriserComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -94,12 +96,15 @@ import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.componen
       @if (current(); as c) {
         <div class="space-y-3">
           <p class="text-sm">{{ c.customerName }} has paid {{ c.paid | currency: currency() : 'symbol-narrow' : '1.2-2' }}.
-            @if (feePercent() > 0) { The company keeps {{ feePercent() }}% of that ({{ feeOf(c) | currency: currency() : 'symbol-narrow' : '1.2-2' }}) and gives back <strong data-testid="lb-refund">{{ c.paid - feeOf(c) | currency: currency() : 'symbol-narrow' : '1.2-2' }}</strong>. }
+            @if (feePercent() > 0) { The company keeps {{ feePercent() }}% of that ({{ feeOf(c) | currency: currency() : 'symbol-narrow' : '1.2-2' }}) and gives back <strong data-testid="lb-refund">{{ refundOf(c) | currency: currency() : 'symbol-narrow' : '1.2-2' }}</strong>. }
             @else { All of it is given back. }
             Each payment is refunded the way it was made. The goods become available to sell again.</p>
           <div><label class="app-label" for="lb-reason">Why is it cancelled?</label><input id="lb-reason" class="app-input" maxlength="150" data-testid="lb-reason" [ngModel]="reason()" (ngModelChange)="reason.set($event)" /></div>
           @if (dialog() === 'cancel') { <zp-void-authoriser [clearSecret]="attempts()" (changed)="authorizer.set($event)" /> }
-          @if (dialogError()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="lb-cancel-error">{{ dialogError() }}</p> }
+          @if (dialogError()) {
+            <p class="sys-alert sys-alert-danger" role="alert" data-testid="lb-cancel-error">{{ dialogError() }}
+              @if (shiftNeeded()) { <a class="ml-1 font-semibold underline" routerLink="/app/pos/day-management" data-testid="lb-cancel-link">Open Start / End of Day</a> }</p>
+          }
           <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="dialog.set(null)">Keep the layby</button><button type="button" class="btn-primary" data-testid="lb-cancel-confirm" [disabled]="busy() || reason().trim().length < 3 || !authorizer()" (click)="cancel()">Cancel layby</button></div>
         </div>
       }
@@ -124,6 +129,8 @@ export class LaybysComponent {
   protected readonly notice = signal<string | null>(null);
   protected readonly dialog = signal<'pay' | 'cancel' | null>(null);
   protected readonly dialogError = signal<string | null>(null);
+  /** The server refused to give cash back because the company asks for a shift running and the person has none: the way to start one is shown beside its sentence. */
+  protected readonly shiftNeeded = computed(() => /^Start your shift/.test(this.dialogError() ?? ''));
   protected readonly current = signal<LaybyDto | null>(null);
   protected readonly amount = signal(0);
   protected readonly method = signal<PaymentMethod>('Cash');
@@ -151,7 +158,10 @@ export class LaybysComponent {
   }
 
   /** What is kept on cancelling: the company's percentage of what was paid, to the cent (the server works out the same figure). */
-  protected feeOf(c: LaybyDto): number { return Math.round(c.paid * this.feePercent()) / 100; }
+  protected feeOf(c: LaybyDto): number { return percentOf2(c.paid, this.feePercent()); }
+
+  /** What goes back to the customer on cancelling: what they paid less the fee. */
+  protected refundOf(c: LaybyDto): number { return sum2(c.paid, -this.feeOf(c)); }
 
   protected async load(): Promise<void> {
     const branchId = this.branchId();
@@ -179,7 +189,7 @@ export class LaybysComponent {
     if (!c) return;
     this.busy.set(true);
     this.dialogError.set(null);
-    const amount = Math.round(this.amount() * 100) / 100;
+    const amount = round2(this.amount());
     try {
       const bill = await firstValueFrom(this.ordersApi.pay(c.orderId, {
         method: this.method(), amount, tip: 0, cashTendered: this.method() === 'Cash' ? amount : null, token: null, idempotencyKey: `pay-${crypto.randomUUID()}`, rowVersion: null

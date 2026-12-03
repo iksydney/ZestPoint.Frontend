@@ -172,10 +172,23 @@ test.describe('Refunds', () => {
     await page.getByTestId('refund-close').click();
     await expect(dialog).toHaveCount(0);
 
-    // Every payment on the bill is now given back, and the server's My Sales counts only payments that stand (its figures and its "With a refund" filter
-    // lose a bill that was refunded in full): the bill leaves the list, offers no second Refund, and Payments History is where its payment is found.
-    await expect(page.getByTestId('report-empty')).toBeVisible();
+    // Every payment on the bill is now given back, and the bill STAYS in My Sales, on the day of its payment, marked Refunded (FND-223: the server lists a bill by its latest payment that was
+    // taken, whatever became of it). It offers no second Refund, its slips can still be opened from its row, the filter "With a refund" finds it and the Refunded figure counts it.
+    await expect(page.getByTestId('report-empty')).toHaveCount(0);
+    await expect(page.getByTestId('report-table')).toContainText('Refunded');
+    await expect(page.getByTestId('report-table')).not.toContainText('Paid, part refunded');
     await expect(page.locator('[data-testid^="sale-refund-"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid^="sale-slips-"]')).toHaveCount(1);
+    await expect(page.getByTestId('report-summary')).toContainText('2,700.00');
+    await page.getByTestId('filter-status').selectOption('refunded');
+    await page.getByTestId('filter-apply').click();
+    await expect(page.getByTestId('report-table')).toContainText('Party');
+    await page.getByTestId('filter-status').selectOption('paid');
+    await page.getByTestId('filter-apply').click();
+    await expect(page.getByTestId('report-empty')).toBeVisible();                              // "Paid" is the other kind of bill: this one is not among them
+    await page.getByTestId('filter-status').selectOption('');
+    await page.getByTestId('filter-apply').click();
+    await expect(page.getByTestId('report-table')).toContainText('Party');
 
     // Payments History: the payment, how much of it was given back, and that it was reversed.
     await page.goto('/app/pos/reports/payments-history');
@@ -256,17 +269,23 @@ test.describe('Refunds', () => {
     const after = await api(a, 'GET', `/api/v1/orders/${bill.id}`);
     expect((after.body.result as BillRead).payments[0]!.refunded).toBe(500);                 // none of the refusals moved any money
 
-    // The record: one refund, asked by Ada and approved by somebody else; the two refused attempts in the dialog are on record too.
+    // The record: one refund, asked by Ada and approved by somebody else. The three refused attempts (the supervisor and the wrong PIN in the window, and the supervisor's details sent to the server
+    // directly) are on record under Refunds too, as their own kind (pos.refund.authorisation_refused, which says which right was asked for), and are no longer filed with the voids.
     await activity(page, 'pos.refund');
-    const row = page.getByTestId('audit-table').locator('tbody tr');
-    await expect(row).toHaveCount(1);
-    await expect(row).toContainText('Ada Cashier');
-    const details = await row.locator('td').nth(4).innerText();
+    const table = page.getByTestId('audit-table');
+    const processed = table.locator('tbody tr', { hasText: 'pos.refund.processed' });
+    await expect(processed).toHaveCount(1);
+    await expect(processed).toContainText('Ada Cashier');
+    const details = await processed.locator('td').nth(4).innerText();
     const ids = /"requestedBy":"([0-9a-f-]{36})","approvedBy":"([0-9a-f-]{36})"/.exec(details);
     expect(ids, details).not.toBeNull();
     expect(ids![1]).not.toBe(ids![2]);
+    const refused = table.locator('tbody tr', { hasText: 'pos.refund.authorisation_refused' });
+    await expect(refused).toHaveCount(3);
+    await expect(refused.first()).toContainText('pos.refund.process');
+    await expect(table.locator('tbody tr')).toHaveCount(4);
     await page.getByTestId('audit-filter').selectOption('pos.void');
-    await expect(page.getByTestId('audit-table')).toContainText('pos.void.authorisation_refused');
+    await expect(table).toContainText('Nothing matches these filters.');                            // a refused refund approval is no longer a void
     await ada.context.close();
   });
 

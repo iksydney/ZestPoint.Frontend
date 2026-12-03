@@ -74,10 +74,12 @@ export interface TaxRateDto {
 export interface CreateTaxRateRequest {
   name: string;
   percent: number;
+  /** A liability account of the ledger that this rate's tax is kept in. Null: the company's Tax collected account. */
+  outputAccountId: string | null;
   isActive: boolean;
 }
 
-/** What a rate's screen edits besides its percentage (a dated version). The ledger account is sent back as it was: the screen does not offer it yet. */
+/** What a rate's screen edits besides its percentage (a dated version). `outputAccountId` is the ledger account the rate's tax is kept in; null is the company's Tax collected account. */
 export interface UpdateTaxRateRequest {
   name: string;
   isActive: boolean;

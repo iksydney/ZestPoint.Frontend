@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { StockUnit } from '../../core/models/ops.model';
 import { ClaimSlipDto, DiscrepancyDto, DiscrepancyKind, DiscrepancyRequest, ReceiveWorkstationLine, ReceivingLineDto, ReceivingManifestDto, STATUS_TEXT } from '../../core/models/purchasing.model';
-import { netUnitCost, round2, tareWithinTolerance } from '../../core/purchase-math';
+import { acceptedValue, shortfallValue, tareWithinTolerance } from '../../core/purchase-math';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { ReceivingApi } from '../../core/services/purchasing.services';
@@ -387,12 +387,12 @@ export class GoodsReceivingComponent implements OnInit, OnDestroy {
   protected readonly creditPending = computed(() => {
     const m = this.manifest();
     if (!m?.canSeeCosts) return 0;
-    return round2(this.rows().reduce((n, r) => n + r.short * (r.line.unitCost ?? 0) * (1 - (r.line.discountPercent ?? 0) / 100) * (m.taxInclusive ? 1 : 1 + (r.line.taxRatePercent ?? 0) / 100), 0));
+    return shortfallValue(this.rows().map((r) => ({ quantity: r.short, unitCost: r.line.unitCost ?? 0, discountPercent: r.line.discountPercent ?? 0, taxRatePercent: r.line.taxRatePercent ?? 0 })), m.taxInclusive);
   });
   protected readonly valuation = computed(() => {
     const m = this.manifest();
     if (!m?.canSeeCosts) return 0;
-    return round2(this.rows().reduce((n, r) => n + (r.e.checked ? r.e.accepted : 0) * netUnitCost(r.line.unitCost ?? 0, r.line.discountPercent ?? 0, r.line.taxRatePercent ?? 0, m.taxInclusive) * (1 + (r.line.taxRatePercent ?? 0) / 100), 0));
+    return acceptedValue(this.rows().map((r) => ({ quantity: r.e.checked ? r.e.accepted : 0, unitCost: r.line.unitCost ?? 0, discountPercent: r.line.discountPercent ?? 0, taxRatePercent: r.line.taxRatePercent ?? 0 })), m.taxInclusive);
   });
   protected readonly routing = computed(() => {
     const m = this.manifest();

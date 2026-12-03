@@ -8,6 +8,7 @@ import { InventoryItemDto, MovementDto, PackageContentDto, PackageDto, SaveInven
 import { TaxRateDto } from '../../core/models/tax.model';
 import { BinDto } from '../../core/models/purchasing.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { markupPercent2, priceAtMarkup2, sumOfProducts2, times2 } from '../../core/offline/order-calc';
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { ApiError, toApiError } from '../../core/services/api.util';
 import { StationsService } from '../../core/services/stations.service';
@@ -516,7 +517,7 @@ export class StockCardComponent implements OnDestroy {
   protected readonly pkgError = signal<string | null>(null);
   protected readonly pkgMsg = signal<string | null>(null);
   /** The total of the rows on screen; rows without a known price count as nothing until the server prices them on save. */
-  protected readonly pkgTotal = computed(() => Math.round(this.pkgRows().reduce((s, r) => s + (r.unitPrice ?? 0) * r.quantity, 0) * 100) / 100);
+  protected readonly pkgTotal = computed(() => sumOfProducts2(this.pkgRows().map((r) => [r.unitPrice ?? 0, r.quantity] as const)));
   private pkgSearchSeq = 0;
   protected readonly units = signal<readonly SellingUnitDto[]>([]);
   protected readonly unitName = signal('');
@@ -665,7 +666,7 @@ export class StockCardComponent implements OnDestroy {
     const cost = this.lastCost();
     const price = this.f()[key];
     if (!cost || price === null || price === undefined) return null;
-    return Math.round(((price - cost) / cost) * 10000) / 100;
+    return markupPercent2(price, cost);
   }
 
   protected setPrice(key: PriceKey, value: unknown): void { this.patch({ [key]: num(value) } as Partial<SaveInventoryItemRequest>); }
@@ -674,7 +675,7 @@ export class StockCardComponent implements OnDestroy {
     const cost = this.lastCost();
     const percent = num(value);
     if (!cost || percent === null) return;
-    this.patch({ [key]: Math.round(cost * (1 + percent / 100) * 100) / 100 } as Partial<SaveInventoryItemRequest>);
+    this.patch({ [key]: priceAtMarkup2(cost, percent) } as Partial<SaveInventoryItemRequest>);
   }
 
   // ---- Load ------------------------------------------------------------------------------------
@@ -906,7 +907,7 @@ export class StockCardComponent implements OnDestroy {
   protected unitPrice(size: number): number | null {
     const f = this.f() as { specialPrice?: number | null; sellingPrice?: number | null };
     const each = this.item()?.onSpecial ? f.specialPrice : f.sellingPrice;
-    return each === null || each === undefined ? null : Math.round(each * size * 100) / 100;
+    return each === null || each === undefined ? null : times2(each, size);
   }
 
   protected async addUnit(): Promise<void> {

@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { toApiError } from '../../core/services/api.util';
 import { BranchContextService } from '../../core/services/branch-context.service';
-import { LedgerApi, TipPayoutResult } from '../../core/services/ledger.services';
+import { LedgerApi, PaidTips } from '../../core/services/ledger.services';
 import { DialogComponent } from '../../shared/ui/feedback';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { TipSummary, TipsApi } from '../pos-billing/tips.component';
@@ -16,12 +15,12 @@ import { formatCents, isDay, parseAmount, toNumber, centsOf } from './ledger-rul
  * into the ledger by it: the Ledger job posts the payout from the register like any other (Tips owed against cash or the bank), so it shows in the Ledger Journal, not in the list of
  * entries typed by hand. A donation is not offered here; it stays on the Tips screen.
  *
- * The register's request carries no id of its own, so a repeat after a lost answer cannot be told from a second payout. This form therefore never offers a blind repeat: when the
- * answer is lost it says so, points at the Tips screen, and stays closed to another press until it is opened again.
+ * The request carries an id (a new Guid when the form opens), so a repeat after a lost answer is the same payout and is recorded once: when the answer is lost the form says that trying again is
+ * safe and stays open, and the server answers "That payout was already recorded." (a success). The id is renewed only when the server says it knows it for a different payout (a 409).
  */
 @Component({
     selector: 'zp-ledger-tip-payout',
-    imports: [FormsModule, RouterLink, DialogComponent, SearchSelectComponent],
+    imports: [FormsModule, DialogComponent, SearchSelectComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <zp-dialog [open]="open()" title="Pay out tips" [wide]="true" [phoneFull]="true" (closed)="closed.emit()">
@@ -67,9 +66,6 @@ import { formatCents, isDay, parseAmount, toNumber, centsOf } from './ledger-rul
           </div>
         }
         @if (problem(); as p) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="tip-payout-problem">{{ p }}</p> }
-        @if (uncertain()) {
-          <p class="text-sm" data-testid="tip-payout-uncertain">Open the <a class="underline" routerLink="/app/pos/tips" (click)="closed.emit()">Tips screen</a> to see whether the payout was recorded.</p>
-        }
         <div class="flex justify-end gap-2">
           <button type="button" class="btn-ghost" data-testid="tip-payout-cancel" (click)="closed.emit()">Cancel</button>
           <button type="submit" class="btn-primary" data-testid="tip-payout-submit" [disabled]="!canSubmit()">{{ busy() ? 'Paying out...' : 'Pay out' }}</button>
@@ -87,7 +83,7 @@ export class LedgerTipPayoutComponent {
   /** Today on the company's calendar (the entries screen works it out from the lock), so a date is never chosen by the browser's own clock. */
   readonly today = input<string | null>(null);
   readonly closed = output<void>();
-  readonly paid = output<TipPayoutResult>();
+  readonly paid = output<PaidTips>();
 
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
@@ -101,8 +97,8 @@ export class LedgerTipPayoutComponent {
   protected readonly note = signal('');
   protected readonly busy = signal(false);
   protected readonly problem = signal<string | null>(null);
-  /** The answer was lost: nothing is sent again from this form (see the class comment). */
-  protected readonly uncertain = signal(false);
+  /** The id of the payout on screen (see the class comment). */
+  private payoutId = '';
 
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => this.branches.branches().map((b) => ({ value: b.id, label: b.name })));
   protected readonly holders = computed(() => (this.summary()?.staff ?? []).filter((r) => r.held > 0));
@@ -119,7 +115,7 @@ export class LedgerTipPayoutComponent {
   });
   protected readonly canSubmit = computed(() => {
     const a = parseAmount(this.amount());
-    return !this.busy() && !this.uncertain() && !this.loading() && !this.loadError() && this.branchId() !== '' && this.membershipId() !== '' && a.kind === 'ok' && a.cents > 0 && !this.amountError() && isDay(this.paidOn());
+    return !this.busy() && !this.loading() && !this.loadError() && this.branchId() !== '' && this.membershipId() !== '' && a.kind === 'ok' && a.cents > 0 && !this.amountError() && isDay(this.paidOn());
   });
 
   constructor() {
@@ -149,7 +145,7 @@ export class LedgerTipPayoutComponent {
     this.reference.set('');
     this.note.set('');
     this.problem.set(null);
-    this.uncertain.set(false);
+    this.payoutId = crypto.randomUUID();
     this.busy.set(false);
     this.loadError.set(null);
     this.loading.set(true);
@@ -166,17 +162,22 @@ export class LedgerTipPayoutComponent {
     this.problem.set(null);
     try {
       const result = await firstValueFrom(this.api.payOutTips({
-        branchId: this.branchId(), kind: 'Staff', membershipId: this.membershipId(), beneficiary: null, amount: toNumber(a.cents), paidOn: this.paidOn(), method: this.method(),
+        id: this.payoutId, branchId: this.branchId(), kind: 'Staff', membershipId: this.membershipId(), beneficiary: null, amount: toNumber(a.cents), paidOn: this.paidOn(), method: this.method(),
         reference: this.reference().trim() || null, note: this.note().trim() || null
       }));
       this.paid.emit(result);
     } catch (err) {
       const e = toApiError(err);
+      const why = Object.values(e.fieldErrors)[0]?.[0] ?? e.message;
       if (e.status === 0) {
-        this.uncertain.set(true);
-        this.problem.set(`${e.message} ZestPoint cannot tell whether the payout was recorded, and sending it again could pay it twice.`);
+        // The answer may have been lost after the server recorded it: the same id goes again, so a repeat is the same payout and is recorded once.
+        this.problem.set(`${why} Trying again is safe: the payout is recorded once.`);
+      } else if (e.status === 409) {
+        // The server knows this id for a different payout (an earlier try that was recorded and then changed): a new id for what is on screen, and a look at the Tips screen first.
+        this.problem.set(`${why} An earlier try of this form may already be recorded: look on the Tips screen before you pay it out again.`);
+        this.payoutId = crypto.randomUUID();
       } else {
-        this.problem.set(Object.values(e.fieldErrors)[0]?.[0] ?? e.message);
+        this.problem.set(why);
       }
     } finally {
       this.busy.set(false);

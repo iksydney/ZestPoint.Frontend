@@ -43,6 +43,8 @@ export interface CompanySettingsDto {
   discountApprovalPercent: number;
   cashVarianceReviewThreshold: number;
   requireOpenShiftToSell: boolean;
+  /** A refund that pays cash out of a drawer needs the person to have a shift open (so the cash that goes back is counted in their drawer). Optional in a save: left out keeps it. */
+  requireOpenShiftToRefundCash?: boolean;
   /** Branch managers may set their own branch's prices and what it sells. Off: only head office does. */
   branchManagersMaySetPrices?: boolean;
   /** What one loyalty point is worth when spent as money off a bill. 0: points cannot be spent. */
@@ -503,6 +505,13 @@ export interface OrderDto {
   /** The tax the refunds so far have given back, in all and by rate. */
   refundedTax?: number;
   refundTaxes?: RefundTaxRowDto[];
+  /** The tip the refunds so far have given back, and what is left of `refundedTotal` once the tax and the tip are taken out: the goods' share, which is all that net sales deduct. */
+  refundedTip?: number;
+  refundedGoods?: number;
+  /** The slip (credit note) of every refund on the bill, oldest first. A refund made before slips existed has none listed. A colleague who may not hold the bill's receipt gets each slip without its link. */
+  refundSlips?: RefundSlipDto[];
+  /** Only in the answer to a refund: the slip of that refund (a refund asked for again with its key gets the first one's), to print and share. */
+  refundSlip?: RefundSlipDto | null;
   balance: number;
   openedAtUtc: string;
   closedAtUtc: string | null;
@@ -561,6 +570,49 @@ export interface VoidRequestDto {
   dateCreated: string;
 }
 
+/**
+ * The slip (credit note) of one refund: a snapshot made when the refund was made, like a receipt. Mirrors the backend's `RefundSlipDto`. `shareToken` is the secret of its web link (the page is
+ * /rs/{shareToken}); it is null once a manager switched the link off (`linkSwitchedOff`) and also for a colleague who may read the bill but not hold its slips. `reason` is not on the public page.
+ */
+export interface RefundSlipDto {
+  id: string;
+  number: number;
+  refundId: string;
+  orderNumber: number;
+  issuedAtUtc: string;
+  companyName: string;
+  shortName: string;
+  initialsFallback: string;
+  logoUrl: string | null;
+  tagline: string | null;
+  header: string | null;
+  footer: string | null;
+  currencyCode: string;
+  timeZoneId: string;
+  branchName: string;
+  label: string | null;
+  servedBy: string | null;
+  reason: string | null;
+  /** What was refunded and how it divides: `goods + tax + tip = amount`. */
+  amount: number;
+  goods: number;
+  tax: number;
+  tip: number;
+  /** The tax this refund gave back, by rate. Empty for a bill with no tax. */
+  taxByRate: RefundTaxRowDto[];
+  /** How the bill was paid for (Cash, Card, Transfer, Points, GiftCard) and, in words, how the money went back. */
+  method: string;
+  howItWentBack: string;
+  paidOutInCash: boolean;
+  giftCardLast4: string | null;
+  refundedBy: string;
+  approvedBy: string | null;
+  billTotal: number;
+  refundedSoFar: number;
+  shareToken: string | null;
+  linkSwitchedOff: boolean;
+}
+
 export interface ReceiptLineDto { name: string; quantity: number; unitPrice: number; lineTotal: number; modifiers: string[]; contents?: PackagePartDto[] }
 
 export interface ReceiptDto {
@@ -606,6 +658,10 @@ export interface ReceiptDto {
   change: number;
   printCount: number;
   isDemoPayment: boolean;
+  /** Cash an offline till took above what the server worked the bill out to, owed back to the customer (the whole payment on a bill that came to nothing), as at the moment the receipt was issued. 0 almost always. */
+  cashOwedBack?: number;
+  /** The balance a manager forgave after an offline cash payment fell short, as at the moment the receipt was issued. 0 almost always. */
+  shortfallForgiven?: number;
   /** The secret of the receipt's web link: the page is /r/{shareToken}. Absent on a receipt read before links existed. */
   shareToken?: string | null;
 }

@@ -104,11 +104,17 @@ export interface ExpenseBody extends HandEntryBase { expenseAccountId: string; a
 export interface JournalBody extends HandEntryBase { what: string; lines: { accountId: string; debit: number; credit: number }[] }
 export interface ReverseBody { id: string; date: string | null; reason: string }
 
-/** The Tips register's own request (the same one `TipsApi.create` sends), reached from the ledger by a shortcut for people who hold both rights. */
-export interface TipPayoutBody { branchId: string; kind: 'Staff'; membershipId: string; beneficiary: null; amount: number; paidOn: string; method: 'Cash' | 'Bank' | 'Other'; reference: string | null; note: string | null }
+/**
+ * The Tips register's own request (the same one `TipsApi.create` sends), reached from the ledger by a shortcut for people who hold both rights. `id` is required: a new Guid for each payout, kept across
+ * a lost answer, so that sending it again pays once and answers "That payout was already recorded.".
+ */
+export interface TipPayoutBody { id: string; branchId: string; kind: 'Staff'; membershipId: string; beneficiary: null; amount: number; paidOn: string; method: 'Cash' | 'Bank' | 'Other'; reference: string | null; note: string | null }
 
 /** What the Tips register answers (the fields the ledger screen shows). */
 export interface TipPayoutResult { id: string; number: number; branchName: string; staffName: string | null; amount: number; paidOn: string }
+
+/** The recorded payout and the server's own sentence ("Recorded.", or "That payout was already recorded." for a repeat). */
+export interface PaidTips { readonly payout: TipPayoutResult; readonly message: string | null }
 
 /** The result of a post and the server's own sentence: a replay answers 200 with "That entry was already posted." and the screen shows it. */
 export interface PostedEntry { readonly entry: JournalEntryDto; readonly message: string | null }
@@ -175,8 +181,8 @@ export class LedgerApi {
   reverse(entryId: string, body: ReverseBody): Observable<PostedEntry> { return this.post(`${entryId}/reverse`, body); }
 
   /** The Tips register's own payout, for someone who holds both `ledger.post` and the tips right. The ledger posts it from the register by itself, like any other tips payout. */
-  payOutTips(body: TipPayoutBody): Observable<TipPayoutResult> {
-    return this.http.post<ApiEnvelope<TipPayoutResult>>('/api/v1/ledger/entries/tip-payout', body).pipe(unwrap());
+  payOutTips(body: TipPayoutBody): Observable<PaidTips> {
+    return this.http.post<ApiEnvelope<TipPayoutResult>>('/api/v1/ledger/entries/tip-payout', body).pipe(unwrapWithMessage(), map((r) => ({ payout: r.result, message: r.message })));
   }
 
   private post(path: string, body: object): Observable<PostedEntry> {

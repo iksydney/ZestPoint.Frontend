@@ -8,19 +8,21 @@ import { TaxRateBranchDto, TaxRateDto, TaxRateVersionDto } from '../../core/mode
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
+import { LedgerAccountDto, LedgerApi } from '../../core/services/ledger.services';
 import { BranchesApiService } from '../../core/services/staff.services';
 import { TaxRatesApi } from '../../core/services/tax-rates.service';
 import { parsePercent, percentText } from '../../core/tax-rates';
 import { utcToZoned, zonedToUtc } from '../../core/time-zone';
 import { ConfirmService, DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 
 type When = 'now' | 'date';
 const PERCENT_PROBLEM = 'Type a percentage from 0 to 100, with at most four decimals.';
 const FROM_PROBLEM = 'Choose the date and time it starts.';
 
-interface AddForm { name: string; percent: string }
-interface EditForm { rate: TaxRateDto; name: string; isActive: boolean }
+interface AddForm { name: string; percent: string; accountId: string }
+interface EditForm { rate: TaxRateDto; name: string; isActive: boolean; accountId: string }
 interface ChangeForm { rate: TaxRateDto; percent: string; when: When; from: string }
 interface BranchForm { rate: TaxRateDto; branchId: string; mode: 'own' | 'follow'; percent: string; when: When; from: string }
 
@@ -31,7 +33,7 @@ interface BranchForm { rate: TaxRateDto; branchId: string; mode: 'own' | 'follow
  */
 @Component({
     selector: 'zp-tax-rates',
-    imports: [FormsModule, RouterLink, DialogComponent, StatusBadgeComponent, TenantTimePipe],
+    imports: [FormsModule, RouterLink, DialogComponent, SearchSelectComponent, StatusBadgeComponent, TenantTimePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="flex flex-col gap-4" data-testid="tax-rates">
@@ -64,6 +66,7 @@ interface BranchForm { rate: TaxRateDto; branchId: string; mode: 'own' | 'follow
                     @if (r.isDefault) { <zp-status-badge tone="primary">Default</zp-status-badge> }
                     @if (r.isExempt) { <zp-status-badge tone="primary">Always there</zp-status-badge> }
                     @if (!r.isActive) { <zp-status-badge tone="primary">Switched off</zp-status-badge> }
+                    @if (r.outputAccountName) { <span class="block text-xs text-ink/80" [attr.data-testid]="'rate-account-' + r.name">Its tax is kept in {{ r.outputAccountName }}</span> }
                   </td>
                   <td class="text-right font-mono" [attr.data-testid]="'rate-now-' + r.name">{{ r.isExempt ? 'No tax' : pct(r.percent) }}</td>
                   <td [attr.data-testid]="'rate-next-' + r.name">
@@ -147,11 +150,15 @@ interface BranchForm { rate: TaxRateDto; branchId: string; mode: 'own' | 'follow
     <zp-dialog [open]="!!addForm()" title="Add a rate" (closed)="addForm.set(null)">
       @if (addForm(); as f) {
         <form class="space-y-3" (submit)="$event.preventDefault(); saveAdd()" data-testid="add-rate-form" novalidate>
-          <div><label class="app-label" for="ar-name">Name</label><input id="ar-name" class="app-input" maxlength="40" data-testid="add-rate-name" placeholder="e.g. Reduced rate" [ngModel]="f.name" [ngModelOptions]="{ standalone: true }" (ngModelChange)="addForm.set({ name: $event, percent: f.percent })" />
+          <div><label class="app-label" for="ar-name">Name</label><input id="ar-name" class="app-input" maxlength="40" data-testid="add-rate-name" placeholder="e.g. Reduced rate" [ngModel]="f.name" [ngModelOptions]="{ standalone: true }" (ngModelChange)="addForm.set({ name: $event, percent: f.percent, accountId: f.accountId })" />
             @if (fieldError('name')) { <p class="app-error" role="alert" data-testid="add-rate-name-error">{{ fieldError('name') }}</p> }</div>
-          <div><label class="app-label" for="ar-percent">Percentage (%)</label><input id="ar-percent" inputmode="decimal" class="app-input w-40" data-testid="add-rate-percent" placeholder="e.g. 7.5" [ngModel]="f.percent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="addForm.set({ name: f.name, percent: $event })" />
+          <div><label class="app-label" for="ar-percent">Percentage (%)</label><input id="ar-percent" inputmode="decimal" class="app-input w-40" data-testid="add-rate-percent" placeholder="e.g. 7.5" [ngModel]="f.percent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="addForm.set({ name: f.name, percent: $event, accountId: f.accountId })" />
             <p class="app-hint">0 to 100, at most four decimals. It starts now. A rate at 0% is yours to use where an item is zero-rated; it is not the same as Exempt.</p>
             @if (fieldError('percent')) { <p class="app-error" role="alert" data-testid="add-rate-percent-error">{{ fieldError('percent') }}</p> }</div>
+          <div><label class="app-label" for="ar-account">Ledger account for this rate's tax (optional)</label>
+            <zp-search-select inputId="ar-account" testId="add-rate-account" noun="account" placeholder="Search accounts" emptyLabel="Tax collected (the usual account)" [options]="accountOptions()" [value]="f.accountId" (valueChange)="addForm.set({ name: f.name, percent: f.percent, accountId: $event })" />
+            <p class="app-hint" data-testid="add-rate-account-hint">{{ accountHint() }}</p>
+            @if (fieldError('outputAccountId')) { <p class="app-error" role="alert" data-testid="add-rate-account-error">{{ fieldError('outputAccountId') }}</p> }</div>
           @if (dialogError()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="add-rate-error">{{ dialogError() }}</p> }
           <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="addForm.set(null)">Cancel</button><button type="submit" class="btn-primary" data-testid="add-rate-save" [disabled]="busy()">{{ busy() ? 'Saving...' : 'Add the rate' }}</button></div>
         </form>
@@ -183,9 +190,13 @@ interface BranchForm { rate: TaxRateDto; branchId: string; mode: 'own' | 'follow
     <zp-dialog [open]="!!editForm()" [title]="'Edit ' + (editForm()?.rate?.name ?? '')" (closed)="editForm.set(null)">
       @if (editForm(); as f) {
         <form class="space-y-3" (submit)="$event.preventDefault(); saveEdit()" data-testid="edit-rate-form" novalidate>
-          <div><label class="app-label" for="er-name">Name</label><input id="er-name" class="app-input" maxlength="40" data-testid="edit-rate-name" [ngModel]="f.name" [ngModelOptions]="{ standalone: true }" (ngModelChange)="editForm.set({ rate: f.rate, name: $event, isActive: f.isActive })" />
+          <div><label class="app-label" for="er-name">Name</label><input id="er-name" class="app-input" maxlength="40" data-testid="edit-rate-name" [ngModel]="f.name" [ngModelOptions]="{ standalone: true }" (ngModelChange)="editForm.set({ rate: f.rate, name: $event, isActive: f.isActive, accountId: f.accountId })" />
             @if (fieldError('name')) { <p class="app-error" role="alert" data-testid="edit-rate-name-error">{{ fieldError('name') }}</p> }</div>
-          <label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" data-testid="edit-rate-active" [checked]="f.isActive" [disabled]="f.rate.isDefault" (change)="editForm.set({ rate: f.rate, name: f.name, isActive: !f.isActive })" /> Offered for items (untick to switch it off; items and bills that hold it keep it)</label>
+          <div><label class="app-label" for="er-account">Ledger account for this rate's tax</label>
+            <zp-search-select inputId="er-account" testId="edit-rate-account" noun="account" placeholder="Search accounts" emptyLabel="Tax collected (the usual account)" [options]="accountOptionsFor(f.rate)" [value]="f.accountId" (valueChange)="editForm.set({ rate: f.rate, name: f.name, isActive: f.isActive, accountId: $event })" />
+            <p class="app-hint" data-testid="edit-rate-account-hint">{{ accountHint() }}</p>
+            @if (fieldError('outputAccountId')) { <p class="app-error" role="alert" data-testid="edit-rate-account-error">{{ fieldError('outputAccountId') }}</p> }</div>
+          <label class="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" data-testid="edit-rate-active" [checked]="f.isActive" [disabled]="f.rate.isDefault" (change)="editForm.set({ rate: f.rate, name: f.name, isActive: !f.isActive, accountId: f.accountId })" /> Offered for items (untick to switch it off; items and bills that hold it keep it)</label>
           @if (f.rate.isDefault) { <p class="app-hint">This is the default rate, so it cannot be switched off. Choose another default in Settings first.</p> }
           @if (fieldError('isActive')) { <p class="app-error" role="alert">{{ fieldError('isActive') }}</p> }
           @if (dialogError()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="edit-rate-error">{{ dialogError() }}</p> }
@@ -233,6 +244,7 @@ export class TaxRatesComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
   private readonly branchApi = inject(BranchesApiService);
+  private readonly ledger = inject(LedgerApi);
 
   protected readonly rates = signal<readonly TaxRateDto[]>([]);
   protected readonly loading = signal(true);
@@ -254,6 +266,21 @@ export class TaxRatesComponent implements OnInit {
   /** The branches a rate can be given its own percentage at: the active ones the server lists (it lists only the branches the person works at). Read when the screen opens, so a branch made a minute ago is there. */
   private readonly branchList = signal<readonly BranchDto[]>([]);
   protected readonly branchChoices = computed(() => this.branchList().filter((b) => b.isActive));
+  /**
+   * The ledger accounts a rate's tax can be kept in: the active liability accounts that ZestPoint does not keep itself (the server refuses the others with its own sentence, which is shown). Null while
+   * they are being read and when they cannot be (the person may not see the ledger, or the company has no ledger): the rate then keeps the account it has.
+   */
+  private readonly accounts = signal<readonly LedgerAccountDto[] | null>(null);
+  protected readonly accountOptions = computed<readonly SelectOption[]>(() =>
+    (this.accounts() ?? []).filter((a) => a.isActive && a.type === 'Liability' && !a.isSystem).map((a) => ({ value: a.id, label: `${a.code} ${a.name}` })));
+  protected readonly accountHint = computed(() => (this.accounts() === null
+    ? 'The accounts could not be read here (you may not see the ledger), so the account cannot be changed. A rate keeps the one it has.'
+    : 'Where the tax of this rate is kept in the ledger, and what the Pay tax entry settles for it. Leave it as Tax collected unless your accountant keeps this tax in an account of its own.'));
+  /** The choices for one rate: the accounts above, and the rate's own account when it is not among them (switched off since, or the list could not be read). */
+  protected accountOptionsFor(rate: TaxRateDto): readonly SelectOption[] {
+    const list = this.accountOptions();
+    return rate.outputAccountId && !list.some((o) => o.value === rate.outputAccountId) ? [{ value: rate.outputAccountId, label: rate.outputAccountName ?? 'The account it has now' }, ...list] : list;
+  }
   /** Now on the company's clock, the earliest start the date box offers (the server also refuses a start in the past). */
   protected nowLocal(): string { return utcToZoned(new Date().toISOString(), this.zone()); }
 
@@ -262,6 +289,7 @@ export class TaxRatesComponent implements OnInit {
   ngOnInit(): void {
     void this.load();
     void firstValueFrom(this.branchApi.list()).then((b) => this.branchList.set(b)).catch(() => undefined);   // without the list a branch cannot be chosen; the rest of the screen works
+    void firstValueFrom(this.ledger.accounts()).then((a) => this.accounts.set(a)).catch(() => undefined);    // without the list the account cannot be chosen; the rest of the screen works
   }
 
   protected async load(): Promise<void> {
@@ -286,9 +314,9 @@ export class TaxRatesComponent implements OnInit {
 
   private clearProblems(): void { this.dialogError.set(null); this.fieldErrors.set({}); }
 
-  protected openAdd(): void { this.clearProblems(); this.addForm.set({ name: '', percent: '' }); }
+  protected openAdd(): void { this.clearProblems(); this.addForm.set({ name: '', percent: '', accountId: '' }); }
   protected openChange(rate: TaxRateDto): void { this.clearProblems(); this.changeForm.set({ rate, percent: '', when: 'now', from: '' }); }
-  protected openEdit(rate: TaxRateDto): void { this.clearProblems(); this.editForm.set({ rate, name: rate.name, isActive: rate.isActive }); }
+  protected openEdit(rate: TaxRateDto): void { this.clearProblems(); this.editForm.set({ rate, name: rate.name, isActive: rate.isActive, accountId: rate.outputAccountId ?? '' }); }
 
   protected openBranch(rate: TaxRateDto, branchId: string | null, mode: 'own' | 'follow'): void {
     this.clearProblems();
@@ -317,10 +345,10 @@ export class TaxRatesComponent implements OnInit {
 
   /** The fields (lower case) whose messages the form on show draws beside their boxes. */
   private visibleFields(): readonly string[] {
-    if (this.addForm()) return ['name', 'percent'];
+    if (this.addForm()) return ['name', 'percent', 'outputaccountid'];
     const c = this.changeForm();
     if (c) return ['percent', ...(c.when === 'date' ? ['from', 'effectivefromutc'] : [])];
-    if (this.editForm()) return ['name', 'isactive'];
+    if (this.editForm()) return ['name', 'isactive', 'outputaccountid'];
     const b = this.branchForm();
     if (b) return ['branchid', ...(b.mode === 'own' ? ['percent'] : []), ...(b.when === 'date' ? ['from', 'effectivefromutc'] : [])];
     return [];
@@ -339,7 +367,7 @@ export class TaxRatesComponent implements OnInit {
     if (!f) return;
     const percent = parsePercent(f.percent);
     if (percent === null) { this.clearProblems(); this.fieldErrors.set({ percent: [PERCENT_PROBLEM] }); return; }
-    await this.submit(() => firstValueFrom(this.api.create({ name: f.name.trim(), percent, isActive: true })), () => this.addForm.set(null), `${f.name.trim()} added.`);
+    await this.submit(() => firstValueFrom(this.api.create({ name: f.name.trim(), percent, outputAccountId: f.accountId || null, isActive: true })), () => this.addForm.set(null), `${f.name.trim()} added.`);
   }
 
   protected async saveChange(): Promise<void> {
@@ -357,7 +385,7 @@ export class TaxRatesComponent implements OnInit {
   protected async saveEdit(): Promise<void> {
     const f = this.editForm();
     if (!f) return;
-    await this.submit(() => firstValueFrom(this.api.update(f.rate.id, { name: f.name.trim(), isActive: f.isActive, sortOrder: f.rate.sortOrder, outputAccountId: f.rate.outputAccountId, rowVersion: f.rate.rowVersion })),
+    await this.submit(() => firstValueFrom(this.api.update(f.rate.id, { name: f.name.trim(), isActive: f.isActive, sortOrder: f.rate.sortOrder, outputAccountId: f.accountId || null, rowVersion: f.rate.rowVersion })),
       () => this.editForm.set(null), `${f.name.trim()} saved.`);
   }
 

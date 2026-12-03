@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CashMovementRequest, CloseShiftRequest, OpenShiftRequest, ShiftDto } from '../models/nav-ops.model';
+import { sum2 } from '../offline/order-calc';
 import { toApiError } from './api.util';
 import { AuthService } from './auth.service';
 import { BranchContextService } from './branch-context.service';
@@ -133,8 +134,8 @@ export class ShiftStore {
     }
     const now = new Date().toISOString();
     const isIn = req.kind === 'CashIn';
-    const cash = { ...shift.cash, cashIn: shift.cash.cashIn + (isIn ? req.amount : 0), cashOut: shift.cash.cashOut + (isIn ? 0 : req.amount) };
-    cash.expectedCash = Math.round((cash.openingFloat + cash.cashSales - cash.cashRefunds + cash.cashIn - cash.cashOut) * 100) / 100;
+    const cash = { ...shift.cash, cashIn: sum2(shift.cash.cashIn, isIn ? req.amount : 0), cashOut: sum2(shift.cash.cashOut, isIn ? 0 : req.amount) };
+    cash.expectedCash = sum2(cash.openingFloat, cash.cashSales, -cash.cashRefunds, cash.cashIn, -cash.cashOut);
     const updated: ShiftDto = { ...shift, cash, movements: [...shift.movements, { id: req.id, kind: req.kind, amount: req.amount, reason: req.reason, staffName: this.auth.membership()?.displayName ?? null, occurredAtUtc: now }] };
     await this.sync.enqueue('shift.cash_movement', { ...req, shiftId: shift.id, clientAtUtc: now }, `${isIn ? 'Add' : 'Remove'} cash: ${req.reason}`);
     if (this.scope.isCurrent(generation)) { this._current.set(updated); this._waiting.set(true); this._local.set(true); }

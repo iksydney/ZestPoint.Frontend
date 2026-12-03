@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { sumOfProducts2 } from '../../core/offline/order-calc';
 import { BrandMarkComponent } from './brand-mark.component';
 
 /**
@@ -120,7 +121,7 @@ export class ReceiptComponent {
   readonly lines = input.required<readonly ReceiptLine[]>();
   readonly currency = input('NGN');
 
-  protected readonly total = computed(() => this.lines().reduce((sum, l) => sum + l.quantity * l.unitPrice, 0));
+  protected readonly total = computed(() => sumOfProducts2(this.lines().map((l) => [l.unitPrice, l.quantity] as const)));
 }
 
 // ---- Sidebar navigation ----------------------------------------------------------------------

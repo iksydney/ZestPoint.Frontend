@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { ApiEnvelope } from '../models/api.model';
 import {
   AddMeasurementRequest, AdjustStockRequest, AuditDto, BatchDto, CategoryDto, CompanySettingsDto, InventoryItemDto, MeasurementDto,
-  MovementDto, OrderDto, OrderSummaryDto, PagedResult, PayRequest, ProductDto, PurchaseOrderDto, ReceiptDto, RecipeDto,
+  MovementDto, OrderDto, OrderSummaryDto, PagedResult, PayRequest, ProductDto, PurchaseOrderDto, ReceiptDto, RecipeDto, RefundSlipDto,
   SaveInventoryItemRequest, SaveSellingUnitRequest, SellingUnitDto, PackageDto, SavePackageRequest, SavePurchaseOrderRequest, SaveProductRequest, SaveRecipeRequest, SaveSupplierRequest, SplitPreviewDto,
   SupplierDto, SyncOperationDto, SyncOperationResultDto, TransferStockRequest, UpdateCompanySettingsRequest, UsageRowDto, VarianceDto,
   VarianceSummaryRowDto, VoidAuthorizer, VoidRequestDto, TableDto
@@ -120,6 +120,11 @@ export class OrdersApi {
    */
   refund(id: string, paymentId: string, body: RefundBody): Observable<OrderDto> {
     return this.http.post<ApiEnvelope<OrderDto>>(`/api/v1/orders/${id}/payments/${paymentId}/refunds/authorised`, body).pipe(unwrap());
+  }
+
+  /** A holder of the refund right switches a refund slip's web link off for good (the slip still prints for people who are signed in). Answers with the slip as it now stands. */
+  switchOffSlipLink(id: string, refundId: string): Observable<RefundSlipDto> {
+    return this.http.post<ApiEnvelope<RefundSlipDto>>(`/api/v1/orders/${id}/refunds/${refundId}/slip/switch-off-link`, {}).pipe(unwrap());
   }
 
   updateLine(id: string, lineId: string, quantity: number): Observable<OrderDto> {

@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ReportRow } from '../../core/models/nav-ops.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { over4 } from '../../core/offline/order-calc';
 import { ReportDefinition } from '../../core/navigation/report-definitions';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -67,7 +68,7 @@ export class ReorderComponent {
       const branchId = String(r['branchId']);
       const key = `${supplierId}|${branchId}`;
       const est = typeof r['estimate'] === 'number' ? r['estimate'] : null;
-      const unitCost = est !== null && qty > 0 ? Math.round((est / qty) * 10000) / 10000 : 0;
+      const unitCost = est !== null && qty > 0 ? over4(est, qty) : 0;
       const g = map.get(key) ?? { key, supplierId, branchId, supplier: String(r['supplier'] ?? 'Supplier'), lines: [], noCost: false };
       g.lines.push({ inventoryItemId: String(r['itemId']), quantity: qty, unitCost, name: String(r['name']) });
       map.set(key, { ...g, noCost: g.noCost || est === null });

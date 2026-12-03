@@ -453,7 +453,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
           <div class="flex flex-wrap items-center gap-2 text-sm" role="group" aria-label="Split the payment">
             <span>Split into:</span>
             @for (n of [2, 3, 4, 5]; track n) { <button type="button" class="btn-ghost px-2 py-1" [class.ring-2]="parts().length === n" [attr.data-testid]="'split-' + n" (click)="startSplit(n)">{{ n }} parts</button> }
-            @if (parts().length) { <button type="button" class="btn-ghost px-2 py-1 underline" data-testid="split-off" (click)="parts.set([])">One payment</button> }
+            @if (parts().length) { <button type="button" class="btn-ghost px-2 py-1 underline" data-testid="split-off" (click)="backToOnePayment()">One payment</button> }
           </div>
 
           @if (parts().length) {
@@ -1484,6 +1484,17 @@ export class PosBillingComponent implements OnInit {
     this.payTip.set(clean);
     this.payAmount.set(amount);
     this.tendered.set(amount);
+  }
+
+  /**
+   * Back from a split to one payment: the amount is what is due again, balance and tip together (FND-275). The single payment's amount holds the tip typed with it; while the parts were shown a tip
+   * typed in the box changed the parts and not this amount, so going back used to leave the balance without the tip beside a tip that was still set, and the bill stayed part paid by the tip.
+   */
+  protected backToOnePayment(): void {
+    this.parts.set([]);
+    const due = this.toAllocate();
+    this.payAmount.set(due);
+    this.tendered.set(due);
   }
 
   private blankReference(): string { return this.store.settings()?.paymentProviderIsDemo ? 'tok_ok' : ''; }

@@ -694,8 +694,9 @@ test.describe('Pay out tips from the ledger', () => {
     // The server needs both rights: a payout nobody holds tips for is refused by the register's own rule, with its own sentence.
     const branch = ((await api(page, 'GET', '/api/v1/branches')).body.result as { id: string }[])[0]!.id;
     const me = ((await api(page, 'GET', '/api/v1/me/colleagues')).body.result as { id: string }[])[0]!.id;
-    const refused = await api(page, 'POST', '/api/v1/ledger/entries/tip-payout', { branchId: branch, kind: 'Staff', membershipId: me, amount: 500, paidOn: isoDay(0), method: 'Cash' });
+    const refused = await api(page, 'POST', '/api/v1/ledger/entries/tip-payout', { id: randomUUID(), branchId: branch, kind: 'Staff', membershipId: me, amount: 500, paidOn: isoDay(0), method: 'Cash' });
     expect(refused.status).toBe(400);
     expect(refused.body.message ?? Object.values(refused.body.errors ?? {})[0]?.[0]).toBeTruthy();
+    expect(refused.body.errors?.['id']).toBeUndefined();                                   // it is refused for the tips nobody holds, not for want of an id
   });
 });

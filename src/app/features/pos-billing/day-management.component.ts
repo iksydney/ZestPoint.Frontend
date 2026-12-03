@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { CashMovementKind, ShiftDto, ShiftStatus } from '../../core/models/nav-ops.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { sum2 } from '../../core/offline/order-calc';
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -230,7 +231,7 @@ export class DayManagementComponent implements OnInit {
   protected readonly variance = computed(() => {
     const s = this.current();
     const c = this.counted();
-    return s && c !== null ? Math.round((c - s.cash.expectedCash) * 100) / 100 : 0;
+    return s && c !== null ? sum2(c, -s.cash.expectedCash) : 0;
   });
 
   ngOnInit(): void {

@@ -238,6 +238,8 @@ export const routes: Routes = [
   },
   // A customer's receipt, opened from its web link without signing in.
   { path: 'r/:token', title: 'Your receipt', loadComponent: () => import('./features/receipt/public-receipt.page').then((m) => m.PublicReceiptPageComponent) },
+  /* The slip (credit note) of a refund: the phone builds the same address (`/rs/{token}`) for the link it shares. */
+  { path: 'rs/:token', title: 'Your refund slip', loadComponent: () => import('./features/receipt/public-refund-slip.page').then((m) => m.PublicRefundSlipPageComponent) },
   // A customer at a table, opened from the QR code on it, without signing in: the table's code is the only key.
   { path: 't/:code', title: 'Order from your table', loadComponent: () => import('./features/table-order/public-table.page').then((m) => m.PublicTablePageComponent) },
   // The holder of a gift card checking what is left, without signing in: the code is the only key.

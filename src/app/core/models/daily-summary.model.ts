@@ -1,6 +1,7 @@
 /** The owner's daily summary. Mirrors the server's DailySummaryModels. */
 
-export interface SummarySalesDto { net: number; bills: number; average: number; sameDayLastWeekNet: number | null; changePercent: number | null }
+/** `refundedGoods` is what refunds took off `net` (the goods' share); `refundedTax` and `refundedTip` are the tax and the tip those refunds gave back, which `net` does not deduct. A summary built before they existed has none. */
+export interface SummarySalesDto { net: number; bills: number; average: number; refundedGoods?: number; refundedTax?: number; refundedTip?: number; sameDayLastWeekNet: number | null; changePercent: number | null }
 export interface SummaryMoneyDto { cash: number; card: number; transfer: number; other: number; tips: number; refunds: number }
 export interface SummaryShiftLineDto { who: string; branch: string; openedAtUtc: string; closedAtUtc: string | null; difference: number | null; ranLong: boolean }
 export interface SummaryShiftsDto { opened: number; closed: number; stillOpen: number; ranLong: number; cashDifference: number; lines: SummaryShiftLineDto[] }

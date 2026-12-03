@@ -1,19 +1,22 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injector, LOCALE_ID, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { OrderDto, PaymentDto, VoidAuthorizer } from '../../core/models/ops.model';
-import { sum2 } from '../../core/offline/order-calc';
+import { OrderDto, PaymentDto, RefundSlipDto, VoidAuthorizer } from '../../core/models/ops.model';
+import { round2, sum2 } from '../../core/offline/order-calc';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
-import { OrdersApi } from '../../core/services/ops.services';
+import { OperationSettingsApi, OrdersApi } from '../../core/services/ops.services';
 import { ShiftStore } from '../../core/services/shift-store.service';
 import { SyncAgentService } from '../../core/services/sync-agent.service';
 import { DialogComponent } from '../../shared/ui/feedback';
+import { SlipShareComponent, SlipViewComponent } from '../../shared/ui/refund-slip.components';
 import { VoidAuthoriserComponent } from './void-authoriser.component';
 
-const round2 = (n: number): number => Math.round(n * 100) / 100;
+/** The sentence the server answers (409) when the company wants a shift running before cash is given back and the person has none. */
+const SHIFT_NEEDED = /^Start your shift/;
 
 /**
  * Refunds some or all of one payment of a paid bill: how much, why, who approves it, and where the money goes back to. The same words and rules as the phone's
@@ -23,12 +26,14 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
  *  - the amount is never more than what was paid on that payment less what was refunded (checked here for the person's sake and again by the server, whose sentence is
  *    shown when it refuses, for instance when someone else refunded in the meantime);
  *  - the reason is required; one idempotency key is kept for a try until the server has answered, so a repeat after a lost signal is recorded once;
- *  - it needs the server, so nothing is queued: offline it says so and does nothing.
+ *  - it needs the server, so nothing is queued: offline it says so and does nothing;
+ *  - the refund is answered with its slip (credit note), shown at once with Print and Share, and the bill's earlier slips are listed to be opened again; a holder of the refund right may switch a
+ *    slip's web link off. A company that asks for a shift before cash goes back has the person told so, with the way to start one (and the server's sentence when it refuses).
  * One dialog with two views (the bill's payments, then one payment's form) so that no dialog sits on another. Nothing typed is kept after it closes.
  */
 @Component({
     selector: 'zp-refund-dialog',
-    imports: [CurrencyPipe, FormsModule, DialogComponent, VoidAuthoriserComponent],
+    imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, DialogComponent, VoidAuthoriserComponent, SlipViewComponent, SlipShareComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <zp-dialog [open]="orderId() !== null" [title]="title()" [phoneFull]="true" (closed)="closed.emit()">
@@ -47,7 +52,10 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
             <form class="space-y-3" (submit)="$event.preventDefault(); submit()" data-testid="refund-form" novalidate>
               <p data-testid="refund-intro">{{ methodName(p) }} payment of {{ p.amount | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}@if (p.refunded > 0) {, {{ p.refunded | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }} already refunded}.
                 <span data-testid="refund-where">{{ where(p) }}</span></p>
-              @if (shiftWarning()) {
+              @if (shiftRequired()) {
+                <p class="sys-alert sys-alert-warning" role="status" data-testid="refund-shift-required">Your company does not let cash go back without a shift running, so that the cash is counted in your drawer. Start your shift first, then refund.
+                  <a class="font-semibold underline" routerLink="/app/pos/day-management" data-testid="refund-shift-link">Open Start / End of Day</a></p>
+              } @else if (shiftWarning()) {
                 <p class="sys-alert sys-alert-warning" role="status" data-testid="refund-shift-warning">You have no shift running, so this refund is not counted in any drawer. Start your shift first (Sell, Start / End of Day) to have it counted.</p>
               }
               <div>
@@ -80,7 +88,10 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
               }
               @if (o.taxTotal > 0) { <p class="text-sm text-ink/80" data-testid="refund-tax-note">A refund gives back its share of the bill's tax, rate by rate, in the same proportions as the bill. ZestPoint works the share out when it records the refund, and shows it here afterwards.</p> }
               <p class="text-sm text-ink/80" data-testid="refund-stock-note">A refund gives money back only. It does not put the goods back in stock: if they come back, add them back on Stock Qty Adjustments.</p>
-              @if (problem()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="refund-problem">{{ problem() }}</p> }
+              @if (problem()) {
+                <p class="sys-alert sys-alert-danger" role="alert" data-testid="refund-problem">{{ problem() }}
+                  @if (shiftNeeded()) { <a class="ml-1 font-semibold underline" routerLink="/app/pos/day-management" data-testid="refund-problem-link">Open Start / End of Day</a> }</p>
+              }
               <div class="flex justify-end gap-2">
                 <button type="button" class="btn-ghost touch-target" data-testid="refund-back" [disabled]="busy()" (click)="back()">Back</button>
                 <button type="submit" class="btn-primary touch-target" data-testid="refund-submit" [disabled]="!canSubmit(p)">{{ busy() ? 'Refunding...' : 'Refund' }}</button>
@@ -94,6 +105,29 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
                   @for (t of o.refundTaxes ?? []; track $index; let last = $last) { <span [attr.data-testid]="'refund-tax-' + t.name">{{ t.name }}@if (t.percent > 0) { {{ t.percent }}%} {{ t.tax | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</span>{{ last ? '.' : ', ' }} }</p>
               }
               @if (done()) { <p class="sys-alert sys-alert-success" role="status" data-testid="refund-done">{{ done() }}</p> }
+              @if (slips().length) {
+                <section class="space-y-2" aria-label="Refund slips" data-testid="refund-slips">
+                  <h3 class="text-sm font-semibold">Refund slips</h3>
+                  @if (slipNotice()) { <p class="sys-alert sys-alert-success" role="status" data-testid="refund-slip-notice">{{ slipNotice() }}</p> }
+                  @if (slipProblem()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="refund-slip-problem">{{ slipProblem() }}</p> }
+                  <ul class="space-y-2">
+                    @for (s of slips(); track s.id) {
+                      <li class="rounded-lg border border-ink/15 p-3" [attr.data-testid]="'refund-slip-' + s.number">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <p class="text-sm">Slip {{ s.number }}: <strong>{{ s.amount | currency: s.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong> refunded, {{ s.issuedAtUtc | date: 'medium' }}</p>
+                          <button type="button" class="btn-outline touch-target" [attr.data-testid]="'refund-slip-toggle-' + s.number" [attr.aria-expanded]="openSlipId() === s.id" (click)="toggleSlip(s)">{{ openSlipId() === s.id ? 'Hide slip' : 'Show slip' }}</button>
+                        </div>
+                        @if (openSlipId() === s.id) {
+                          <div class="mt-3 space-y-3">
+                            <div class="rounded-lg shadow"><zp-slip-view [slip]="s" [showReason]="true" /></div>
+                            <zp-slip-share [slip]="s" [canSwitchOff]="holder()" (switchOff)="switchOff(s)" />
+                          </div>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
               @if (o.giftCardAmount) {
                 <p class="sys-alert sys-alert-info" role="status" data-testid="refund-gift-sale">Money taken for a gift card that was sold cannot be refunded here. If the card was lost, a manager can cancel it and issue a new one (Gift Cards).</p>
               } @else if (rows().length === 0) {
@@ -129,6 +163,7 @@ export class RefundDialogComponent {
 
   private readonly auth = inject(AuthService);
   private readonly orders = inject(OrdersApi);
+  private readonly settings = inject(OperationSettingsApi);
   private readonly shifts = inject(ShiftStore);
   private readonly sync = inject(SyncAgentService);
   private readonly injector = inject(Injector);
@@ -159,6 +194,12 @@ export class RefundDialogComponent {
   private readonly shiftKnown = signal(false);
   /** One key for one try: kept while the answer may have been lost, renewed once the server has read the request and answered. */
   private key = '';
+  /** The company asks for a shift before cash goes back (read when a cash form opens; unknown reads as no). */
+  private readonly shiftRule = signal(false);
+  /** The slip on show (the one the refund just made, or one the person opened). */
+  protected readonly openSlipId = signal<string | null>(null);
+  protected readonly slipNotice = signal<string | null>(null);
+  protected readonly slipProblem = signal<string | null>(null);
 
   protected readonly online = this.sync.online;
   protected readonly mayRefund = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
@@ -173,16 +214,31 @@ export class RefundDialogComponent {
   /** The money taken on the bill: a payment that failed or is still pending holds none. */
   protected readonly rows = computed(() => (this.order()?.payments ?? [])
     .filter((p) => p.status === 'Succeeded' || p.status === 'Reversed')
-    .map((p) => ({ payment: p, left: round2(p.amount - p.refunded) })));
+    .map((p) => ({ payment: p, left: sum2(p.amount, -p.refunded) })));
 
   protected readonly selected = computed(() => {
     const id = this.selectedId();
     return id ? this.rows().find((r) => r.payment.id === id)?.payment ?? null : null;
   });
 
-  protected readonly shiftWarning = computed(() => {
+  /** The cash goes out of a drawer and the person has no shift running. */
+  private readonly noShift = computed(() => {
     const p = this.selected();
     return !!p && this.leavesDrawer(p) && this.shiftKnown() && this.shifts.current()?.status !== 'Open';
+  });
+  protected readonly shiftWarning = computed(() => this.noShift() && !this.shiftRule());
+  /** The company asks for a shift before cash goes back: the server will refuse, so the person is told before they try. */
+  protected readonly shiftRequired = computed(() => this.noShift() && this.shiftRule());
+  /** The server refused the refund because there is no shift (its sentence is shown, and the way to start one beside it). */
+  protected readonly shiftNeeded = computed(() => SHIFT_NEEDED.test(this.problem() ?? ''));
+
+  /** The bill's slips, newest first: every one the server listed, and the one it answered the refund with. */
+  protected readonly slips = computed<readonly RefundSlipDto[]>(() => {
+    const o = this.order();
+    if (!o) return [];
+    const list = [...(o.refundSlips ?? [])];
+    if (o.refundSlip && !list.some((s) => s.id === o.refundSlip!.id)) list.push(o.refundSlip);
+    return list.sort((a, b) => b.number - a.number);
   });
 
   constructor() {
@@ -220,7 +276,7 @@ export class RefundDialogComponent {
   }
 
   protected left(p: PaymentDto): number {
-    return round2(p.amount - p.refunded);
+    return sum2(p.amount, -p.refunded);
   }
 
   private leavesDrawer(p: PaymentDto): boolean {
@@ -231,7 +287,7 @@ export class RefundDialogComponent {
     if (!this.amountTouched()) return null;
     const a = this.amount();
     if (a === null || !(a > 0)) return 'Enter the amount to refund as a number, like 500.';
-    if (round2(a) > this.left(p) + 0.0001) return `At most ${this.money(this.left(p), currency)} can still be refunded on this payment.`;
+    if (round2(a) > this.left(p)) return `At most ${this.money(this.left(p), currency)} can still be refunded on this payment.`;
     return null;
   }
 
@@ -241,7 +297,7 @@ export class RefundDialogComponent {
 
   protected canSubmit(p: PaymentDto): boolean {
     const a = this.amount();
-    return this.online() && !this.busy() && a !== null && a > 0 && round2(a) <= this.left(p) + 0.0001
+    return this.online() && !this.busy() && a !== null && a > 0 && round2(a) <= this.left(p)
       && this.reason().trim().length >= 3 && (this.holder() || this.authorizer() !== null);
   }
 
@@ -272,6 +328,29 @@ export class RefundDialogComponent {
     if (p.method === 'Cash' || p.method === 'GiftCard') void this.checkShift();
   }
 
+  protected toggleSlip(s: RefundSlipDto): void {
+    this.slipNotice.set(null);
+    this.slipProblem.set(null);
+    this.openSlipId.update((cur) => (cur === s.id ? null : s.id));
+  }
+
+  /** A holder of the refund right switches a slip's web link off for good. The server answers with the slip as it now is, and its sentence is shown if it refuses. */
+  protected async switchOff(s: RefundSlipDto): Promise<void> {
+    const o = this.order();
+    if (!o) return;
+    this.slipNotice.set(null);
+    this.slipProblem.set(null);
+    try {
+      const now = await firstValueFrom(this.orders.switchOffSlipLink(o.id, s.refundId));
+      this.order.update((cur) => (cur ? {
+        ...cur,
+        refundSlips: (cur.refundSlips ?? []).map((x) => (x.id === now.id ? now : x)),
+        refundSlip: cur.refundSlip?.id === now.id ? now : cur.refundSlip
+      } : cur));
+      this.slipNotice.set(`The link to slip ${now.number} is switched off. The slip can still be printed from here.`);
+    } catch (err) { this.slipProblem.set(toApiError(err).message); }
+  }
+
   protected back(): void {
     this.selectedId.set(null);
     this.problem.set(null);
@@ -296,6 +375,9 @@ export class RefundDialogComponent {
       this.order.set(next);
       this.selectedId.set(null);
       this.done.set(`Refund of ${this.money(sent, next.currencyCode)} recorded.${taxShare > 0 ? ` ${this.money(taxShare, next.currencyCode)} of it was tax.` : ''}`);
+      this.openSlipId.set(next.refundSlip?.id ?? null);   // the slip of this refund is shown at once, to print or share
+      this.slipNotice.set(null);
+      this.slipProblem.set(null);
       this.authorizer.set(null);
       this.attempts.update((n) => n + 1);
       this.refunded.emit(next);
@@ -340,6 +422,10 @@ export class RefundDialogComponent {
     this.amountTouched.set(false);
     this.reasonTouched.set(false);
     this.shiftKnown.set(false);
+    this.shiftRule.set(false);
+    this.openSlipId.set(null);
+    this.slipNotice.set(null);
+    this.slipProblem.set(null);
   }
 
   private async load(id: string): Promise<void> {
@@ -369,5 +455,7 @@ export class RefundDialogComponent {
       await this.shifts.load();
       this.shiftKnown.set(!this.shifts.waitingToSync());
     } catch { this.shiftKnown.set(false); }   // a person who may not read shifts is simply not told
+    try { this.shiftRule.set((await firstValueFrom(this.settings.get())).requireOpenShiftToRefundCash === true); }
+    catch { this.shiftRule.set(false); }       // without the setting the warning is the plainer one; the server still refuses when the company asks for a shift
   }
 }

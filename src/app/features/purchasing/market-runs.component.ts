@@ -6,6 +6,7 @@ import { MARKET_EXPENSE_LABELS, MarketExpenseCategory, MarketRunDto, MarketRunSt
 import { StockUnit } from '../../core/models/ops.model';
 import { BinDto } from '../../core/models/purchasing.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { sum2 } from '../../core/offline/order-calc';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
@@ -162,9 +163,9 @@ export class MarketRunsComponent {
   protected readonly canRecord = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.PURCHASING_MARKETRUN_RECORD));
   protected readonly canConfirm = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.PURCHASING_MARKETRUN_CONFIRM));
   protected readonly validLines = computed(() => (this.form()?.lines ?? []).filter((l) => l.inventoryItemId && l.quantity > 0));
-  protected readonly goods = computed(() => this.validLines().reduce((s, l) => s + (l.amountPaid || 0), 0));
-  protected readonly spent = computed(() => (this.form()?.expenses ?? []).reduce((s, e) => s + (e.amount || 0), 0));
-  protected readonly difference = computed(() => Math.round(((this.form()?.cashGiven ?? 0) - this.goods() - this.spent() - (this.form()?.changeReturned ?? 0)) * 100) / 100);
+  protected readonly goods = computed(() => sum2(...this.validLines().map((l) => l.amountPaid || 0)));
+  protected readonly spent = computed(() => sum2(...(this.form()?.expenses ?? []).map((e) => e.amount || 0)));
+  protected readonly difference = computed(() => sum2(this.form()?.cashGiven ?? 0, -this.goods(), -this.spent(), -(this.form()?.changeReturned ?? 0)));
 
   constructor() {
     effect(() => { this.branches.activeId(); untracked(() => void this.reload()); }, { allowSignalWrites: true });

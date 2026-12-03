@@ -1,6 +1,6 @@
 import type { LocalOrder, OrderLineDto } from '../models/ops.model';
 import type { TaxSummaryRowDto } from '../models/tax.model';
-import { ZERO, add, calculateOrder, cmp, dec, div, fromCents, max, min, mul, num, sign, sub, toCents } from '../tax-math';
+import { ZERO, add, calculateOrder, cmp, dec, div, fromCents, max, min, mul, num, round, sign, sub, toCents } from '../tax-math';
 import type { Exact, LineInput, TaxContext } from '../tax-math';
 import { linePartsOf, roundingRuleOf, treatmentOf } from './till-tax';
 
@@ -31,6 +31,19 @@ export const percentOf2 = (amount: number, percent: number): number => money(div
 
 /** `amount` divided by `by`, to two decimals, exactly (money into points at what a point is worth). Nothing for a `by` of 0 or less: 0. */
 export const over2 = (amount: number, by: number): number => (sign(dec(by)) > 0 ? money(div(dec(amount), dec(by))) : 0);
+
+/** Several prices times quantities added up, exactly, and rounded once to the cent (a package's parts, a basket): the products are not rounded one by one. */
+export const sumOfProducts2 = (pairs: readonly (readonly [number, number])[]): number => money(pairs.reduce((total, [a, b]) => add(total, mul(dec(a), dec(b))), ZERO));
+
+/** How far `price` is above `cost`, in percent to two decimals, exactly. Nothing when there is no cost to compare with (0 or less). */
+export const markupPercent2 = (price: number, cost: number): number | null => (sign(dec(cost)) > 0 ? money(div(mul(sub(dec(price), dec(cost)), dec(100)), dec(cost))) : null);
+
+/** What `cost` comes to with `percent` added, to the cent, exactly. */
+export const priceAtMarkup2 = (cost: number, percent: number): number => money(mul(dec(cost), add(dec(1), div(dec(percent), dec(100)))));
+
+/** `amount` divided by `by`, to four decimals (the places a unit cost has), exactly. Nothing for a `by` of 0 or less: 0. */
+export const over4 = (amount: number, by: number): number =>
+  (sign(dec(by)) > 0 ? Number(round(mul(div(dec(amount), dec(by)), dec(10000)), 'HalfUp')) / 10000 : 0);
 
 /**
  * One bill line as the tax maths takes it: the rate it was added with (none for a line from before rates), the shares of a package by rate when it has them, and, for an old mixed package,

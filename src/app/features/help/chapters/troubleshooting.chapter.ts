@@ -72,9 +72,20 @@ export const TROUBLESHOOTING: Chapter = {
         ['At most 900.00 can still be refunded on this payment.', 'More was typed than is left on that payment, or someone has already refunded part of it', 'Type no more than the window says is left ("Up to ...")'],
         ['Money taken for a gift card that was sold cannot be refunded here.', 'The bill sold a gift card', 'A manager cancels the card and issues a new one on **Gift Cards**'],
         ['That gift card can no longer take the money back (it was cancelled or has expired).', 'The payment was made with a card that has since been cancelled or has expired', 'Tick **Pay it out in cash instead of back onto the card**'],
-        ['A refund needs a connection', 'The device is offline and a refund is recorded by the server only', 'Wait until the connection is back and press **Refund** again']
+        ['A refund needs a connection', 'The device is offline and a refund is recorded by the server only', 'Wait until the connection is back and press **Refund** again'],
+        ['Start your shift (Start / End of Day) before refunding cash, so the cash that goes back is counted in your drawer.', 'Your company has ticked **Cash refunds need an open shift** in **Settings**, and you have no shift running. It holds back cash that goes out of a drawer: a cash payment, or a gift card paid out in cash', 'Press **Open Start / End of Day** in the refund window (or open **Sell**, **Start / End of Day**), start your shift and refund again. Card, transfer, points and gift-card-back refunds are not held back']
       ]),
-      careful('Every refused attempt is recorded, with who tried. The code and PIN are never stored or logged.')
+      careful('Every refused attempt is recorded, with who tried, under **Refunds** in the activity log (a refused approval of a refund is **pos.refund.authorisation_refused**, and says which right was asked for). The code and PIN are never stored or logged.')
+    ]),
+    section('ts-price-difference', 'A cash difference cannot be cleared', [
+      p('These come from **Clear** on **Sell**, **Reports**, **Offline Price Differences**. The window stays open and shows the sentence.'),
+      table(['What it says', 'What it means', 'What to do'], [
+        ['A shortfall can be forgiven only by the owner or a general manager. Ask one of them to clear it.', 'The person pressing **Forgive the shortfall** may approve voids but may not refund (a Supervisor or a Branch Manager, by default)', 'Ask the owner or a general manager to clear it. They hold the refund right'],
+        ['A shortfall cannot be forgiven by the person who took the payment. Ask the owner or another general manager to clear it.', 'You took the payment this shortfall is on, and nobody may forgive the shortfall on their own payment, whatever their role', 'Ask the owner or another general manager. A company with one person who sells and owns can only have it forgiven by someone else who holds the refund right'],
+        ['The balance on a layby, a consignment bill or a gift card sale is collected, not forgiven here.', 'The bill is a layby, a consignment bill or a gift card sale', 'Collect the rest with a payment on that bill'],
+        ['This bill is paid, so there is nothing left to forgive on it.', 'The bill has been paid (or voided, merged or refunded) since the list was read', 'Read the list again']
+      ]),
+      careful('An **excess**, cash taken above the total, is paid back by anyone who may approve voids at the bill\'s branch, the person who took the payment included. Both names are recorded.')
     ]),
     section('ts-station', 'Orders are not reaching the kitchen or the bar', [
       list(
@@ -144,7 +155,7 @@ export const TROUBLESHOOTING: Chapter = {
     ]),
     section('ts-phone-print', 'The phone will not print', [
       table(['What it says', 'What it means', 'What to do'], [
-        ['No printer is set up for receipts and gift card slips at this branch. An admin can add one on the website: Admin > Set-up > Printers.', 'No printer is listed for that job at this branch', 'An admin adds one'],
+        ['No printer is set up for receipts, refund slips and gift card slips at this branch. An admin can add one on the website: Admin > Set-up > Printers.', 'No printer is listed for that job at this branch', 'An admin adds one'],
         ['Could not reach (the printer) at (an address). Check that it is on and on the same network as this phone.', 'A network printer is off, or the phone is on a different network', 'Switch it on; join the shop Wi-Fi'],
         ['Turn Bluetooth on to print to (the printer)', 'Bluetooth is off', 'Turn it on'],
         ['Pair (the printer) in this phone\'s Bluetooth settings first', 'Each phone pairs a Bluetooth printer by hand, once', 'Pair it in the phone\'s Bluetooth settings'],

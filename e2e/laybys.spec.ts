@@ -81,6 +81,14 @@ test.describe('Laybys', () => {
     await page.getByTestId('auth-password').fill('not-the-password');
     await page.getByTestId('lb-cancel-confirm').click();
     await expect(page.getByTestId('lb-cancel-error')).toBeVisible();
+    await expect(page.getByTestId('lb-cancel-link')).toHaveCount(0);                     // a wrong password is not a matter of a shift
+    // A company that asks for a shift before cash goes back: the server's sentence is shown with the way to start one (its answer, written here as the server words it).
+    await page.route('**/api/v1/laybys/*/cancel', (r) => r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ successful: false, message: 'Start your shift (Start / End of Day) before refunding cash, so the cash that goes back is counted in your drawer.', code: 'conflict', result: null }) }));
+    await page.getByTestId('auth-password').fill(PASSWORD);
+    await page.getByTestId('lb-cancel-confirm').click();
+    await expect(page.getByTestId('lb-cancel-error')).toContainText('Start your shift (Start / End of Day) before refunding cash');
+    await expect(page.getByTestId('lb-cancel-link')).toHaveText('Open Start / End of Day');
+    await page.unroute('**/api/v1/laybys/*/cancel');
     await page.getByTestId('auth-password').fill(PASSWORD);
     await page.getByTestId('lb-cancel-confirm').click();
     await expect(page.getByTestId('lb-notice')).toContainText('Give Ada Obi back 2700');

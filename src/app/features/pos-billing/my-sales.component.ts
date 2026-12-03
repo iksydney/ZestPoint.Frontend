@@ -16,7 +16,7 @@ import { RefundDialogComponent } from './refund-dialog.component';
 /**
  * My Sales (owner's rule, 2026-11-15): the bills the signed-in person served or took a payment on, with filters, their totals, and each
  * bill's receipt to show, print or send to the customer, and, for whoever takes payments, a Refund of a payment on it (the same dialog as the till's, section 25 of
- * architecture.md). A person sees only their own; someone who may see everyone's sales (supervisors and above) also gets a staff picker. The server decides both: this screen only asks.
+ * architecture.md) and the slips of the refunds already made. A bill refunded in full stays in the list marked Refunded (FND-223), so its slips are still found here. A person sees only their own; someone who may see everyone's sales (supervisors and above) also gets a staff picker. The server decides both: this screen only asks.
  */
 @Component({
     selector: 'zp-my-sales',
@@ -31,6 +31,9 @@ import { RefundDialogComponent } from './refund-dialog.component';
       <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'sale-receipt-' + row['bill']" (click)="open(row)">Receipt</button>
       @if (canRefund() && row['status'] !== 'Refunded') {
         <button type="button" class="btn-outline ml-1 px-2 py-1 text-sm" [attr.data-testid]="'sale-refund-' + row['bill']" (click)="refundFor.set(orderIdOf(row))">Refund</button>
+      }
+      @if (canRefund() && hasRefund(row)) {
+        <button type="button" class="btn-outline ml-1 px-2 py-1 text-sm" [attr.data-testid]="'sale-slips-' + row['bill']" (click)="refundFor.set(orderIdOf(row))">Refund slips</button>
       }
     </ng-template>
 
@@ -73,6 +76,11 @@ export class MySalesComponent {
   /** The bill whose payments are being refunded; null while the dialog is shut. */
   protected readonly refundFor = signal<string | null>(null);
   private orderId: string | null = null;
+
+  /** The bill has had a refund: its status says so ("Paid, part refunded" or "Refunded"), and the dialog then lists its slips. */
+  protected hasRefund(row: ReportRow): boolean {
+    return /refunded/i.test(String(row['status'] ?? ''));
+  }
 
   protected orderIdOf(row: ReportRow): string | null {
     const id = row['orderId'];

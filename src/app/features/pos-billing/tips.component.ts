@@ -3,9 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, Injectable, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable, firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom, map } from 'rxjs';
 import { ApiEnvelope } from '../../core/models/api.model';
-import { toApiError, unwrap } from '../../core/services/api.util';
+import { toApiError, unwrap, unwrapWithMessage } from '../../core/services/api.util';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
@@ -20,14 +20,26 @@ export interface TipPayout {
   method: TipMethod; reference: string | null; note: string | null; recordedByName: string; recordedAtUtc: string; reversed: boolean; reversedByName: string | null; reverseReason: string | null;
 }
 export interface Colleague { id: string; name: string }
+/** What a payout sends. `id` is required: a new Guid for each payout, kept across a lost answer so that a repeat is the same payout. Mirrors CreateTipPayoutRequest in the API. */
+export interface TipPayoutRequest {
+  id: string; branchId: string; kind: TipKind; membershipId: string | null; beneficiary: string | null; amount: number; paidOn: string; method: TipMethod; reference: string | null; note: string | null;
+}
+/** The recorded payout and the server's own sentence: a repeat of one that was recorded answers "That payout was already recorded." */
+export interface PaidOut { readonly payout: TipPayout; readonly message: string | null }
+/** The sentence of a payout the server already had: shown as it is, because it is what happened. */
+export const PAYOUT_REPEATED = /already recorded/i;
 
 @Injectable({ providedIn: 'root' })
 export class TipsApi {
   private readonly http = inject(HttpClient);
   summary(): Observable<TipSummary> { return this.http.get<ApiEnvelope<TipSummary>>('/api/v1/tips/summary').pipe(unwrap()); }
   payouts(): Observable<TipPayout[]> { return this.http.get<ApiEnvelope<TipPayout[]>>('/api/v1/tips/payouts').pipe(unwrap()); }
-  create(body: { branchId: string; kind: TipKind; membershipId: string | null; beneficiary: string | null; amount: number; paidOn: string; method: TipMethod; reference: string | null; note: string | null }): Observable<TipPayout> {
-    return this.http.post<ApiEnvelope<TipPayout>>('/api/v1/tips/payouts', body).pipe(unwrap());
+  /**
+   * Records one payout or donation. `id` is a new Guid for each payout the person means to make (required by the server): the same id sent again, after an answer was lost, pays once and
+   * answers with the recorded payout and "That payout was already recorded."; the same id with other content is a 409.
+   */
+  create(body: TipPayoutRequest): Observable<PaidOut> {
+    return this.http.post<ApiEnvelope<TipPayout>>('/api/v1/tips/payouts', body).pipe(unwrapWithMessage(), map((r) => ({ payout: r.result, message: r.message })));
   }
   reverse(id: string, reason: string): Observable<TipPayout> { return this.http.post<ApiEnvelope<TipPayout>>(`/api/v1/tips/payouts/${id}/reverse`, { reason }).pipe(unwrap()); }
   /** Names of the people in the company, for pickers. */
@@ -160,6 +172,8 @@ export class TipsComponent implements OnInit {
   protected readonly formError = signal<string | null>(null);
   protected readonly reason = signal('');
   private target: TipPayout | null = null;
+  /** The id of the payout on screen: made when the form opens, kept while the answer may have been lost (a repeat is then the same payout), renewed only when the server says it knows the id for another payout. */
+  private payoutId = '';
   protected readonly form = signal({ kind: 'Staff' as TipKind, membershipId: '', beneficiary: '', amount: 0, paidOn: today(), method: 'Cash' as TipMethod, reference: '', note: '' });
 
   /** What may still go out: the chosen person's tips, or everything held for a donation from the tips in general. */
@@ -193,6 +207,7 @@ export class TipsComponent implements OnInit {
   protected open(kind: TipKind, row: TipStaffBalance | null): void {
     this.formError.set(null);
     this.form.set({ kind, membershipId: row?.membershipId ?? '', beneficiary: '', amount: row?.held ?? 0, paidOn: today(), method: 'Cash', reference: '', note: '' });
+    this.payoutId = crypto.randomUUID();
     this.dialog.set('entry');
   }
 
@@ -203,16 +218,25 @@ export class TipsComponent implements OnInit {
     this.busy.set(true);
     this.formError.set(null);
     try {
-      await firstValueFrom(this.api.create({
-        branchId, kind: f.kind, membershipId: f.membershipId || null, beneficiary: f.kind === 'Donation' ? f.beneficiary.trim() : null, amount: f.amount, paidOn: f.paidOn, method: f.method,
+      const done = await firstValueFrom(this.api.create({
+        id: this.payoutId, branchId, kind: f.kind, membershipId: f.membershipId || null, beneficiary: f.kind === 'Donation' ? f.beneficiary.trim() : null, amount: f.amount, paidOn: f.paidOn, method: f.method,
         reference: f.reference.trim() || null, note: f.note.trim() || null
       }));
       this.dialog.set(null);
-      this.toast.success(f.kind === 'Staff' ? 'Payout recorded.' : 'Donation recorded.');
+      // A repeat of a payout the server already has is a success, and is said in the server's own words.
+      this.toast.success(done.message && PAYOUT_REPEATED.test(done.message) ? done.message : f.kind === 'Staff' ? 'Payout recorded.' : 'Donation recorded.');
       await this.load();
     } catch (err) {
       const e = toApiError(err);
-      this.formError.set(Object.values(e.fieldErrors)[0]?.[0] ?? e.message);
+      const why = Object.values(e.fieldErrors)[0]?.[0] ?? e.message;
+      if (e.status === 0) {
+        // The answer may have been lost after the server recorded it: the same id goes again, so a repeat is the same payout and is recorded once.
+        this.formError.set(`${why} Trying again is safe: the payout is recorded once.`);
+      } else if (e.status === 409) {
+        // The server knows this id for a different payout (an earlier try that was recorded and then changed): a new id for what is on screen, and a look at the list first.
+        this.formError.set(`${why} An earlier try of this form may already be in the list of payouts: look there before you record it again.`);
+        this.payoutId = crypto.randomUUID();
+      } else this.formError.set(why);
     } finally { this.busy.set(false); }
   }
 

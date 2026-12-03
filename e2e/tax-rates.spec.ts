@@ -639,6 +639,7 @@ test.describe('The Tax Rates screen in every state', () => {
     await expect(page.getByTestId('add-rate-form')).toHaveCount(0);
     await expect(page.getByTestId('rate-add')).toBeFocused();
     await page.keyboard.press('Enter');
+    await expect(page.getByTestId('add-rate-name')).toBeFocused();                             // the window has taken the focus before anything is typed
     await page.keyboard.type('Keyboard rate');
     await page.keyboard.press('Tab');
     await page.keyboard.type('4.5');
@@ -693,7 +694,8 @@ test.describe('The tax screens look right', () => {
     await page.getByTestId('add-rate-name').fill('Reduced');
     await page.getByTestId('add-rate-percent').fill('3');
     await page.getByTestId('add-rate-save').click();
-    await readable(page, theme, ['[data-testid="add-rate-name-error"]', '[data-testid="add-rate-form"] .app-hint']);
+    await expect(page.getByTestId('add-rate-name-error')).toBeVisible();                       // the server's answer has come back before the colours are measured
+    await readable(page, theme, ['[data-testid="add-rate-name-error"]', '[data-testid="add-rate-form"] .app-hint', '[data-testid="add-rate-account-hint"]', '[data-testid="add-rate-form"] label']);
     await page.keyboard.press('Escape');
 
     await page.goto('/app/settings/operations');

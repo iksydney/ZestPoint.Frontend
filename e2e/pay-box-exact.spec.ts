@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { makeItem, newBill, openTill, ownerInApp, tap, waitForSync } from './till-tax-helpers';
+import { makeItem, newBill, openTill, ownerInApp, serverBill, tap, waitForSync } from './till-tax-helpers';
 
 /**
  * The pay box on the real till does its sums in exact arithmetic (FND-265; the arithmetic itself is proved over seeded random inputs by `pay-box-math.spec.ts`). A bill of 1,234.57 is
@@ -69,4 +69,42 @@ test.describe('The pay box adds up exactly (FND-265)', () => {
     await page.getByTestId('pay-tendered').fill('1300.1');
     await expect(page.getByTestId('pay-change')).toContainText('65.53');
   });
+
+  test('a tip typed while the bill is split is still in the amount when "One payment" goes back to one payment, and the bill is paid (FND-275)', async ({ page }) => {
+    test.setTimeout(300_000);
+    await ownerInApp(page);
+    await makeItem(page, 'Tipped', 1000);
+    await openTill(page);
+    await newBill(page, 'Tip in a split');
+    await tap(page, 'Tipped');
+    await expect(page.getByTestId('bill-total')).toContainText('1,000.00');
+    await waitForSync(page);
+    await page.getByTestId('pay').click();
+
+    // The bill is split in two, and a tip is typed while it is: the parts share it out (the last one takes it).
+    await page.getByTestId('split-2').click();
+    await expect(page.getByTestId('shares')).toHaveText('Shares: 500.00 + 500.00');
+    await page.getByTestId('pay-tip').fill('100');
+    await expect(page.getByTestId('shares')).toHaveText('Shares: 500.00 + 600.00');
+    await expect(page.getByTestId('split-left')).toContainText('1,100.00');
+
+    // Back to one payment: the amount is what is due with the tip (it used to be the balance alone, 1,000, beside a tip that was still 100), and so is the cash handed over.
+    await page.getByTestId('split-off').click();
+    await expect(page.getByTestId('pay-tip')).toHaveValue('100');
+    await expect(page.getByTestId('pay-amount')).toHaveValue('1100');
+    await expect(page.getByTestId('pay-tendered')).toHaveValue('1100');
+    await expect(page.getByTestId('pay-tip-note')).toBeVisible();
+    await expect(page.getByTestId('pay-change')).toContainText('0.00');
+
+    // Paying it closes the bill, and the tip is the tip typed.
+    await page.getByTestId('pay-confirm').click();
+    await expect(page.getByTestId('bill-status')).toHaveText('Paid');
+    await waitForSync(page);
+    await expect(page.getByTestId('bill-balance')).toContainText('0.00');
+    const bill = await serverBill(page, 'Tip in a split');
+    expect(bill.status).toBe('Paid');
+    expect(bill.amountPaid).toBe(1100);
+    expect(bill.balance).toBe(0);
+  });
 });
+

@@ -109,6 +109,10 @@ import { ConfirmService, ToastService } from '../../shared/ui/feedback';
           </div>
           <label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="branch-prices" [checked]="!!v.branchManagersMaySetPrices" (change)="patch({ branchManagersMaySetPrices: !v.branchManagersMaySetPrices })" /> <span>Branch managers may set their own branch's prices and what it sells. Off: only head office does (Stock &gt; Set-up &gt; Prices and Menus).</span></label>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="require-shift" [checked]="v.requireOpenShiftToSell" (change)="patch({ requireOpenShiftToSell: !v.requireOpenShiftToSell })" /> Staff must start a shift before taking payments (never blocks a sale already made offline)</label>
+          <div>
+            <label class="flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="require-shift-refund" [checked]="!!v.requireOpenShiftToRefundCash" (change)="patch({ requireOpenShiftToRefundCash: !v.requireOpenShiftToRefundCash })" /> <span>Cash refunds need an open shift: a person with no shift running cannot give cash back, so the cash that goes back is always counted in their drawer.</span></label>
+            <p class="ml-6 mt-1 text-xs text-ink/70">Only a refund that pays cash out of a drawer is held back (a cash payment, or a gift card paid out in cash). Card, transfer, points and gift card refunds are not. Off, a refund made with no shift running is counted in no drawer. Every change of this switch is on the activity log.</p>
+          </div>
           <div class="space-y-2">
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="adjust-approval" [checked]="v.adjustmentApprovalAboveValue !== null" (change)="patch({ adjustmentApprovalAboveValue: v.adjustmentApprovalAboveValue === null ? 0 : null })" /> Stock adjustments above a value need approval by someone else</label>
             @if (v.adjustmentApprovalAboveValue !== null) {

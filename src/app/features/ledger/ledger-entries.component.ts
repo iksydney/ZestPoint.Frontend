@@ -10,11 +10,12 @@ import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
 import {
-  JournalEntryDto, LEDGER_ENTRY_KINDS, LedgerAccountDto, LedgerApi, LedgerEntryKind, LedgerEntryStatus, LedgerLockDto, PostedEntry, TipPayoutResult
+  JournalEntryDto, LEDGER_ENTRY_KINDS, LedgerAccountDto, LedgerApi, LedgerEntryKind, LedgerEntryStatus, LedgerLockDto, PaidTips, PostedEntry
 } from '../../core/services/ledger.services';
 import { EntitledActionDirective } from '../../shared/directives/entitled-action.directive';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
+import { PAYOUT_REPEATED } from '../pos-billing/tips.component';
 import { EntryFormKind, LedgerEntryFormComponent } from './ledger-entry-form.component';
 import { LedgerTipPayoutComponent } from './ledger-tip-payout.component';
 import { centsOf, dayProblem, entryDays, formatCents } from './ledger-rules';
@@ -328,9 +329,12 @@ export class LedgerEntriesComponent implements OnInit {
     await Promise.all([this.load(), this.loadLock()]);
   }
 
-  protected onTipsPaid(r: TipPayoutResult): void {
+  protected onTipsPaid(done: PaidTips): void {
+    const r = done.payout;
     this.tipsOpen.set(false);
-    this.notice.set(`Payout ${r.number} of ${formatCents(centsOf(r.amount))} to ${r.staffName ?? 'the staff member'} is recorded in the Tips register. ZestPoint posts it to the ledger by itself: look for it in the Ledger Journal in a few minutes.`);
+    // A repeat of a payout the server already has says so in its own words ("That payout was already recorded."), and then what was recorded.
+    const again = done.message && PAYOUT_REPEATED.test(done.message) ? `${done.message} ` : '';
+    this.notice.set(`${again}Payout ${r.number} of ${formatCents(centsOf(r.amount))} to ${r.staffName ?? 'the staff member'} is recorded in the Tips register. ZestPoint posts it to the ledger by itself: look for it in the Ledger Journal in a few minutes.`);
   }
 
   // ---- Reversal ----

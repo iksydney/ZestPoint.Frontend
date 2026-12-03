@@ -28,7 +28,7 @@ const LANGUAGES: readonly { value: PrinterLanguage; label: string }[] = [
   { value: 'Zpl', label: 'ZPL (Zebra label printers)' }
 ];
 const PURPOSES: readonly { value: PrinterPurpose; label: string; hint: string }[] = [
-  { value: 'Receipts', label: 'Receipts', hint: 'Customer receipts and gift card slips.' },
+  { value: 'Receipts', label: 'Receipts', hint: 'Customer receipts, refund slips and gift card slips.' },
   { value: 'Reports', label: 'Reports', hint: 'Shift summaries and other reports on paper.' },
   { value: 'Labels', label: 'Labels', hint: 'Price and barcode labels, and table QR stickers.' },
   { value: 'Kitchen', label: 'Kitchen and bar tickets', hint: 'A paper ticket of what was sent to a station, printed by the waiter\'s phone from the bill. Choose the stations below.' }
@@ -47,7 +47,7 @@ const PURPOSES: readonly { value: PrinterPurpose; label: string; hint: string }[
     <div class="flex flex-col gap-4" data-testid="printers">
       <div>
         <h1 class="text-2xl font-bold">Printers</h1>
-        <p class="text-sm text-ink/70">The printers your phones print to: receipts and gift card slips, shift reports, labels, and kitchen and bar tickets. Set each one up once here; every phone at the branch finds it. Each phone pairs its own Bluetooth printer.</p>
+        <p class="text-sm text-ink/70">The printers your phones print to: receipts, refund slips and gift card slips, shift reports, labels, and kitchen and bar tickets. Set each one up once here; every phone at the branch finds it. Each phone pairs its own Bluetooth printer.</p>
       </div>
       @if (error()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="printers-error">{{ error() }}</p> }
       @if (readOnly()) { <p class="sys-alert sys-alert-info" role="status">Your subscription is read-only: printers can be seen but not changed.</p> }

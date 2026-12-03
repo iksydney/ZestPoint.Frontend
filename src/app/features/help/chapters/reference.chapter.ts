@@ -11,12 +11,12 @@ export const NOT_YET: Chapter = {
   roles: 'all',
   sections: [
     section('ny-intro', 'Why this list is here', [
-      p('A manual that promised things ZestPoint does not do would cost you money and trust. This chapter lists what is partly done or not done, as of 27 November 2026. The same notes appear in the chapters where they matter.')
+      p('A manual that promised things ZestPoint does not do would cost you money and trust. This chapter lists what is partly done or not done, as of 1 December 2026. The same notes appear in the chapters where they matter.')
     ]),
     section('ny-money', 'Money and the books', [
       list(
         '**Card and bank transfer are recorded, not charged.** ZestPoint talks to no bank, card machine or payment provider. The customer pays on your own card machine or by transfer, and the cashier confirms it. A refund is recorded the same way.',
-        '**Tax has limits.** Bills, receipts, the reports and the ledger follow the rates, the dates, a branch\'s own percentage, whether a price includes its tax and the branch\'s rounding of the bill\'s total. What is not there: a tax exemption for one customer, tax on a tip (a tip is never taxed), rounding of cash only (the whole total is rounded whatever the way of paying), a ledger account of its own for a rate from the **Tax Rates** screen, a fiscal printer or an electronic invoice, and a working-out of the tax you may reclaim on what you buy (the tax on purchases is recorded and reported, nothing more).',
+        '**Tax has limits.** Bills, receipts, the reports and the ledger follow the rates, the dates, a branch\'s own percentage, whether a price includes its tax and the branch\'s rounding of the bill\'s total. What is not there: a tax exemption for one customer, tax on a tip (a tip is never taxed), rounding of cash only (the whole total is rounded whatever the way of paying), a fiscal printer or an electronic invoice, and a working-out of the tax you may reclaim on what you buy (the tax on purchases is recorded and reported, nothing more).',
         '**No exchange rates.** The Multi-Currency Report shows each currency as it is and does not convert one into another.',
         '**The Balance Sheet is management accounts, not audited statements.** It has one **Profit since the books began** line: there is no year-end close, no comparison with an earlier year and no tax return.',
         '**An old refund keeps its old posting.** A refund gives back its share of the goods, of the tax and of the tip: the goods go to **Refunds given** and off net sales, the tax off **Tax collected** rate by rate, the tip off **Tips owed**. A refund made before ZestPoint separated the tip from the goods keeps its tip in **Refunds given**, as it was posted: nothing already posted is rewritten.',
@@ -34,7 +34,7 @@ export const NOT_YET: Chapter = {
         '**Selling by weight at the till:** an item can be marked as sold by a scale, but the till does not read a scale for sales yet.',
         '**No web store.** An item can be marked as listed on a web store, but there is no web store.',
         '**Card, transfer, loyalty points and gift cards** need a connection. They cannot be used offline.',
-        '**A refund gives money back and nothing else.** It needs a connection (nothing is queued). It does not put the goods back in stock (add them back on **Stock Qty Adjustments**), and the receipt is not changed and shows no refund. A bill that sold a gift card cannot be refunded here. A cash refund made while no shift is running is counted in no drawer.',
+        '**A refund gives money back and nothing else.** It needs a connection (nothing is queued). It does not put the goods back in stock (add them back on **Stock Qty Adjustments**), and the receipt is not changed and lists no refund (the customer\'s paper for a refund is its slip, which ZestPoint makes for a refund made from now on: a refund made before slips existed has none to show, and neither has the money given back when a layby is cancelled). A bill that sold a gift card cannot be refunded here. Unless **Cash refunds need an open shift** is ticked in **Settings**, a cash refund made while no shift is running is counted in no drawer.',
         '**The till asks for a shift, but ZestPoint does not insist on one.** The Point of Sale asks everyone who sells or takes orders to start a shift, on the screen only. ZestPoint itself still accepts a bill or an order with no shift behind it. The one thing it refuses is a payment with no shift, and only when **Staff must start a shift before taking payments** is ticked in **Settings**; a sale already made offline is never refused for this.',
         '**Hotel room charging and an enterprise interface** are marked "coming soon" in the plans and do nothing yet.'
       )
@@ -132,7 +132,8 @@ export const GLOSSARY: Chapter = {
         ['**Production**', 'Recording a batch the kitchen made.'],
         ['**Rate (tax)**', 'A name and a percentage, such as VAT 7.5%. A percentage changes from a date you choose, and the old one stays in the history. Rates are kept on **Tax Rates**.'],
         ['**Recipe**', 'What one sale of a dish uses from stock.'],
-        ['**Refund**', 'Giving back part or all of one payment of a paid bill. It needs a reason, a connection and, unless your own role holds the refund right, a manager who may refund typing their own staff code and PIN. It is recorded.'],
+        ['**Refund**', 'Giving back part or all of one payment of a paid bill. It needs a reason, a connection and, unless your own role holds the refund right, a manager who may refund typing their own staff code and PIN. It is recorded, and it ends with a slip.'],
+        ['**Refund slip**', 'The customer\'s paper for one refund (a credit note): the goods, the tax and the tip that went back, how the money went back and who made and approved the refund. It is printed or sent from the refund window, and its link opens it without signing in until a manager who may refund switches the link off.'],
         ['**Right**', 'One thing a role may do, such as taking payment. A role is a set of rights.'],
         ['**Role**', 'A named set of rights given to people, such as Cashier.'],
         ['**Rounding**', 'How a branch rounds tax (on the whole bill or on each line) and the bill\'s total (to the nearest 0.05, 0.10, 0.50 or 1.00). It is set for each branch on **Branches**.'],

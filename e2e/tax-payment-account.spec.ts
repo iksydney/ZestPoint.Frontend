@@ -5,7 +5,7 @@ import { api, ownerInApp } from './till-tax-helpers';
  * The guided "Pay tax" entry of Ledger Entries offers the accounts the company's tax rates keep their tax in (FND-262; the website's half: the server takes `taxAccountId` and refuses any
  * account but Tax collected and an account of one of the company's rates). A company none of whose rates has an account of its own is offered nothing to choose and the form is as it was; a
  * company with one is offered Tax collected (the default) and that account, with the rates that use it. Nothing is stubbed: the account and the rate are made through the API (the Tax Rates
- * screen does not offer a ledger account for a rate), and the entry is posted through the form.
+ * screen can give a rate an account since FND-273, and `tax-rate-account.spec.ts` does that through the screen), and the entry is posted through the form.
  */
 
 async function openTaxForm(page: Page) {

@@ -1,4 +1,5 @@
 import { ReceiptDto } from '../models/ops.model';
+import { sum2 } from '../offline/order-calc';
 
 /**
  * One description of a receipt, used for everything a receipt becomes: what is shown on screen, what is printed, the picture that is
@@ -15,18 +16,18 @@ export interface ReceiptRow {
   readonly testId?: string;
 }
 
-const money = (value: number, currency: string): string => {
+export const money = (value: number, currency: string): string => {
   try { return new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value); }
   catch { return `${currency} ${value.toFixed(2)}`; }
 };
 
-const quantity = (value: number): string => String(Math.round(value * 1000) / 1000);
+export const quantity = (value: number): string => String(Math.round(value * 1000) / 1000);
 
 /** A figure in a tax column: two decimals and thousands, no currency sign (the column heads say what they are and the total says the currency). */
-const figure = (value: number): string => new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+export const figure = (value: number): string => new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 
 /** A figure that can be taken off or put on, with its sign: "+0.03", "-0.02". */
-const signed = (value: number, currency: string): string => `${value > 0 ? '+' : '-'}${money(Math.abs(value), currency)}`;
+export const signed = (value: number, currency: string): string => `${value > 0 ? '+' : '-'}${money(Math.abs(value), currency)}`;
 
 /**
  * The tax of a receipt, in the rows it is printed with. A receipt that has its tax by rate (`taxSummary`, every bill since rates) prints a table: for each rate its name and percentage, then the net,
@@ -42,19 +43,22 @@ function taxRows(r: ReceiptDto, m: (v: number) => string): ReceiptRow[] {
     rows.push({ kind: 'indent', left: s.isExempt ? s.name : `${s.name} ${s.percent}%`, testId: 'receipt-tax-name' });
     rows.push({ kind: 'cols', cells: [figure(s.net), figure(s.tax), figure(s.gross)], testId: `receipt-tax-row-${s.name}` });
   }
-  const net = r.taxNet ?? summary.reduce((total, s) => Math.round((total + s.net) * 100) / 100, 0);
-  const gross = r.taxGross ?? summary.reduce((total, s) => Math.round((total + s.gross) * 100) / 100, 0);
+  const net = r.taxNet ?? sum2(...summary.map((s) => s.net));
+  const gross = r.taxGross ?? sum2(...summary.map((s) => s.gross));
   rows.push({ kind: 'indent', left: 'Total' });
   rows.push({ kind: 'cols', cells: [figure(net), figure(r.tax), figure(gross)], bold: true, testId: 'receipt-tax-total' });
   return rows;
 }
 
-/** The receipt's own date and time, in the time zone of the branch that issued it. */
-export function receiptWhen(r: ReceiptDto): string {
-  const at = new Date(r.issuedAtUtc.endsWith('Z') || /[+-]\d\d:\d\d$/.test(r.issuedAtUtc) ? r.issuedAtUtc : r.issuedAtUtc + 'Z');
-  try { return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: r.timeZoneId }).format(at); }
+/** The date and time a document was issued, in the time zone of the branch that issued it. */
+export function whenIssued(issuedAtUtc: string, timeZoneId: string): string {
+  const at = new Date(issuedAtUtc.endsWith('Z') || /[+-]\d\d:\d\d$/.test(issuedAtUtc) ? issuedAtUtc : issuedAtUtc + 'Z');
+  try { return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: timeZoneId }).format(at); }
   catch { return at.toLocaleString(); }
 }
+
+/** The receipt's own date and time, in the time zone of the branch that issued it. */
+export function receiptWhen(r: ReceiptDto): string { return whenIssued(r.issuedAtUtc, r.timeZoneId); }
 
 export function receiptRows(r: ReceiptDto): ReceiptRow[] {
   const m = (v: number) => money(v, r.currencyCode);
@@ -80,6 +84,9 @@ export function receiptRows(r: ReceiptDto): ReceiptRow[] {
   rows.push({ kind: 'total', left: 'TOTAL', right: m(r.total), testId: 'receipt-total' });
   for (const p of r.payments) rows.push({ kind: 'pair', left: `${p.method === 'GiftCard' ? 'Gift card' : p.method}${p.isDemo ? ' (DEMO)' : ''}`, right: m(p.amount) });
   if (r.change > 0) rows.push({ kind: 'pair', left: 'Change', right: m(r.change) });
+  // An offline till that took more cash than the bill came to owes the difference back; a manager may have forgiven a shortfall. Frozen with the receipt, as the server issued it.
+  if ((r.cashOwedBack ?? 0) > 0) rows.push({ kind: 'pair', left: 'Cash owed back to the customer', right: m(r.cashOwedBack!), testId: 'receipt-owed-back' });
+  if ((r.shortfallForgiven ?? 0) > 0) rows.push({ kind: 'pair', left: 'Shortfall forgiven by a manager', right: m(r.shortfallForgiven!), testId: 'receipt-forgiven' });
   if (r.loyaltyCustomer) rows.push({ kind: 'note', left: `${r.loyaltyCustomer}: ${r.pointsEarned ?? 0} points from this bill${r.pointsSpent ? `, ${r.pointsSpent} used` : ''}, ${r.pointsBalance ?? 0} in all`, testId: 'receipt-loyalty' });
   if (r.isDemoPayment) rows.push({ kind: 'title', left: 'DEMONSTRATION PAYMENT: NO REAL MONEY MOVED' });
   if (r.footer) { rows.push({ kind: 'note', left: '' }); centre(r.footer); }
@@ -92,8 +99,11 @@ const esc = (text: string): string => text.replace(/[&<>"']/g, (c) => ({ '&': '&
 const tid = (id?: string): string => (id ? ` data-testid="${esc(id)}"` : '');
 
 /** Every piece of text is escaped here, so the result is safe to put on a page as it is. */
-export function receiptHtml(r: ReceiptDto): string {
-  const body = receiptRows(r).map((row) => {
+export function receiptHtml(r: ReceiptDto): string { return rowsHtml(receiptRows(r), 'receipt-view', 'receipt-print'); }
+
+/** The rows of any till paper (a receipt, a refund slip) as the article that is shown and printed. */
+export function rowsHtml(rows: readonly ReceiptRow[], testId: string, id: string): string {
+  const body = rows.map((row) => {
     switch (row.kind) {
       case 'rule': return '<hr class="zpr-rule" />';
       case 'pair': return `<p class="zpr-pair"><span>${esc(row.left ?? '')}</span><span${tid(row.testId)}>${esc(row.right ?? '')}</span></p>`;
@@ -107,7 +117,7 @@ export function receiptHtml(r: ReceiptDto): string {
       default: return `<p${tid(row.testId)}>${esc(row.left ?? '') || '&nbsp;'}</p>`;
     }
   }).join('');
-  return `<article class="zpr" id="receipt-print" data-testid="receipt-view">${body}</article>`;
+  return `<article class="zpr" id="${esc(id)}" data-testid="${esc(testId)}">${body}</article>`;
 }
 
 /** The look of a receipt: black on white, fixed-width type, the width of an 80 mm till roll. Used on screen and in the printed page. */
@@ -126,14 +136,17 @@ export const RECEIPT_CSS = `
 `;
 
 /** A whole page holding only the receipt, for printing: no application around it, no page margins, till-roll width. */
-export function receiptDocument(r: ReceiptDto): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Receipt ${r.number}</title><style>
+export function receiptDocument(r: ReceiptDto): string { return paperDocument(`Receipt ${r.number}`, receiptHtml(r)); }
+
+/** A whole page holding only one piece of till paper (already made into its article), for printing. */
+export function paperDocument(title: string, article: string): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
 @page { margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; }
 ${RECEIPT_CSS}
 .zpr { width: 80mm; max-width: 80mm; margin: 0; padding: 4mm 5mm 8mm; border-radius: 0; color: #000; }
 .zpr-rule { border-top-color: #000; }
-</style></head><body>${receiptHtml(r)}</body></html>`;
+</style></head><body>${article}</body></html>`;
 }
 
 /**
@@ -141,12 +154,15 @@ ${RECEIPT_CSS}
  * the buttons, the dimmed background) reaches the paper, whatever the printer: a till-roll printer gets its 80 mm, a sheet printer gets
  * the receipt at the top left.
  */
-export function printReceipt(r: ReceiptDto): void {
+export function printReceipt(r: ReceiptDto): void { printPaper(receiptDocument(r), 'receipt-print-frame'); }
+
+/** Prints a page made by `paperDocument` in a hidden frame of its own (see `printReceipt`). */
+export function printPaper(page: string, frameTestId: string): void {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
-  frame.setAttribute('data-testid', 'receipt-print-frame');
+  frame.setAttribute('data-testid', frameTestId);
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
-  frame.srcdoc = receiptDocument(r);
+  frame.srcdoc = page;
   frame.onload = () => {
     const win = frame.contentWindow;
     if (!win) { frame.remove(); return; }
@@ -169,7 +185,10 @@ export function receiptMessage(r: ReceiptDto, link: string | null): string {
 }
 
 /** The receipt as a picture (PNG), drawn from the same rows, for the share sheet and for download. */
-export async function receiptPng(r: ReceiptDto): Promise<Blob> {
+export async function receiptPng(r: ReceiptDto): Promise<Blob> { return rowsPng(receiptRows(r)); }
+
+/** Any till paper's rows as a picture (PNG). */
+export async function rowsPng(paperRows: readonly ReceiptRow[]): Promise<Blob> {
   const scale = 2;
   const width = 384;
   const pad = 20;
@@ -193,7 +212,7 @@ export async function receiptPng(r: ReceiptDto): Promise<Blob> {
   type Draw = { text: string; x: number; align: CanvasTextAlign; bold: boolean; right?: string; cells?: readonly string[] } | 'rule';
   const draws: Draw[] = [];
   const inner = width - pad * 2;
-  for (const row of receiptRows(r)) {
+  for (const row of paperRows) {
     const bold = row.kind === 'title' || row.kind === 'total' || row.kind === 'head';
     if (row.kind === 'rule') { draws.push('rule'); continue; }
     if (row.kind === 'pair' || row.kind === 'total') {

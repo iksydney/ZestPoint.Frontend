@@ -646,6 +646,16 @@ test.describe('The manual\'s pictures', () => {
       const refund = await api(page, 'POST', `/api/v1/orders/${bill.id}/payments/${bill.payments[0]!.id}/refunds/authorised`, { amount: 2500, reason: 'A dish came back cold', idempotencyKey: randomUUID() });
       if (refund.status >= 300) throw new Error(`the refund was refused: ${JSON.stringify(refund.body).slice(0, 200)}`);
     });
+    await shoot(page, 'refund-slip', async () => {
+      await page.setViewportSize({ width: 1280, height: 1300 });                 // tall enough for the whole slip and the Print, Share and Download buttons under it
+      await page.goto('/app/pos/my-sales');
+      await page.getByTestId('filter-search').fill('Corporate lunch');
+      await page.getByTestId('filter-apply').click();
+      await page.locator('[data-testid^="sale-slips-"]').first().click();
+      await page.locator('[data-testid^="refund-slip-toggle-"]').first().click();
+      await expect(page.getByTestId('slip-view')).toBeVisible();
+    });
+    await stage('closing the refund window', async () => { await page.keyboard.press('Escape'); await page.setViewportSize({ width: 1280, height: 800 }); });
     await shoot(page, 'sales-tax-report', async () => {
       await page.goto('/app/pos/reports/sales-tax');
       await expect(page.getByTestId('report-table')).toBeVisible();

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { menuLabel } from '../../core/navigation/nav-layout';
+import { round2 } from '../../core/offline/order-calc';
 import { NavService } from '../../core/navigation/nav.service';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -106,7 +107,7 @@ export class ShiftGateComponent {
     this.saving.set(true);
     this.error.set(null);
     try {
-      await this.store.open({ id: this.openId, branchId: branch.id, openingFloat: Math.round(this.float() * 100) / 100, openingFloatConfirmed: true });
+      await this.store.open({ id: this.openId, branchId: branch.id, openingFloat: round2(this.float()), openingFloatConfirmed: true });
       this.openId = crypto.randomUUID();
       this.confirmed.set(false);
       this.float.set(0);
