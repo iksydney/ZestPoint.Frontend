@@ -107,7 +107,7 @@ export const PRIVACY_SECTIONS: readonly LegalSectionData[] = [
     html: `
         <p>This website uses a small number of cookies and local storage entries:</p>
         <ul>
-          <li><strong>Strictly necessary / preference:</strong> remembers your light or dark theme choice. No consent is required.</li>
+          <li><strong>Strictly necessary / preference:</strong> remembers your light or dark theme choice and, if you change it, the currency shown on the home page's sample screen. The sample screen first picks that currency from your browser's time zone and language, which stay on your device and are not sent to us. No consent is required.</li>
           <li><strong>Analytics and marketing:</strong> only set with your consent where required, and you can withdraw it at any time.</li>
         </ul>
         <p>You can control cookies in your browser settings. The ZestPoint application uses session storage and, for offline operation, an encrypted local database; these are essential to the service.</p>

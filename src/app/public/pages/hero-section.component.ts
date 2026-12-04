@@ -1,57 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LucideAngularModule, Moon, ShoppingCart, Sun, Wifi, Wine } from 'lucide-angular';
+import { CURRENCIES, isCurrencyCode } from '../currency';
+import { PublicCurrencyService } from '../public-currency.service';
 import { REGISTER_URL } from '../site';
-
-type Mode = 'bar' | 'store';
-
-interface Scene {
-  header: string;
-  items: readonly { name: string; sub: string; price: string }[];
-  seats: string;
-  lines: readonly { label: string; amount: string }[];
-  total: string;
-  action: string;
-  alt: string;
-}
-
-const SCENES: Record<Mode, Scene> = {
-  bar: {
-    header: 'Tab #42 · VIP Zone 2',
-    items: [
-      { name: 'Old Fashioned', sub: '60 ml pour', price: '12.00' },
-      { name: 'Espresso Martini', sub: '50 ml pour', price: '14.00' },
-      { name: 'Gin & Tonic', sub: '50 ml pour', price: '10.00' },
-      { name: 'Whisky Neat', sub: '50 ml pour', price: '11.00' }
-    ],
-    seats: 'Seat 1 · Seat 2',
-    lines: [
-      { label: 'Old Fashioned x2', amount: '$24.00' },
-      { label: 'Gin & Tonic', amount: '$10.00' }
-    ],
-    total: '$34.00',
-    action: 'Charge',
-    alt: 'Illustration of the ZestPoint bar POS screen'
-  },
-  store: {
-    header: 'Lane 3 · Basket #1187',
-    items: [
-      { name: 'Whole Milk 1L', sub: 'Barcode scanned', price: '2.40' },
-      { name: 'Basmati Rice 5kg', sub: 'Barcode scanned', price: '9.80' },
-      { name: 'Bananas', sub: '1.24 kg from scale', price: '1.86' },
-      { name: 'Sourdough Loaf', sub: 'Promo: 2 for 1', price: '3.50' }
-    ],
-    seats: 'Cashier · Ada',
-    lines: [
-      { label: 'Whole Milk 1L x2', amount: '$4.80' },
-      { label: 'Bananas 1.24 kg', amount: '$1.86' },
-      { label: 'Promo saving', amount: '-$1.75' }
-    ],
-    total: '$4.91',
-    action: 'Pay',
-    alt: 'Illustration of the ZestPoint supermarket checkout screen'
-  }
-};
+import { Mode, sceneFor } from './hero-scenes.data';
 
 @Component({
     selector: 'zp-hero-section',
@@ -91,7 +44,7 @@ const SCENES: Record<Mode, Scene> = {
           switch uses explicit state-driven classes (not dark:) because dark: always follows the site theme.
         -->
         <div class="relative animate-fade-up [animation-delay:150ms]">
-          <div aria-hidden="true" class="absolute -inset-4 rounded-[2rem] bg-brand-gradient opacity-20 blur-2xl"></div>
+          <div aria-hidden="true" class="pointer-events-none absolute -inset-4 rounded-[2rem] bg-brand-gradient opacity-20 blur-2xl"></div>
           <div role="img" [attr.aria-label]="scene().alt" class="relative overflow-hidden rounded-2xl border shadow-glow" [class]="t().frame">
             <div class="flex items-center justify-between px-4 py-3 text-sm font-semibold" [class]="t().bar">
               <span>{{ scene().header }}</span>
@@ -103,7 +56,7 @@ const SCENES: Record<Mode, Scene> = {
                   <div class="rounded-xl border p-3" [class]="t().card">
                     <p class="text-sm font-semibold">{{ it.name }}</p>
                     <p class="text-xs" [class]="t().muted">{{ it.sub }}</p>
-                    <p class="mt-2 font-display text-lg font-bold text-[#38BDF8]">\${{ it.price }}</p>
+                    <p class="mt-2 font-display text-lg font-bold text-[#38BDF8]">{{ it.price }}</p>
                   </div>
                 }
               </div>
@@ -139,6 +92,14 @@ const SCENES: Record<Mode, Scene> = {
                 <lucide-icon [img]="Moon" [size]="16" aria-hidden="true" /> Dark
               </button>
             </div>
+            <div>
+              <label for="hero-currency" class="sr-only">Currency of the sample prices</label>
+              <select #currencyPicker id="hero-currency" class="zp-control !w-auto font-medium" (change)="pickCurrency(currencyPicker.value)">
+                @for (c of currencies; track c.code) {
+                  <option [value]="c.code" [selected]="c.code === currency()">{{ c.name }} ({{ c.code }})</option>
+                }
+              </select>
+            </div>
           </div>
         </div>
       </div>
@@ -155,9 +116,17 @@ export class HeroSectionComponent {
 
   protected readonly audiences = ['Nightclubs', 'Hotel bars', 'Lounges', 'Sports bars', 'Restaurants', 'Supermarkets', 'Retail stores'];
 
+  private readonly currencyService = inject(PublicCurrencyService);
+
+  protected readonly currencies = CURRENCIES;
+  protected readonly currency = this.currencyService.code;
   protected readonly dark = signal(true);
   protected readonly mode = signal<Mode>('bar');
-  protected readonly scene = computed(() => SCENES[this.mode()]);
+  protected readonly scene = computed(() => sceneFor(this.mode(), this.currency()));
+
+  protected pickCurrency(value: string): void {
+    if (isCurrencyCode(value)) this.currencyService.set(value);
+  }
 
   private static readonly DARK = {
     frame: 'border-slate-700 bg-[#090D16]',

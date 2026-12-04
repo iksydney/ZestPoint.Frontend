@@ -43,7 +43,7 @@ src/app/
     registration/ onboarding/ branding/ system/ shell/        entry flows, theme editor with live preview, login, app frame, dashboard
     pos-billing/ inventory/ catalog/ settings/                 point of sale, inventory console (stock, purchasing, audits, usage and variance), catalogue and recipes, operations settings
     staff-rbac/ subscription/ platform/                        staff, roles and audit; subscription and billing; operator interface
-  public/                  marketing site (self-contained, `.zp-public` styles)
+  public/                  marketing site (self-contained, `.zp-public` styles). The home page's sample POS screen shows illustrative prices in the visitor's currency: `currency.ts` picks it from the browser's time zone, then language (nothing is sent anywhere), `PublicCurrencyService` remembers a manual pick, and `pages/hero-scenes.data.ts` holds the per-currency amounts in whole minor units. The pricing cards stay in USD on purpose: they are the plan prices, not an illustration
 ```
 
 ## 4. Routing and guard order
