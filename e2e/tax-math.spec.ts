@@ -249,7 +249,7 @@ test.describe('The till money helpers (pure checks, no browser)', () => {
   });
 
   test('a product, a sum and a percentage are worked out exactly and then rounded once', () => {
-    expect(times2(0.35, 0.3)).toBe(0.11);      // 0.105 exactly; 0.35 * 0.3 is 0.10499999999999999 in doubles
+    expect(times2(0.35, 0.3)).toBe(0.11);      // 0.105 exactly, rounded half up (0.35 * 0.3 is also 0.105 in doubles; 0.011 * 5 is the one that is 0.05499999999999999)
     expect(times2(10.5, 3)).toBe(31.5);
     expect(sum2(0.1, 0.2)).toBe(0.3);
     expect(sum2(0.3, -0.1)).toBe(0.2);

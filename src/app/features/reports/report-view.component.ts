@@ -281,8 +281,11 @@ export class ReportViewComponent implements OnInit {
   private itemTimer: ReturnType<typeof setTimeout> | null = null;
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => (this.branches.branches().length > 1 ? this.branches.branches().map((b) => ({ value: b.id, label: b.name })) : []));
   protected readonly supplierOptions = computed<readonly SelectOption[]>(() => this.suppliers().map((x) => ({ value: x.id, label: x.name })));
-  /** Every account, a switched-off one too (its history is still worth reading), named by code and name so either can be typed. */
-  protected readonly accountOptions = computed<readonly SelectOption[]>(() => this.accounts().map((a) => ({ value: a.id, label: `${a.code} ${a.name}${a.isActive ? '' : ' (switched off)'}`, description: a.type })));
+  /**
+   * Every account, a switched-off one too (its history is still worth reading), named by code and name so either can be typed. An account that another screen keeps says so, but is not greyed:
+   * its statement is read, not typed into, and is the way to see what that screen has posted to it (FND-243).
+   */
+  protected readonly accountOptions = computed<readonly SelectOption[]>(() => this.accounts().map((a) => ({ value: a.id, label: `${a.code} ${a.name}${a.isActive ? '' : ' (switched off)'}`, description: a.keptBy ? `${a.type}, kept by ${a.keptBy}` : a.type })));
   protected readonly staffOptions = computed<readonly SelectOption[]>(() => this.staff().map((p) => ({ value: p.id, label: p.name })));
   protected readonly hidden = signal<ReadonlySet<string>>(new Set());
   private readonly selected = signal<ReadonlyMap<string, ReportRow>>(new Map());

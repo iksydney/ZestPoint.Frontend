@@ -175,6 +175,10 @@ export class ItemRecipeComponent {
       this.product.set(saved);
       this.options.set(saved.modifiers.map((m) => ({ id: m.id, name: m.name, priceDelta: m.priceDelta, inventoryItemId: m.inventoryItemId, quantity: m.quantity, isActive: m.isActive })));
       this.optionsMsg.set('Options saved.');
-    } catch (err) { this.optionsMsg.set(toApiError(err).message); } finally { this.busy.set(false); }
+    } catch (err) {
+      // The server's own words for the field it refused come before the general sentence ("Please correct the highlighted fields.").
+      const e = toApiError(err);
+      this.optionsMsg.set(Object.values(e.fieldErrors ?? {})[0]?.[0] ?? e.message);
+    } finally { this.busy.set(false); }
   }
 }

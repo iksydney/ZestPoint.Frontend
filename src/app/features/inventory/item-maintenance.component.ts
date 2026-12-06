@@ -53,9 +53,10 @@ const PAGE = 200;
         <tbody>
           @for (i of items(); track i.id) {
             <tr [attr.data-testid]="'item-' + i.name">
-              <td class="font-medium">{{ i.name }} @if (i.tracksSerials) { <zp-status-badge tone="primary">Serial</zp-status-badge> } @if (i.tracksBatches) { <zp-status-badge tone="primary">Batch</zp-status-badge> }</td>
+              <td class="font-medium">{{ i.name }} @if (i.tracksSerials) { <zp-status-badge tone="primary">Serial</zp-status-badge> } @if (i.tracksBatches) { <zp-status-badge tone="primary">Batch</zp-status-badge> }
+                @if (i.hasRecipe) { <span class="block text-xs font-normal text-ink/70" data-testid="item-recipe-note">Made from a recipe</span> }</td>
               <td>{{ i.groupName }}</td><td class="text-xs">{{ i.sku }} <span class="block text-ink/60">{{ i.barcode }}</span></td><td>{{ unit(i.baseUnit) }}</td>
-              <td class="text-right">{{ i.onHand | number: '1.0-2' }}</td>
+              <td class="text-right">@if (i.hasRecipe) { <span title="Its stock is what its ingredients hold, so none is counted for the item itself." data-testid="on-hand-recipe">Recipe</span> } @else { {{ i.onHand | number: '1.0-2' }} }</td>
               @if (showCost()) { <td class="text-right">{{ i.averageCost === null ? '' : (i.averageCost | number: '1.2-4') }}</td> }
               @if (showPrice()) { <td class="text-right">{{ i.sellingPrice === null ? '' : (i.sellingPrice | number: '1.2-2') }}</td> }
               <td><zp-status-badge [tone]="i.isActive ? 'success' : 'danger'">{{ i.isActive ? 'Active' : 'Inactive' }}</zp-status-badge></td>

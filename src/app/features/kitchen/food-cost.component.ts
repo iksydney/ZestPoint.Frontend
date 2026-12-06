@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { priceForTarget } from '../../core/food-cost-price';
 import { FoodCostChange, FoodCostDishDto, FoodCostDto, FoodCostFailure } from '../../core/models/kitchen.model';
 import { FEATURES } from '../../core/models/rbac.model';
+import { round2 } from '../../core/offline/order-calc';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { KitchenApi } from '../../core/services/kitchen.services';
@@ -35,7 +36,6 @@ interface DishRow {
 
 const MIN_PRICE = 0.01;
 const text = (v: string): number => (v.trim() === '' ? Number.NaN : Number(v));
-const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
 const money = (n: number): string => n.toFixed(2);
 
 /**

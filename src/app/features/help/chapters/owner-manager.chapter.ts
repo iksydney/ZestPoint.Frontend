@@ -148,7 +148,7 @@ export const MANAGER: Chapter = {
         ['**A refund**', 'Only a role that holds the refund right can approve one: type your staff code and PIN in the refund window. By default that is the General Manager, the Company Administrator and the owner, not the Supervisor. If you hold the right and are the one refunding, nothing is typed: your own name is recorded. The refund ends with a slip for the customer; you may switch a slip\'s link off if it should no longer be opened.', 'At the till, or **My Sales**'],
         ['**A discount over the limit**', 'Only someone who may approve can give it. Cashiers, by default, cannot give discounts at all.', 'At the till'],
         ['**Paying before the bar is ready**', 'Type your code and PIN to let a bill be paid while the bar still holds it. The record names you.', 'At the till'],
-        ['**A layby cancelled**', 'Needs a supervisor\'s staff code and PIN; the customer gets back what was paid less the fee you set.', '**Customers**, **Laybys**'],
+        ['**A layby cancelled**', 'Needs a supervisor\'s staff code and PIN; the customer gets back what was paid less the fee you set, and each payment that went back gets a refund slip, shown at once to print or share.', '**Customers**, **Laybys**'],
         ['**A shift with a cash difference**', 'Review it and sign it off. You cannot review a shift you counted yourself (the owner may).', '**Sell**, **Start / End of Day**'],
         ['**A purchase order**', 'Approve or send back with a reason.', '**Purchasing**, **Purchase Orders**'],
         ['**A stock adjustment or stock take**', 'Approve or reject.', '**Stock**'],

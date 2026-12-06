@@ -179,6 +179,16 @@ test.describe('Ledger Entries', () => {
     await expect(rent).toContainText('Landlord');
 
     // ---- A journal: a control account is refused with the server's sentence and nothing is posted; an unbalanced one is refused with the difference; a balanced one posts. ----
+    // The list now greys an account that another screen keeps and cannot be chosen (ledger-kept-accounts.spec.ts). The server's refusal is still the authority, so it is walked here with a list that
+    // does not say who keeps an account (a server before 2026-11-27, or a list read before the account was marked): the account is offered, picked, and refused in the server's words.
+    await page.route('**/api/v1/ledger/accounts?*', async (route) => {
+      const real = await route.fetch();
+      const body = await real.json();
+      if (Array.isArray(body.result)) for (const a of body.result) { delete a.keptBy; delete a.keptByMessage; }
+      await route.fulfill({ response: real, json: body });
+    });
+    await page.reload();
+    await expect(page.getByTestId('entry-new-journal')).toBeEnabled();
     form = await openForm(page, 'journal');
     await form.getByTestId('journal-what').fill('Stock topped up by hand');
     await choose(form, 'journal-account-0', '1200 Stock');

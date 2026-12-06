@@ -47,7 +47,11 @@ async function pinSignIn(page: Page, slug: string, code: string, pin: string): P
 
 /** A bill with a name and so many tins of beans (900 each) at the till, paid in cash. Starts the person's shift when the till asks for it. */
 async function sellBeans(page: Page, label: string, count: number): Promise<void> {
+  // The till shows "No products match." until its catalogue has been read, so the wait is for that read (the page's own request), not for ten seconds of the screen looking empty (FND-296). A read
+  // that fails is reported as what it is: the till then falls back to the device's copy, which is empty on a new company.
+  const catalogue = page.waitForResponse((r) => /\/api\/v1\/catalog\/products\?/.test(r.url()) && r.request().method() === 'GET');
   await openPos(page);
+  expect((await catalogue).status(), 'the till read its catalogue').toBe(200);
   await expect(page.getByTestId('product-grid')).toContainText('Demo Canned Beans');
   await page.getByTestId('new-bill').click();
   await page.getByTestId('nb-label').fill(label);
@@ -58,6 +62,8 @@ async function sellBeans(page: Page, label: string, count: number): Promise<void
   await page.getByTestId('pay').click();
   await page.getByTestId('pay-confirm').click();
   await expect(page.getByTestId('bill-status')).toHaveText('Paid');
+  // "Paid" is shown at once from the device and "nothing waiting" can be true before the payment has been queued (FND-212, FND-236); the till offers Refund only for a bill the server has, so wait for that.
+  await expect(page.getByTestId('refund-open')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('sync-pending')).toHaveCount(0, { timeout: 30_000 });
 }
 

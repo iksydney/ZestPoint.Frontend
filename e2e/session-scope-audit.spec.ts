@@ -23,7 +23,8 @@ const DOES_NOT_JOIN: Readonly<Record<string, string>> = {
   'core/hardware/scale.ts': 'The scale plugged into this device: a weight, no company data.',
   'core/services/session-scope.service.ts': 'The registry itself.',
   'core/services/subscription.services.ts': 'PlatformAuthService is the platform operator\'s own session (a separate sign-in, replaced as a whole).',
-  'public/public-theme.service.ts': 'The visitor\'s light or dark choice on the public site, per browser.'
+  'public/public-theme.service.ts': 'The visitor\'s light or dark choice on the public site, per browser.',
+  'public/public-currency.service.ts': 'The visitor\'s currency for the public site\'s sample screens, worked out from the browser or picked by the visitor, per browser: no company or person data.'
 };
 
 const STATE = /^ {2}(?:(?:private|protected|public|readonly|static)\s+)*\w+(?:\s*:\s*[^=\n]+?)?\s*=\s*(?:signal\b|new (?:Map|Set|BehaviorSubject|ReplaySubject)\b)/m;

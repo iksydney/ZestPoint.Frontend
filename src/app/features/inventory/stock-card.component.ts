@@ -99,8 +99,12 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
               <label class="flex min-h-9 items-center gap-2" title="Stored on the item. The till does not read a scale for sales yet."><input type="checkbox" data-testid="item-use-scale" [checked]="!!f().useScale" (change)="patch({ useScale: !f().useScale })" /> Use scale <span class="text-xs text-ink/60">(stored)</span></label>
               <label class="flex min-h-9 items-center gap-2" title="Stored on the item. Receipts list every item today."><input type="checkbox" data-testid="item-print-invoice" [checked]="!!f().printOnInvoice" (change)="patch({ printOnInvoice: !f().printOnInvoice })" /> Print on invoice <span class="text-xs text-ink/60">(stored)</span></label>
               <label class="flex min-h-9 items-center gap-2"><input type="checkbox" data-testid="item-block-discount" [checked]="!!f().blockDiscount" (change)="patch({ blockDiscount: !f().blockDiscount })" /> Block discount</label>
+              @if (menuItemEditable()) {
+                <label class="flex min-h-9 items-center gap-2" title="Stored on the item as the Catalogue kept it. The till and the phone do not list favourites first yet."><input type="checkbox" data-testid="item-favorite" [checked]="!!f().isFavorite" (change)="patch({ isFavorite: !f().isFavorite })" /> Favourite <span class="text-xs text-ink/60">(stored)</span></label>
+              }
               @if (fe('tracksSerials')) { <p class="app-error sm:col-span-2" role="alert">{{ fe('tracksSerials') }}</p> }
               @if (fe('blockQtyFractions')) { <p class="app-error sm:col-span-2" role="alert">{{ fe('blockQtyFractions') }}</p> }
+              @if (fe('isFavorite')) { <p class="app-error sm:col-span-2" role="alert">{{ fe('isFavorite') }}</p> }
             </fieldset>
 
             <div class="space-y-2">
@@ -182,6 +186,16 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
                 <div class="space-y-3">
                   <div class="grid gap-2 sm:grid-cols-2">
                     <div><label class="app-label" for="sc-points">Points value</label><input id="sc-points" type="number" min="0" step="0.01" class="app-input" data-testid="item-points" [ngModel]="f().pointsValue" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ pointsValue: n($event) ?? 0 })" /><p class="app-hint">Loyalty points a customer earns per unit when their bill is paid.</p></div>
+                    @if (menuItemEditable()) {
+                      <div><label class="app-label" for="sc-per-sale">Stock used per sale ({{ unit() }})</label>
+                        <input id="sc-per-sale" type="number" min="0" max="1000000" step="any" class="app-input" data-testid="item-stock-per-sale" [attr.aria-invalid]="fe('stockPerSale') ? 'true' : null" [ngModel]="f().stockPerSale ?? 1" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ stockPerSale: n($event) ?? undefined })" />
+                        @if (fe('stockPerSale')) { <p class="app-error" role="alert" data-testid="error-stockPerSale">{{ fe('stockPerSale') }}</p> }
+                        @else if (f().stockPerSale === 0) { <p class="app-hint" data-testid="item-stock-per-sale-note">Sold without counting stock: a sale does not lower what is held.</p> }
+                        @else { <p class="app-hint">How much of this item one sale takes off the shelf. 1 for an item sold one at a time; type 0 for an item that is sold without counting stock.</p> }
+                      </div>
+                    } @else if (item()?.stockPerSale === 0) {
+                      <p class="app-hint sm:col-span-2" data-testid="item-stock-per-sale-note">Sold without counting stock: a sale does not lower what is held.</p>
+                    }
                     <div><label class="app-label" for="sc-tax">Tax rate</label>
                       <select id="sc-tax" class="app-input" data-testid="item-tax" [ngModel]="f().taxRateId ?? ''" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ taxRateId: $event || null })">
                         <option value="">{{ defaultOptionText() }}</option>
@@ -253,7 +267,9 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
 
                   <dl class="divide-y divide-ink/10 rounded-lg bg-primary/5 px-3 text-sm" data-testid="card-figures">
                     @if (canCost()) { <div class="flex justify-between gap-3 py-1.5"><dt>Average cost</dt><dd class="font-mono" data-testid="fig-average-cost">{{ item()?.averageCost ?? 0 | number: '1.2-4' }}</dd></div> }
-                    <div class="flex justify-between gap-3 py-1.5"><dt>Qty on hand @if (branches.active()) { <span class="text-xs text-ink/60">({{ branches.active()!.name }})</span> }</dt><dd class="font-mono" data-testid="fig-on-hand">{{ item()?.onHand ?? 0 | number: '1.0-3' }}</dd></div>
+                    <div class="flex justify-between gap-3 py-1.5"><dt>Qty on hand @if (branches.active()) { <span class="text-xs text-ink/60">({{ branches.active()!.name }})</span> }</dt>
+                      @if (item()?.hasRecipe) { <dd data-testid="fig-on-hand" data-recipe="true">Made from a recipe</dd> } @else { <dd class="font-mono" data-testid="fig-on-hand">{{ item()?.onHand ?? 0 | number: '1.0-3' }}</dd> }</div>
+                    @if (item()?.hasRecipe) { <p class="py-1.5 text-xs text-ink/70" data-testid="fig-recipe-note">Its stock is what its ingredients hold, so none is counted for the item itself. See Recipe and options.</p> }
                     <div class="flex justify-between gap-3 py-1.5"><dt>Purchase orders qty</dt><dd class="font-mono" data-testid="fig-on-order">{{ item()?.onOrderQuantity ?? 0 | number: '1.0-3' }}</dd></div>
                     <div class="flex justify-between gap-3 py-1.5"><dt>Consignment out</dt><dd data-testid="fig-consignment">{{ item()?.consignmentOutQuantity ?? 0 }}</dd></div>
                     <div class="flex justify-between gap-3 py-1.5"><dt>Qty on layby</dt><dd data-testid="fig-layby">{{ item()?.onLaybyQuantity ?? 0 }}</dd></div>
@@ -532,6 +548,8 @@ export class StockCardComponent implements OnDestroy {
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly' || !this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_ITEMS_MANAGE));
   protected readonly canCost = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_COSTS_MANAGE));
   protected readonly canPrice = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.PRODUCTS_MANAGE));
+  /** What one sale takes from stock and the favourite mark belong to the menu item that sells the item: they need the product-management right (the server ignores them without it), and an ingredient or a package is not sold on its own. */
+  protected readonly menuItemEditable = computed(() => this.canPrice() && this.f().kind === 'FinishedGood' && !this.item()?.isPackage);
   protected readonly activeGroups = computed(() => this.groups().filter((g) => g.isActive || g.id === this.f().groupId));
   /** The group list as the searchable box offers it: the parent's name is part of what can be searched. */
   protected readonly groupOptions = computed<readonly SelectOption[]>(() => this.activeGroups().map((g) => ({ value: g.id, label: g.name, description: g.parentName ? `in ${g.parentName}` : undefined })));
@@ -568,7 +586,8 @@ export class StockCardComponent implements OnDestroy {
   private static readonly FIELD_NAMES: Readonly<Record<string, string>> = {
     name: 'Item details (name)', sku: 'Part number (SKU)', barcode: 'Barcode', sellingPrice: 'Retail sell price', specialPrice: 'On special price', discountPercent: 'Discount %',
     minimumPrice: 'Minimum price', reorderLevel: 'Reorder level', targetStock: 'Target stock', groupId: 'Stock group', supplierId: 'Default supplier', baseUnit: 'Units', kind: 'Item type',
-    tracksSerials: 'Track serial numbers', blockQtyFractions: 'Block qty fractions', purchaseUnitSize: 'Bought by the', stationId: 'Prepared at', shelfLifeDays: 'Shelf life', expiryAlertDays: 'Warn before expiry', portionsPerBatch: 'Portions per batch', specialCost: 'Special cost', salesAccountId: 'Sales A/C', purchaseAccountId: 'Purchase A/C'
+    tracksSerials: 'Track serial numbers', blockQtyFractions: 'Block qty fractions', purchaseUnitSize: 'Bought by the', stationId: 'Prepared at', shelfLifeDays: 'Shelf life', expiryAlertDays: 'Warn before expiry', portionsPerBatch: 'Portions per batch', specialCost: 'Special cost', salesAccountId: 'Sales A/C', purchaseAccountId: 'Purchase A/C',
+    stockPerSale: 'Stock used per sale', isFavorite: 'Favourite'
   };
   /** Set when a tab that needs a saved item was pressed and the new item could not be saved: the tab it was, shown under the tab strip until the item saves or a field is edited. */
   protected readonly tabNotice = signal<{ readonly label: string } | null>(null);
@@ -733,7 +752,9 @@ export class StockCardComponent implements OnDestroy {
       minimumPrice: i.minimumPrice ?? null, suggestedRetailPrice: i.suggestedRetailPrice ?? null, lastCost: i.lastPurchaseCost ?? null, specialCost: i.specialCost ?? null,
       specialCostFrom: i.specialCostFrom ?? null, specialCostTo: i.specialCostTo ?? null, blockQtyFractions: !!i.blockQtyFractions, useScale: !!i.useScale, printOnInvoice: i.printOnInvoice !== false,
       editQtyOnSales: i.editQtyOnSales !== false, blockDiscount: !!i.blockDiscount, taxRateId: i.taxRateId ?? null, pricesIncludeTax: i.pricesIncludeTax ?? null, pointsValue: i.pointsValue ?? 0, salesAccountId: i.salesAccountId ?? null,
-      purchaseAccountId: i.purchaseAccountId ?? null, stationId: i.stationId ?? null, shelfLifeDays: i.shelfLifeDays ?? null, expiryAlertDays: i.expiryAlertDays ?? null, portionsPerBatch: i.portionsPerBatch ?? null, userPrompt: i.userPrompt ?? null, notes: i.notes ?? null, isActive: i.isActive, rowVersion: i.rowVersion
+      purchaseAccountId: i.purchaseAccountId ?? null, stationId: i.stationId ?? null, shelfLifeDays: i.shelfLifeDays ?? null, expiryAlertDays: i.expiryAlertDays ?? null, portionsPerBatch: i.portionsPerBatch ?? null, userPrompt: i.userPrompt ?? null, notes: i.notes ?? null, isActive: i.isActive, rowVersion: i.rowVersion,
+      // What the menu item that sells the item has; null (no menu item yet) is left out, so a save does not make one up.
+      ...(i.stockPerSale === null || i.stockPerSale === undefined ? {} : { stockPerSale: i.stockPerSale }), ...(i.isFavorite === null || i.isFavorite === undefined ? {} : { isFavorite: i.isFavorite })
     });
     if (i.hasPicture) void this.loadPicture(i.id); else this.revokePicture();
   }
@@ -774,6 +795,7 @@ export class StockCardComponent implements OnDestroy {
     const body: SaveInventoryItemRequest = { ...this.f(), name: this.f().name.trim() };
     // A new item's average cost starts at the last cost typed; afterwards receipts keep the average, so it is sent back unchanged.
     if (isNew) body.averageCost = body.lastCost ?? 0;
+    if (!this.menuItemEditable()) { delete body.stockPerSale; delete body.isFavorite; }   // the menu item's settings are the product-management right's, and an ingredient or a package has none of its own
     if (!this.canPrice()) for (const k of ['sellingPrice', 'tradePrice', 'wholesalePrice', 'resellerPrice', 'bundlePrice', 'specialPrice', 'specialFromUtc', 'specialToUtc', 'discountPercent', 'discountFromUtc', 'discountToUtc', 'minimumPrice', 'suggestedRetailPrice'] as const) body[k] = null as never;
     try {
       const result = await firstValueFrom(this.inventory.saveItem(this.saved(), body));

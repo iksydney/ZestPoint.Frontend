@@ -24,6 +24,13 @@ export interface LedgerAccountDto {
   isActive: boolean;
   /** The system posts to this account itself: it cannot be switched off or change kind. */
   isSystem: boolean;
+  /**
+   * Who keeps this account when an entry typed by hand cannot use it ("Stock", "the Tips register", "the system"); null for an ordinary account. A server that does not send it (an older one)
+   * means none: the server refuses a hand entry on such an account whatever a list shows, and its sentence is what is then shown (FND-243).
+   */
+  keptBy?: string | null;
+  /** The server's own sentence for a hand entry on this account ("This account is kept by Stock. Change it there."); null when `keptBy` is. */
+  keptByMessage?: string | null;
   /** Its balance today, the natural way round for its kind. */
   balance: number;
   rowVersion: string;

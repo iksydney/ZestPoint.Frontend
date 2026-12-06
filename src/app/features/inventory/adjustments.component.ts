@@ -146,7 +146,7 @@ export class AdjustmentsComponent implements OnInit {
   /** The items of the branch in use, found by the server for what is typed (a company may have more than the 500 one read could hold: FND-209). */
   protected readonly finder = itemFinder({
     ask: () => ({ branchId: this.branches.activeId() ?? undefined, active: true }),
-    entry: (i) => ({ value: i.id, label: i.name, description: `${i.sku ?? ''} on hand ${i.onHand} ${UNIT[i.baseUnit]}`.trim() })
+    entry: (i) => ({ value: i.id, label: i.name, description: i.hasRecipe ? `${i.sku ?? ''} made from a recipe`.trim() : `${i.sku ?? ''} on hand ${i.onHand} ${UNIT[i.baseUnit]}`.trim() })
   });
   protected readonly item = computed(() => this.finder.item(this.itemId()));
   protected readonly resulting = computed(() => {

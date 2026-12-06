@@ -474,3 +474,21 @@ test.describe('Food cost: edits in both themes and on a phone', () => {
     await expect(count(page)).toContainText('No changes yet');
   });
 });
+
+test.describe('Food cost: a price typed with a half cent (FND-295)', () => {
+  test('a price that falls exactly half way between two cents is rounded up, as the server does, so what the question says it will save is what is saved', async ({ page }) => {
+    test.slow();
+    await threeDishes(page);
+    await openFoodCost(page);
+    // In floating point 2.135 is 2.13499999999999978 and the page used to round it to 2.13; the server's decimal rounds a half cent away from zero to 2.14. The same for the others.
+    for (const [typed, saved] of [['2.135', '2.14'], ['2.175', '2.18'], ['2.385', '2.39'], ['4.015', '4.02']] as const) {
+      await price(page, RICE).fill(typed);
+      await page.getByTestId(`dish-save-${RICE}`).click();
+      const dialog = page.getByRole('dialog', { name: `Save ${RICE}?` });
+      await expect(dialog, `typed ${typed}`).toContainText(`to ${saved}`);
+      await page.getByTestId('confirm-ok').click();
+      await expect(page.getByText(`${RICE} saved.`).last()).toBeVisible();
+      await expect(price(page, RICE), `typed ${typed}`).toHaveValue(saved);                            // the server's own figure
+    }
+  });
+});

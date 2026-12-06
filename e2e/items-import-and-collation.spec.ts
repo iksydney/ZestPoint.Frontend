@@ -360,7 +360,7 @@ test.describe('Till and bar: typed quantities and collated marks', () => {
     await waiter.context.close();
   });
 
-  test('the bar cannot hand back half of an item sold in whole units: the box stays open with the numbers typed and says why (FND-099.7)', async ({ page, browser }) => {
+  test('the bar cannot hand back half of an item sold in whole units: with a ticket that does not say so, the server refuses and the box stays open with the numbers typed and says why (FND-099.7)', async ({ page, browser }) => {
     test.slow();   // three signed-in devices
     const BEANS = 'Demo Canned Beans 400g';   // the till's product takes the stock card's name once the card is saved
     const who = await ownerInApp(page, { type: 'Nightclub', barManMethod: true, demo: true });
@@ -375,6 +375,15 @@ test.describe('Till and bar: typed quantities and collated marks', () => {
 
     const barman = await newContext(browser);
     await pinSignIn(barman.page, who.slug, barmanCode, '8264');
+    // The server's own refusal is what this walks. The ticket's item now says it is sold in whole units only (`blockQtyFractions`), and the box then refuses a fraction on screen before anything is sent
+    // (cant-make-whole-units.spec.ts), so the flag is taken out of the tickets here, as a server before 2026-11-27 sends them: the box offers the fraction, the server refuses it, and its sentence is shown.
+    await barman.page.route('**/api/v1/bar-orders**', async (route) => {
+      const real = await route.fetch();
+      const body = await real.json().catch(() => null);
+      const strip = (v: unknown): void => { if (Array.isArray(v)) v.forEach(strip); else if (v && typeof v === 'object') { delete (v as Record<string, unknown>)['blockQtyFractions']; Object.values(v).forEach(strip); } };
+      strip(body);
+      await route.fulfill({ response: real, json: body });
+    });
     await barman.page.goto('/app/pos/bar-orders');
     await expect(barman.page.getByTestId('bar-queue-empty')).toBeVisible();
 

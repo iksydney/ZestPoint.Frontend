@@ -125,7 +125,10 @@ test.describe('An approver who may not manage orders (FND-065)', () => {
     await expect(a.page).toHaveURL(/\/app\/purchasing\/orders$/);
 
     // An order that is not theirs to read (a draft) is refused with the server's sentence, not shown.
+    // The sentence appears when the page's read of the order has been refused, after it has read the branches and the settings first: the wait is for that read, not for ten seconds of the screen being empty (FND-296).
+    const refused = a.page.waitForResponse((r) => /\/api\/v1\/purchasing\/orders\/for-approval\/[0-9a-f-]{36}$/.test(r.url()) && r.request().method() === 'GET');
     await a.page.goto(draft);
+    expect((await refused).ok(), 'the server refused the read of a draft').toBe(false);
     await expect(a.page.getByTestId('po-error')).toContainText('waiting for your approval');
     await expect(a.page.getByTestId('po-approve')).toHaveCount(0);
 

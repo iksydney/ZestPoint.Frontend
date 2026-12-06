@@ -304,6 +304,13 @@ export interface BarOrderItemDto {
   acknowledged: boolean;
   /** The station ticked this item off as made. */
   prepared?: boolean;
+  /** The stock item behind the ticket's product; null for a product with no single item. A server that does not send it (an older one) leaves it out. */
+  inventoryItemId?: string | null;
+  /**
+   * The item is sold in whole units only (its "Block qty fractions" setting, read when the list is read): the server refuses a hand-back of part of a unit, and the Can't make box says so before it
+   * sends one. False for an item that allows fractions, and when left out.
+   */
+  blockQtyFractions?: boolean;
 }
 
 /** What one press of Send handed to the bar, with the bill it belongs to as it is now. */
@@ -512,6 +519,8 @@ export interface OrderDto {
   refundSlips?: RefundSlipDto[];
   /** Only in the answer to a refund: the slip of that refund (a refund asked for again with its key gets the first one's), to print and share. */
   refundSlip?: RefundSlipDto | null;
+  /** Every refund that went through on the bill, oldest first (a failed one is not listed), so a refund made before slips existed can ask for its slip. Left out by a server before 2026-12-01. */
+  refunds?: OrderRefundDto[];
   balance: number;
   openedAtUtc: string;
   closedAtUtc: string | null;
@@ -569,6 +578,9 @@ export interface VoidRequestDto {
   requestedByMembershipId: string;
   dateCreated: string;
 }
+
+/** One refund on a bill: enough to ask for its slip (`GET orders/{id}/refunds/{refundId}/slip`). `hasSlip` is false only for a refund made before slips existed and not yet asked for. */
+export interface OrderRefundDto { id: string; amount: number; madeAtUtc: string; hasSlip: boolean }
 
 /**
  * The slip (credit note) of one refund: a snapshot made when the refund was made, like a receipt. Mirrors the backend's `RefundSlipDto`. `shareToken` is the secret of its web link (the page is
@@ -658,9 +670,12 @@ export interface ReceiptDto {
   change: number;
   printCount: number;
   isDemoPayment: boolean;
-  /** Cash an offline till took above what the server worked the bill out to, owed back to the customer (the whole payment on a bill that came to nothing), as at the moment the receipt was issued. 0 almost always. */
+  /**
+   * Cash an offline till took above what the server worked the bill out to, owed back to the customer (the whole payment on a bill that came to nothing). 0 almost always. A receipt is the snapshot
+   * made when it was first opened EXCEPT for this and `shortfallForgiven`: the server reads both again from the bill each time the receipt is opened, here and by its web link (FND-272c).
+   */
   cashOwedBack?: number;
-  /** The balance a manager forgave after an offline cash payment fell short, as at the moment the receipt was issued. 0 almost always. */
+  /** The balance a manager forgave after an offline cash payment fell short: read again from the bill each time the receipt is opened, so a forgiveness made after the receipt was first opened is on it. 0 almost always. */
   shortfallForgiven?: number;
   /** The secret of the receipt's web link: the page is /r/{shareToken}. Absent on a receipt read before links existed. */
   shareToken?: string | null;
@@ -741,6 +756,15 @@ export interface InventoryItemDto {
   onCustomerMenu?: boolean;
   productId: string | null;
   sellingPrice: number | null;
+  /**
+   * What one sale of the menu item the card edits takes from stock; 0 = sold without counting stock (a sale does not lower what is held); null when no menu item sells the item (a server that does
+   * not send it means the same). Not a price: every person who may read the item has it.
+   */
+  stockPerSale?: number | null;
+  /** The menu item is a favourite on the till; null when no menu item sells the item. */
+  isFavorite?: boolean | null;
+  /** The menu item is made from a recipe: its stock is its ingredients', so the item's own quantity on hand is not what is sold. False when no menu item sells the item. */
+  hasRecipe?: boolean;
   tradePrice?: number | null;
   wholesalePrice?: number | null;
   // ---- Stock card. Price fields are null without the selling-price right, cost fields without the cost right.
@@ -844,6 +868,10 @@ export interface SaveInventoryItemRequest {
   listedOnWebStore?: boolean;
   onCustomerMenu?: boolean;
   sellingPrice?: number | null;
+  /** What one sale takes from stock; 0 = sold without counting stock (0 to 1,000,000). Send it to change it, leave it out to keep what the menu item has. Needs the product-management right, otherwise ignored. */
+  stockPerSale?: number;
+  /** The menu item is a favourite on the till. Send it to change it, leave it out to keep what the menu item has. Needs the product-management right, otherwise ignored. */
+  isFavorite?: boolean;
   tradePrice?: number | null;
   wholesalePrice?: number | null;
   // ---- Stock card. Price fields are null without the selling-price right, cost fields without the cost right.

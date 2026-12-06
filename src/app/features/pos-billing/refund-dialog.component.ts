@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, Injector, LOCALE_ID, afterNextRende
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { OrderDto, PaymentDto, RefundSlipDto, VoidAuthorizer } from '../../core/models/ops.model';
+import { OrderDto, OrderRefundDto, PaymentDto, RefundSlipDto, VoidAuthorizer } from '../../core/models/ops.model';
 import { round2, sum2 } from '../../core/offline/order-calc';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError } from '../../core/services/api.util';
@@ -105,12 +105,20 @@ const SHIFT_NEEDED = /^Start your shift/;
                   @for (t of o.refundTaxes ?? []; track $index; let last = $last) { <span [attr.data-testid]="'refund-tax-' + t.name">{{ t.name }}@if (t.percent > 0) { {{ t.percent }}%} {{ t.tax | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</span>{{ last ? '.' : ', ' }} }</p>
               }
               @if (done()) { <p class="sys-alert sys-alert-success" role="status" data-testid="refund-done">{{ done() }}</p> }
-              @if (slips().length) {
+              @if (slips().length || noSlip().length) {
                 <section class="space-y-2" aria-label="Refund slips" data-testid="refund-slips">
                   <h3 class="text-sm font-semibold">Refund slips</h3>
                   @if (slipNotice()) { <p class="sys-alert sys-alert-success" role="status" data-testid="refund-slip-notice">{{ slipNotice() }}</p> }
                   @if (slipProblem()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="refund-slip-problem">{{ slipProblem() }}</p> }
                   <ul class="space-y-2">
+                    @for (r of noSlip(); track r.id) {
+                      <li class="rounded-lg border border-ink/15 p-3" [attr.data-testid]="'refund-no-slip-' + r.id">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <p class="text-sm">Refund of <strong>{{ r.amount | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong>, {{ r.madeAtUtc | date: 'medium' }}: made before refund slips existed, so it has no slip yet.</p>
+                          <button type="button" class="btn-outline touch-target" [attr.data-testid]="'refund-make-slip-' + r.id" [disabled]="slipBusy() !== null || !online()" (click)="makeSlip(r)">{{ slipBusy() === r.id ? 'Making the slip...' : 'Make its slip' }}</button>
+                        </div>
+                      </li>
+                    }
                     @for (s of slips(); track s.id) {
                       <li class="rounded-lg border border-ink/15 p-3" [attr.data-testid]="'refund-slip-' + s.number">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -232,6 +240,11 @@ export class RefundDialogComponent {
   /** The server refused the refund because there is no shift (its sentence is shown, and the way to start one beside it). */
   protected readonly shiftNeeded = computed(() => SHIFT_NEEDED.test(this.problem() ?? ''));
 
+  /** The refunds the server lists as having no slip yet: made before slips existed (FND-279). Each can ask for its slip, which the server then makes once and keeps. */
+  protected readonly noSlip = computed<readonly OrderRefundDto[]>(() => (this.order()?.refunds ?? []).filter((r) => !r.hasSlip));
+  /** The refund whose slip is being asked for. */
+  protected readonly slipBusy = signal<string | null>(null);
+
   /** The bill's slips, newest first: every one the server listed, and the one it answered the refund with. */
   protected readonly slips = computed<readonly RefundSlipDto[]>(() => {
     const o = this.order();
@@ -334,6 +347,26 @@ export class RefundDialogComponent {
     this.openSlipId.update((cur) => (cur === s.id ? null : s.id));
   }
 
+  /** Asks for the slip of a refund made before slips existed. The server makes it once and keeps it; it is then listed with the others and shown at once. Its own sentence is shown if it refuses (403: a colleague may not hold the bill's slips). */
+  protected async makeSlip(r: OrderRefundDto): Promise<void> {
+    const o = this.order();
+    if (!o || this.slipBusy() !== null) return;
+    this.slipNotice.set(null);
+    this.slipProblem.set(null);
+    this.slipBusy.set(r.id);
+    try {
+      const slip = await firstValueFrom(this.orders.refundSlip(o.id, r.id));
+      this.order.update((cur) => (cur && cur.id === o.id ? {
+        ...cur,
+        refunds: (cur.refunds ?? []).map((x) => (x.id === r.id ? { ...x, hasSlip: true } : x)),
+        refundSlips: [...(cur.refundSlips ?? []).filter((x) => x.id !== slip.id), slip]
+      } : cur));
+      this.openSlipId.set(slip.id);
+      this.slipNotice.set(`The slip of the refund of ${this.money(r.amount, slip.currencyCode)} is made: slip ${slip.number}.`);
+    } catch (err) { this.slipProblem.set(toApiError(err).message); }
+    finally { this.slipBusy.set(null); }
+  }
+
   /** A holder of the refund right switches a slip's web link off for good. The server answers with the slip as it now is, and its sentence is shown if it refuses. */
   protected async switchOff(s: RefundSlipDto): Promise<void> {
     const o = this.order();
@@ -426,6 +459,7 @@ export class RefundDialogComponent {
     this.openSlipId.set(null);
     this.slipNotice.set(null);
     this.slipProblem.set(null);
+    this.slipBusy.set(null);
   }
 
   private async load(id: string): Promise<void> {

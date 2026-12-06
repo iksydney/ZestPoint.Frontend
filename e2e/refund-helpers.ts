@@ -1,7 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { choose, openPos } from './helpers';
-import { makeBill } from './price-difference-helpers';
+import { ensureShift, makeBill } from './price-difference-helpers';
 import { api } from './till-tax-helpers';
 
 /** What the specs of the refund slip and of the reports after a refund share: the slip as the server sends it, a paid bill made through the API, the refund window, staff with a PIN, and the beans of the demonstration data. */
@@ -21,6 +21,7 @@ export const refundAnswer = (page: Page): Promise<RefundAnswer> =>
 
 /** A paid bill made through the API (the till has its own specs): its id and its first payment's id. */
 export async function paidBill(page: Page, label: string, lines: readonly (readonly [string, number])[], tip: number): Promise<{ id: string; payment: string; total: number }> {
+  await ensureShift(page);   // a payment needs the person's own open shift on every company (backend commit 472547b)
   const id = await makeBill(page, label, lines);
   const total = ((await api(page, 'GET', `/api/v1/orders/${id}`)).body.result as { total: number }).total;
   const paid = await api(page, 'POST', `/api/v1/orders/${id}/payments`, { method: 'Cash', amount: total + tip, tip, cashTendered: total + tip, token: null, idempotencyKey: `pay-${randomUUID()}`, rowVersion: null });
@@ -80,5 +81,6 @@ export async function sellBeans(page: Page, label: string, count: number): Promi
   await page.getByTestId('pay').click();
   await page.getByTestId('pay-confirm').click();
   await expect(page.getByTestId('bill-status')).toHaveText('Paid');
+  await expect(page.getByTestId('refund-open')).toBeVisible({ timeout: 30_000 });   // the till offers Refund only for a bill the server has (FND-212, FND-236)
   await expect(page.getByTestId('sync-pending')).toHaveCount(0, { timeout: 30_000 });
 }

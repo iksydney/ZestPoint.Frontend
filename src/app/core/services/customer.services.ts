@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiEnvelope } from '../models/api.model';
-import { OrderDto, PagedResult } from '../models/ops.model';
+import { OrderDto, PagedResult, RefundSlipDto } from '../models/ops.model';
 import { unwrap } from './api.util';
 
 /** A customer as the till shows them on a bill. */
@@ -97,6 +97,11 @@ export interface LaybyDto {
   cancelFee: number | null;
   refundedOnCancel: number | null;
   cancelAuthorisedByName: string | null;
+  /**
+   * Only in the answer to the cancellation: the slip of each payment that went back, oldest first (none when nothing was refunded, for instance with a fee of 100 percent). Empty in every other
+   * answer, the list included; the bill lists them afterwards like any bill's slips. Left out by a server before 2026-12-01.
+   */
+  refundSlips?: RefundSlipDto[];
   rowVersion: string;
 }
 

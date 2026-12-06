@@ -3,8 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CompanySettingsDto, PaymentMethod, VoidAuthorizer } from '../../core/models/ops.model';
-import { FEATURES } from '../../core/models/rbac.model';
+import { CompanySettingsDto, PaymentMethod, RefundSlipDto, VoidAuthorizer } from '../../core/models/ops.model';
+import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { percentOf2, round2, sum2 } from '../../core/offline/order-calc';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -12,6 +12,7 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { LaybyDto, LaybyStatus, LaybysApi } from '../../core/services/customer.services';
 import { OperationSettingsApi, OrdersApi } from '../../core/services/ops.services';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { SlipShareComponent, SlipViewComponent } from '../../shared/ui/refund-slip.components';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.component';
 
@@ -22,7 +23,7 @@ import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.componen
  */
 @Component({
     selector: 'zp-laybys',
-    imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, DialogComponent, StatusBadgeComponent, VoidAuthoriserComponent],
+    imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, DialogComponent, StatusBadgeComponent, VoidAuthoriserComponent, SlipViewComponent, SlipShareComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -109,6 +110,26 @@ import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.componen
         </div>
       }
     </zp-dialog>
+
+    <zp-dialog [open]="slips().length > 0" [title]="'Refund slips: layby #' + (cancelledNumber() ?? '')" [wide]="true" (closed)="closeSlips()">
+      <div class="space-y-4" data-testid="lb-slips">
+        <p class="text-sm" data-testid="lb-slips-intro">{{ slips().length === 1 ? 'One payment went back, so there is one slip.' : slips().length + ' payments went back, so there are ' + slips().length + ' slips, one for each.' }} Print or share each one for {{ cancelledCustomer() }}: the slip is the customer's paper for the money given back.</p>
+        @if (slipNotice()) { <p class="sys-alert sys-alert-success" role="status" data-testid="lb-slip-notice">{{ slipNotice() }}</p> }
+        @if (slipProblem()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="lb-slip-problem">{{ slipProblem() }}</p> }
+        <ul class="space-y-4">
+          @for (s of slips(); track s.id) {
+            <li class="rounded-lg border border-ink/15 p-3" [attr.data-testid]="'lb-slip-' + s.number">
+              <p class="mb-2 text-sm">Slip {{ s.number }}: <strong>{{ s.amount | currency: s.currencyCode : 'symbol-narrow' : '1.2-2' }}</strong> given back, {{ s.howItWentBack }}</p>
+              <div class="grid gap-3 md:grid-cols-[20rem_minmax(0,1fr)]">
+                <div class="rounded-lg shadow"><zp-slip-view [slip]="s" [showReason]="true" /></div>
+                <zp-slip-share [slip]="s" [canSwitchOff]="holder()" (switchOff)="switchOff(s)" />
+              </div>
+            </li>
+          }
+        </ul>
+        <div class="flex justify-end"><button type="button" class="btn-primary touch-target" data-testid="lb-slips-close" (click)="closeSlips()">Done</button></div>
+      </div>
+    </zp-dialog>
   `
 })
 export class LaybysComponent {
@@ -138,6 +159,15 @@ export class LaybysComponent {
   protected readonly authorizer = signal<VoidAuthorizer | null>(null);
   protected readonly attempts = signal(0);
   private readonly settings = signal<CompanySettingsDto | null>(null);
+  /** The slips of the layby just cancelled, one for each payment that went back (in the answer to the cancellation, which is the only answer that carries them), and the layby they are for. */
+  protected readonly slips = signal<readonly RefundSlipDto[]>([]);
+  private readonly cancelledLayby = signal<LaybyDto | null>(null);
+  protected readonly cancelledNumber = computed(() => this.cancelledLayby()?.number ?? null);
+  protected readonly cancelledCustomer = computed(() => this.cancelledLayby()?.customerName ?? 'the customer');
+  protected readonly slipNotice = signal<string | null>(null);
+  protected readonly slipProblem = signal<string | null>(null);
+  /** A holder of the refund right may switch a slip's web link off (the server decides again). */
+  protected readonly holder = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_REFUND_PROCESS));
 
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.CORE_POS) === 'readonly');
   protected readonly currency = computed(() => this.settings()?.currencyCode ?? 'USD');
@@ -221,11 +251,36 @@ export class LaybysComponent {
     try {
       const done = await firstValueFrom(this.api.cancel(c.id, this.reason().trim(), authorizer));
       this.dialog.set(null);
-      this.notice.set((done.refundedOnCancel ?? 0) > 0 ? `Layby #${c.number} cancelled. Give ${c.customerName} back ${done.refundedOnCancel}.` : `Layby #${c.number} cancelled. Nothing is refunded.`);
+      const given = done.refundSlips ?? [];
+      this.notice.set((done.refundedOnCancel ?? 0) > 0
+        ? `Layby #${c.number} cancelled. Give ${c.customerName} back ${done.refundedOnCancel}.${given.length > 0 ? ` ${given.length === 1 ? 'Its refund slip is' : `Its ${given.length} refund slips are`} ready to print or share.` : ''}`
+        : `Layby #${c.number} cancelled. Nothing is refunded.`);
+      this.slipNotice.set(null);
+      this.slipProblem.set(null);
+      this.cancelledLayby.set(done);
+      this.slips.set(given);    // the slips of what went back are shown at once, to print or share
       await this.load();
     } catch (err) {
       this.attempts.update((n) => n + 1); // the secret is typed again after a refusal
       this.dialogError.set(toApiError(err).message);
     } finally { this.busy.set(false); }
+  }
+
+  protected closeSlips(): void {
+    this.slips.set([]);
+    this.cancelledLayby.set(null);
+  }
+
+  /** A holder of the refund right switches a slip's web link off for good. The server answers with the slip as it now is, and its sentence is shown if it refuses. */
+  protected async switchOff(s: RefundSlipDto): Promise<void> {
+    const layby = this.cancelledLayby();
+    if (!layby) return;
+    this.slipNotice.set(null);
+    this.slipProblem.set(null);
+    try {
+      const now = await firstValueFrom(this.ordersApi.switchOffSlipLink(layby.orderId, s.refundId));
+      this.slips.update((list) => list.map((x) => (x.id === now.id ? now : x)));
+      this.slipNotice.set(`The link to slip ${now.number} is switched off. The slip can still be printed from here.`);
+    } catch (err) { this.slipProblem.set(toApiError(err).message); }
   }
 }

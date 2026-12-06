@@ -31,7 +31,7 @@ export const CASHIER: Chapter = {
         '**A shift at another branch.** A person can have only one shift at a time. If yours is running at another branch, the box says so: change the branch at the top to that one, or end that shift first on **Start / End of Day**.',
         '**No right to start a shift.** If your role does not allow it, the box says "You need the right to start a shift before you can sell. Ask a manager to give it to you." and the till stays closed.'
       ),
-      notYet('The till asks for a shift on the screen only. ZestPoint itself still accepts a bill or an order with no shift behind it. The one thing it refuses is a payment with no shift, and only when **Staff must start a shift before taking payments** is ticked in **Settings** (a sale already made offline is never refused for this). If your company\'s plan does not include **Start / End of Day**, nobody can start a shift, so the till opens without asking.'),
+      notYet('ZestPoint accepts a bill or an order with no shift behind it. The one thing it refuses is a payment taken by a person with no shift running, and only while **Staff must start a shift before taking payments** is ticked in **Settings** (it is ticked for every company). If your company\'s plan does not include **Start / End of Day**, nobody can start a shift, so the till opens without asking.'),
       shot('day-management', 'Cash in and cash out are recorded under the shift, each with a reason.', 'The Start and End of Day screen showing a shift with its float, the cash taken, a cash in and a cash out each with a reason, and the cash expected in the drawer.')
     ]),
     section('cashier-pay', 'Taking payment', [
@@ -80,7 +80,7 @@ export const CASHIER: Chapter = {
       p('Either way a yellow message appears at the top of the screen, whatever screen you are on, for example "The server works this bill out as 117.50; 200.00 was taken. A manager has been told." It stays until you press **I have read this**. The bill shows the same words under its totals while the difference is still open. The managers of the branch are told with a notice in the bell and a notification on their phones.'),
       p('The till tells the server what it showed as the bill\'s total when the cash was taken, so that a total that was too low is recognised as a mistake and not taken for a part payment.'),
       p('A manager settles each difference on **Sell**, **Reports**, **Offline Price Differences**: an excess is recorded as paid back to the customer by a role that may approve voids, and a shortfall is forgiven only by the owner or a general manager, never by the person who took the payment. How it is done is in **For the owner**, in the section on cash an offline till took that does not match. The difference stays open until a manager clears it.'),
-      p('The receipt of such a bill says it: **Cash owed back to the customer** shows what was taken above the bill, and **Shortfall forgiven by a manager** what a manager forgave, as they stood when the receipt was first made. A shortfall forgiven after that is on the bill and in the reports, and not on the receipt.')
+      p('The receipt of such a bill says it: **Cash owed back to the customer** shows what was taken above the bill, and **Shortfall forgiven by a manager** what a manager forgave. These two lines are read again each time the receipt is opened, here and by the customer\'s link, so a shortfall forgiven after the receipt was first made is on it the next time it is opened. The rest of the receipt stays as it was when it was first made.')
     ]),
     section('cashier-receipt', 'The receipt', [
       p('After payment, press **Receipt**. It shows the lines, discounts, the tax by rate (the net, the tax and the gross of each rate, then the totals), any **Rounding**, the tip, how it was paid, the change and any points earned. You can print it, or send it to the customer by WhatsApp, e-mail, SMS, your device\'s share options, a QR code the customer scans, or as a picture to download. The customer\'s copy is a web page that opens from its link without signing in.'),
@@ -92,7 +92,7 @@ export const CASHIER: Chapter = {
       list(
         '**Points.** With a customer on the bill, **Pay** offers **Points** when your company has given a point a value. Type how much of the bill to pay with points. The customer types their own four-digit code, or, if they have none yet, a supervisor types their PIN. No points are earned on the part paid with points.',
         '**Gift cards.** The **Gift card** button beside **New** sells a card: type what it is worth and who it is for, and take payment as usual. When the bill is paid in full the card\'s code is shown **once**, to print or share. To spend a card press **Pay**, choose **Gift card**, type or scan its code and press **Check** to see what is left. A card can pay part of a bill, at any branch.',
-        '**Layby.** Put a customer on the bill and press **Layby**: the goods are held for them and the bill is fixed. Take the payments later on **Customers**, **Laybys**. Cancelling needs a supervisor\'s code and PIN.'
+        '**Layby.** Put a customer on the bill and press **Layby**: the goods are held for them and the bill is fixed. Take the payments later on **Customers**, **Laybys**. Cancelling needs a supervisor\'s code and PIN, and gives the customer a refund slip for each payment that went back, shown at once to print or share.'
       ),
       notYet('Points and gift cards need a connection to the server. They cannot be used while you are offline.')
     ]),
@@ -135,7 +135,7 @@ export const CASHIER: Chapter = {
         '**Who holds the link.** The person who served the bill, whoever took a payment on it, and the supervisors and managers who see everyone\'s sales or may refund or approve voids. Anyone else who opens the bill can print the slip, send it as a picture and download it, but is not given the link, and the window says so.',
         '**Switching a link off.** A manager whose role may refund (by default the General Manager, the Company Administrator and the owner) sees **Switch the link off** under the slip. After asking once more, ZestPoint stops the link working for good: the customer then sees that it is no longer valid, and the slip can still be printed by anyone who is signed in. The switch-off is in the activity log, under **Refunds**.'
       ),
-      p('To see a bill\'s slips again, open **Sell**, **My Sales**: a bill that has had a refund has **Refund slips** on its row, and a bill refunded in full stays in the list, marked **Refunded**. A refund made before ZestPoint kept slips has none to show there, and neither has the money given back when a layby is cancelled.'),
+      p('To see a bill\'s slips again, open **Sell**, **My Sales**: a bill that has had a refund has **Refund slips** on its row, and a bill refunded in full stays in the list, marked **Refunded**. A refund made before ZestPoint kept slips is listed in that window with **Make its slip**: press it and the slip is made, once, and kept. The slips of the money given back when a layby is cancelled are shown at once on **Laybys**, one for each payment that went back: print or share them then, because no screen lists a cancelled layby\'s bill to open them again.'),
       careful('A slip is the record of one refund, made once. Changing the company\'s name or colours later does not change a slip that was made.')
     ]),
     section('cashier-end', 'Ending your shift', [
@@ -145,7 +145,7 @@ export const CASHIER: Chapter = {
         'At the end press **End shift** and count the drawer. Type the count.',
         'ZestPoint works out what it should hold: the float, plus cash sales, less cash refunds, plus cash in, less cash out. If your count matches, you are done. If it is off by more than the company\'s limit, the shift goes to a supervisor to review.'
       ),
-      tip('After six hours a box on whatever screen you are on asks you to end the shift or say **Still working**, and asks again every hour. **End my shift now** takes you to **Start / End of Day**. Your answer is recorded.')
+      tip('After six hours a box on whatever screen you are on asks you to end the shift or say **Still working**, and asks again every hour. **End my shift now** takes you to **Start / End of Day**. Your answer is recorded when there is a signal.')
     ]),
     section('cashier-wrong', 'When something looks wrong', [
       list(

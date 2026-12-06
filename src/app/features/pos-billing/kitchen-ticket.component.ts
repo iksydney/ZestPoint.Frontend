@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { CantItem, shareCantMake, stepOf, wholeUnitsProblem } from '../../core/cant-make';
 import { BarOrderDto } from '../../core/models/ops.model';
 import { CantMakeRequest, elapsed, placeOf } from '../../core/services/bar.services';
 import { DialogComponent } from '../../shared/ui/feedback';
@@ -17,7 +18,7 @@ interface Group {
   readonly status: string;
   readonly reason: string | null;
   readonly prepared: boolean;
-  readonly ids: readonly { readonly id: string; readonly quantity: number }[];
+  readonly ids: readonly CantItem[];
 }
 
 const utc = (value: string): number => Date.parse(value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
@@ -91,7 +92,7 @@ const utc = (value: string): number => Date.parse(value.endsWith('Z') || /[+-]\d
             <legend class="app-label">How many of each can't be made?</legend>
             @for (g of pendingGroups(); track g.key) {
               <div class="flex min-h-11 items-center gap-2 text-sm">
-                <input type="number" inputmode="decimal" min="0" [max]="g.quantity" step="any" class="app-input h-10 w-20 px-1 py-0 text-center" [attr.aria-label]="'How many ' + g.productName + ' cannot be made'" [attr.data-testid]="'kitchen-cant-qty-' + g.productName"
+                <input type="number" inputmode="decimal" min="0" [max]="g.quantity" [attr.step]="step(g)" class="app-input h-10 w-20 px-1 py-0 text-center" [attr.aria-label]="'How many ' + g.productName + ' cannot be made'" [attr.data-testid]="'kitchen-cant-qty-' + g.productName"
                        [value]="cant()[g.key] || 0" (change)="setCant(g.key, $any($event.target).value, g.quantity, $any($event.target))" />
                 <span class="min-w-0 flex-1">of {{ g.quantity | number: '1.0-3' }} x {{ g.productName }}</span>
                 <button type="button" class="btn-ghost px-2 py-1 text-xs" (click)="setCant(g.key, 0, g.quantity, null)">None</button>
@@ -99,12 +100,13 @@ const utc = (value: string): number => Date.parse(value.endsWith('Z') || /[+-]\d
               </div>
             }
           </fieldset>
+          @if (wholeProblem(); as whole) { <p class="app-error" role="alert" data-testid="kitchen-cant-whole">{{ whole }}</p> }
           @if (cantProblem(); as problem) { <p class="app-error" role="alert" data-testid="kitchen-cant-problem">{{ problem }}</p> }
           <div><label class="app-label" for="kc-reason">Why? (the waiter sees this)</label>
             <input id="kc-reason" class="app-input" maxlength="200" placeholder="e.g. Out of buns" data-testid="kitchen-cant-reason-input" [ngModel]="reason()" (ngModelChange)="reason.set($event)" [ngModelOptions]="{ standalone: true }" /></div>
           <div class="flex justify-end gap-2">
             <button type="button" class="btn-ghost" (click)="cantOpen.set(false)">Back</button>
-            <button type="submit" class="btn-primary" data-testid="kitchen-cant-confirm" [disabled]="busy() || cantBusy() || cantTotal() === 0 || reason().trim().length < 3">Tell the waiter</button>
+            <button type="submit" class="btn-primary" data-testid="kitchen-cant-confirm" [disabled]="busy() || cantBusy() || cantTotal() === 0 || reason().trim().length < 3 || !!wholeProblem()">Tell the waiter</button>
           </div>
         </form>
       </zp-dialog>
@@ -147,17 +149,22 @@ export class KitchenTicketComponent {
 
   /** The items as a kitchen reads them: the same product, options, note, seat and state together, with the total. */
   protected readonly groups = computed<readonly Group[]>(() => {
-    const map = new Map<string, { key: string; productName: string; quantity: number; seat: number | null; modifiers: readonly string[]; notes: string | null; status: string; reason: string | null; prepared: boolean; ids: { id: string; quantity: number }[] }>();
+    const map = new Map<string, { key: string; productName: string; quantity: number; seat: number | null; modifiers: readonly string[]; notes: string | null; status: string; reason: string | null; prepared: boolean; ids: CantItem[] }>();
     for (const i of this.order().items) {
       const prepared = !!i.prepared;
-      const key = [i.productName, (i.modifiers ?? []).join('+'), i.notes ?? '', i.seat ?? '', i.status, i.cantMakeReason ?? '', prepared].join('|');
+      const whole = i.blockQtyFractions === true;
+      const key = [i.productName, (i.modifiers ?? []).join('+'), i.notes ?? '', i.seat ?? '', i.status, i.cantMakeReason ?? '', prepared, whole].join('|');
+      const item: CantItem = { id: i.id, quantity: i.quantity, name: i.productName, wholeOnly: whole };
       const g = map.get(key);
-      if (g) { g.quantity = Math.round((g.quantity + i.quantity) * 1000) / 1000; g.ids.push({ id: i.id, quantity: i.quantity }); }
-      else map.set(key, { key, productName: i.productName, quantity: i.quantity, seat: i.seat ?? null, modifiers: i.modifiers ?? [], notes: i.notes ?? null, status: i.status, reason: i.cantMakeReason ?? null, prepared, ids: [{ id: i.id, quantity: i.quantity }] });
+      if (g) { g.quantity = Math.round((g.quantity + i.quantity) * 1000) / 1000; g.ids.push(item); }
+      else map.set(key, { key, productName: i.productName, quantity: i.quantity, seat: i.seat ?? null, modifiers: i.modifiers ?? [], notes: i.notes ?? null, status: i.status, reason: i.cantMakeReason ?? null, prepared, ids: [item] });
     }
     return [...map.values()];
   });
   protected readonly pendingGroups = computed(() => this.groups().filter((g) => g.status === 'Pending'));
+  /** What the numbers would hand back is part of a unit of an item sold in whole units only: said in the box before anything is sent (the server refuses it too, and has the last word). */
+  protected readonly wholeProblem = computed(() => (this.cantOpen() ? wholeUnitsProblem(this.pendingGroups(), this.cant()) : null));
+  protected readonly step = stepOf;
   protected readonly cantTotal = computed(() => Object.values(this.cant()).reduce((sum, n) => sum + n, 0));
 
   protected idsOf = (g: Group): string[] => g.ids.map((i) => i.id);
@@ -180,17 +187,8 @@ export class KitchenTicketComponent {
   /** The numbers typed are shared over the bill lines behind each line: whole lines where they fit, part of one for the rest. */
   protected submitCant(): void {
     const reason = this.reason().trim();
-    if (reason.length < 3 || this.cantTotal() === 0) return;
-    const itemIds: string[] = [];
-    const parts: { itemId: string; quantity: number }[] = [];
-    for (const g of this.pendingGroups()) {
-      let left = this.cant()[g.key] ?? 0;
-      for (const i of g.ids) {
-        if (left <= 0) break;
-        if (left >= i.quantity) itemIds.push(i.id); else parts.push({ itemId: i.id, quantity: Math.round(left * 1000) / 1000 });
-        left = Math.round((left - i.quantity) * 1000) / 1000;
-      }
-    }
+    if (reason.length < 3 || this.cantTotal() === 0 || this.wholeProblem()) return;   // a part of a unit of an item sold in whole units only is never sent
+    const { itemIds, parts } = shareCantMake(this.pendingGroups(), this.cant());
     this.cantBusy.set(true);
     this.cantProblem.set(null);
     this.cantMake.emit({

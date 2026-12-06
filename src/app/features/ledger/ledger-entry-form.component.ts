@@ -23,11 +23,11 @@ const TITLES: Readonly<Record<EntryFormKind, string>> = {
 };
 
 const INTROS: Readonly<Record<EntryFormKind, string>> = {
-  opening: 'What the books held on the day you start. Cash, bank, loans and other plain accounts only: stock, what customers and suppliers owe, tips and gift cards are kept by their own screens and are refused here. The difference goes to Opening balances.',
+  opening: 'What the books held on the day you start. Cash, bank, loans and other plain accounts only: stock, what customers and suppliers owe, tips and gift cards are kept by their own screens, so those accounts are greyed in the list and cannot be chosen here. The difference goes to Opening balances.',
   deposit: 'Money taken to the bank, or a card or transfer settlement that arrived in it, with the bank\'s fee if it kept one.',
   tax: 'Records a tax payment you have already made. ZestPoint pays nothing: pay the tax authority yourself, then record it here.',
   expense: 'A running cost you paid: rent, wages, utilities and the like, with the tax on it if there was any.',
-  journal: 'Any entry you can write as debits and credits. It must balance exactly. Accounts that another screen keeps (stock, customer bills, suppliers owed, tips owed, gift cards, consignment, drawer cash) are refused, with a note on where to change them.'
+  journal: 'Any entry you can write as debits and credits. It must balance exactly. Accounts that another screen keeps (stock, customer bills, suppliers owed, tips owed, gift cards, consignment, drawer cash) are greyed at the foot of the list, with a note on where to change them, and cannot be chosen.'
 };
 
 interface OpeningRow { accountId: string; amount: string }
@@ -307,7 +307,13 @@ export class LedgerEntryFormComponent {
   protected readonly limits = computed(() => entryDays(this.lock()?.latestAllowed ?? null, this.lockedThrough()));
 
   private readonly byId = computed(() => new Map(this.accounts().map((a) => [a.id, a])));
-  private static readonly option = (a: LedgerAccountDto): SelectOption => ({ value: a.id, label: `${a.code} ${a.name}`, description: a.type });
+  /**
+   * An account another screen keeps is shown greyed, with the server's own sentence, and cannot be chosen (FND-243): the server refuses a hand entry on it whatever this list shows, and its
+   * sentence is still what is shown if it refuses one (a list from a server that does not say who keeps an account offers every account, as it always did).
+   */
+  private static readonly option = (a: LedgerAccountDto): SelectOption => (a.keptBy
+    ? { value: a.id, label: `${a.code} ${a.name}`, description: `${a.type}. ${a.keptByMessage ?? `This account is kept by ${a.keptBy}.`}`, disabled: true }
+    : { value: a.id, label: `${a.code} ${a.name}`, description: a.type });
   protected readonly openingOptions = computed<readonly SelectOption[]>(() => this.accounts().filter((a) => a.isActive && (a.type === 'Asset' || a.type === 'Liability')).map(LedgerEntryFormComponent.option));
   protected readonly expenseOptions = computed<readonly SelectOption[]>(() => this.accounts().filter((a) => a.isActive && a.type === 'Expense' && !a.isSystem).map(LedgerEntryFormComponent.option));
   protected readonly journalOptions = computed<readonly SelectOption[]>(() => this.accounts().filter((a) => a.isActive).map(LedgerEntryFormComponent.option));

@@ -92,6 +92,10 @@ test.describe('Laybys', () => {
     await page.getByTestId('auth-password').fill(PASSWORD);
     await page.getByTestId('lb-cancel-confirm').click();
     await expect(page.getByTestId('lb-notice')).toContainText('Give Ada Obi back 2700');
+    // One payment went back, so its slip is shown at once (old-refund-and-layby-slips.spec.ts walks the slips); closing it leaves the list as it was.
+    await expect(page.getByTestId('lb-slips-intro')).toContainText('One payment went back, so there is one slip.');
+    await page.getByTestId('lb-slips-close').click();
+    await expect(page.getByTestId('lb-slips')).toHaveCount(0);
     await expect(page.getByTestId('lb-table')).toContainText('Nothing here.');
     await page.getByTestId('lb-status').selectOption('Cancelled');
     await expect(page.getByTestId('lb-Ada Obi')).toContainText('Changed her mind');

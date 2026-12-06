@@ -5,6 +5,11 @@ export interface SelectOption<T extends string = string> {
   readonly label: string;
   readonly description?: string;
   readonly group?: string;
+  /**
+   * Shown greyed and listed after the others, with its description as the reason; it cannot be chosen (a click or Enter on it does nothing). For an entry the person may see but not use,
+   * such as a ledger account that another screen keeps (the server refuses a hand entry on it, and the list says so before the pick).
+   */
+  readonly disabled?: boolean;
 }
 
 interface Placement {
@@ -29,6 +34,7 @@ const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}+/gu, '').t
  *   parent can turn it into null with `$event || null`, and it is what the box shows while nothing is chosen.
  * - `createLabel` adds a LAST entry that asks the parent to make a new one (`createRequested`, with what was typed). It is always
  *   offered, also when nothing matches, and `noun` words the "nothing found" line ("No group called 'xyz'.").
+ * - An entry with `disabled` is listed after the others, greyed, with its description as the reason, and cannot be chosen.
  * - The list is placed with `position: fixed` under (or, near the foot of the screen, above) the box, so a dialog, a scrolling card or a
  *   table cell never clips it. A click on it is not passed on to an enclosing `<label>` (which would click the box and open the list again),
  *   though a `<label>` around the box also puts the open list into the box's accessible name: prefer `<label for>` and `inputId`.
@@ -68,11 +74,12 @@ const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}+/gu, '').t
             (mousedown)="$event.preventDefault()" (click)="$event.preventDefault()">
           @for (o of filtered(); track o.value; let i = $index) {
             @if (showGroup(i)) { <li role="presentation" class="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink/60">{{ o.group }}</li> }
-            <li [id]="optionId(i)" role="option" [attr.aria-selected]="o.value === current()" [attr.data-value]="o.value" [attr.data-active]="i === active()"
-                class="flex cursor-pointer flex-col justify-center rounded-md px-2 py-2 text-sm [@media(pointer:coarse)]:min-h-11" [class]="i === active() ? 'bg-primary text-on-primary' : 'text-ink hover:bg-ink/10'"
+            <li [id]="optionId(i)" role="option" [attr.aria-selected]="o.value === current()" [attr.aria-disabled]="o.disabled ? 'true' : null" [attr.data-value]="o.value" [attr.data-active]="i === active()" [attr.data-disabled]="o.disabled ? 'true' : null"
+                class="flex flex-col justify-center rounded-md px-2 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
+                [class]="o.disabled ? (i === active() ? 'cursor-not-allowed bg-ink/10 text-ink/60' : 'cursor-not-allowed text-ink/60') : i === active() ? 'cursor-pointer bg-primary text-on-primary' : 'cursor-pointer text-ink hover:bg-ink/10'"
                 (mousedown)="$event.preventDefault(); choose(o)" (mouseenter)="active.set(i)">
               <span class="font-medium">{{ o.label }}</span>
-              @if (o.description) { <span class="block text-xs" [class]="i === active() ? 'text-on-primary/80' : 'text-ink/70'">{{ o.description }}</span> }
+              @if (o.description) { <span class="block text-xs" [class]="o.disabled ? 'text-ink/70' : i === active() ? 'text-on-primary/80' : 'text-ink/70'">{{ o.description }}</span> }
             </li>
           } @empty {
             <li class="px-2 py-3 text-sm text-ink/70" role="presentation" [attr.data-testid]="testId() + '-none'">{{ noneText() }}</li>
@@ -145,7 +152,10 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
   protected readonly current = computed<string>(() => this.value() ?? '');
   protected readonly allOptions = computed<readonly SelectOption<T>[]>(() => {
     const empty = this.emptyLabel();
-    return empty === null ? this.options() : [{ value: '' as T, label: empty }, ...this.options()];
+    const usable = this.options().filter((o) => !o.disabled);
+    const greyed = this.options().filter((o) => o.disabled);
+    const options = greyed.length === 0 ? this.options() : [...usable, ...greyed];   // an entry that cannot be chosen is listed after the ones that can
+    return empty === null ? options : [{ value: '' as T, label: empty }, ...options];
   });
   protected readonly selectedLabel = computed(() => this.allOptions().find((o) => o.value === this.current())?.label ?? (this.remote() && this.current() ? this.valueLabel() ?? '' : ''));
   /** What the closed box shows. */
@@ -161,7 +171,7 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
     return all
       .map((o, index) => ({ o, index }))
       .filter(({ o }) => { const hay = fold(`${o.label} ${o.description ?? ''} ${o.group ?? ''}`); return terms.every((t) => hay.includes(t)); })
-      .sort((a, b) => rank(a.o) - rank(b.o) || a.index - b.index)
+      .sort((a, b) => Number(!!a.o.disabled) - Number(!!b.o.disabled) || rank(a.o) - rank(b.o) || a.index - b.index)
       .map(({ o }) => o);
   });
   protected readonly noneText = computed(() => {
@@ -254,6 +264,7 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
   }
 
   protected choose(option: SelectOption<T>): void {
+    if (option.disabled) return;   // shown with its reason, never chosen: the list stays open
     this.valueChange.emit(option.value);
     this.close();
   }
@@ -284,7 +295,7 @@ export class SearchSelectComponent<T extends string = string> implements OnDestr
         if (this.remote() && this.busy()) { event.preventDefault(); break; }          // the answer to the last word typed has not come yet: choose nothing from the one before
         const list = this.filtered();
         const index = this.active();
-        if (list[index]) { event.preventDefault(); this.choose(list[index]!); }
+        if (list[index]) { event.preventDefault(); this.choose(list[index]!); }   // an entry that cannot be chosen leaves the list open
         else if (this.createLabel() && index === list.length) { event.preventDefault(); this.requestCreate(); }
         else if (this.query().trim()) event.preventDefault(); // searching with nothing found: Enter must not send the form off
         break;

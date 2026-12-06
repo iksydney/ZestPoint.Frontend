@@ -41,9 +41,11 @@ export async function billOf(page: Page, id: string): Promise<BillFigures> {
 
 /**
  * The cash payment a till that was offline sends when its connection returns: through the sync, with what the till showed as the bill's total (`totalSeen`). The server keeps all the cash
- * and, when the till's total was not the server's, records a price difference.
+ * and, when the till's total was not the server's, records a price difference. A payment needs the person's own open shift on every company (backend commit 472547b: the rule is on for every company),
+ * so the person starts one first when they have none (their drawer is where the cash goes).
  */
 export async function takeCashOffline(page: Page, orderId: string, amount: number, totalSeen: number | null): Promise<{ outcome: string; message: string | null }> {
+  await ensureShift(page);
   const sent = await api(page, 'POST', '/api/v1/sync', {
     operations: [{ clientOperationId: randomUUID(), kind: 'payment.cash', payload: { orderId, method: 'Cash', amount, tip: 0, cashTendered: amount, totalSeen, idempotencyKey: `off-${randomUUID()}` } }]
   });
@@ -56,6 +58,13 @@ export async function openShift(page: Page): Promise<string> {
   const opened = await api(page, 'POST', '/api/v1/pos/shifts/open', { id: randomUUID(), branchId: await headBranch(page), openingFloat: 0, openingFloatConfirmed: true });
   expect(opened.status, JSON.stringify(opened.body).slice(0, 200)).toBeLessThan(300);
   return opened.body.result.id as string;
+}
+
+/** The signed-in person has an open shift: the one they have, or a new one with a counted float of 0. */
+export async function ensureShift(page: Page): Promise<void> {
+  const current = await api(page, 'GET', '/api/v1/pos/shifts/current');
+  if (current.status === 200 && current.body.result && current.body.result.status === 'Open') return;
+  await openShift(page);
 }
 
 /** What the open shift expects to find in its drawer now. */

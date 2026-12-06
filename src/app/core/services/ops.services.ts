@@ -122,6 +122,14 @@ export class OrdersApi {
     return this.http.post<ApiEnvelope<OrderDto>>(`/api/v1/orders/${id}/payments/${paymentId}/refunds/authorised`, body).pipe(unwrap());
   }
 
+  /**
+   * The slip (credit note) of one refund, to print or share again; a refund made before slips existed gets its slip the first time it is asked for (`OrderDto.refunds[].hasSlip` is false for
+   * exactly those). Seen by whoever may see the bill's receipt; the server answers 403 to anyone else.
+   */
+  refundSlip(id: string, refundId: string): Observable<RefundSlipDto> {
+    return this.http.get<ApiEnvelope<RefundSlipDto>>(`/api/v1/orders/${id}/refunds/${refundId}/slip`).pipe(unwrap());
+  }
+
   /** A holder of the refund right switches a refund slip's web link off for good (the slip still prints for people who are signed in). Answers with the slip as it now stands. */
   switchOffSlipLink(id: string, refundId: string): Observable<RefundSlipDto> {
     return this.http.post<ApiEnvelope<RefundSlipDto>>(`/api/v1/orders/${id}/refunds/${refundId}/slip/switch-off-link`, {}).pipe(unwrap());

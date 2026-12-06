@@ -49,10 +49,14 @@ const PAGE = 200;
           @for (i of items(); track i.id) {
             <tr [attr.data-testid]="'item-' + i.name">
               <td class="font-medium">{{ i.name }} @if (i.isDemo) { <zp-status-badge tone="warning">Demo</zp-status-badge> } @if (!i.isActive) { <zp-status-badge tone="danger">Inactive</zp-status-badge> }
-                <span class="block text-xs font-normal text-ink/60">{{ i.sku }}</span></td>
-              <td class="text-right" [class.text-danger]="i.onHand < 0" data-testid="on-hand">
-                {{ i.onHand | number: '1.0-2' }} {{ unit(i.baseUnit) }}
-                @if (i.belowMinimum) { <zp-status-badge tone="danger">Below minimum</zp-status-badge> } @else if (i.belowReorder) { <zp-status-badge tone="warning">Reorder</zp-status-badge> }
+                <span class="block text-xs font-normal text-ink/60">{{ i.sku }}</span>
+                @if (i.hasRecipe) { <span class="block text-xs font-normal text-ink/70" data-testid="item-recipe-note">Made from a recipe</span> }</td>
+              <td class="text-right" [class.text-danger]="!i.hasRecipe && i.onHand < 0" data-testid="on-hand">
+                @if (i.hasRecipe) { <span title="Its stock is what its ingredients hold, so none is counted for the item itself.">Recipe</span> }
+                @else {
+                  {{ i.onHand | number: '1.0-2' }} {{ unit(i.baseUnit) }}
+                  @if (i.belowMinimum) { <zp-status-badge tone="danger">Below minimum</zp-status-badge> } @else if (i.belowReorder) { <zp-status-badge tone="warning">Reorder</zp-status-badge> }
+                }
               </td>
               <td class="text-right">{{ i.reorderLevel | number: '1.0-2' }}</td>
               <td class="text-right">{{ i.averageCost | currency: 'USD' : '' : '1.2-4' }}</td>
@@ -182,7 +186,7 @@ export class StockTabComponent {
   /** The items that can be transferred out of this branch, found by the server for what is typed (not only the page on screen: FND-209), each with what is on hand here. */
   protected readonly transferFinder = itemFinder({
     ask: () => ({ branchId: this.branches.activeId() ?? undefined, active: true }),
-    entry: (i) => ({ value: i.id, label: i.name, description: `${i.onHand.toLocaleString('en-US', { maximumFractionDigits: 2 })} on hand` })
+    entry: (i) => ({ value: i.id, label: i.name, description: i.hasRecipe ? 'made from a recipe' : `${i.onHand.toLocaleString('en-US', { maximumFractionDigits: 2 })} on hand` })
   });
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => this.otherBranches().map((b) => ({ value: b.id, label: b.name })));
 
