@@ -99,7 +99,7 @@ export interface LaybyDto {
   cancelAuthorisedByName: string | null;
   /**
    * Only in the answer to the cancellation: the slip of each payment that went back, oldest first (none when nothing was refunded, for instance with a fee of 100 percent). Empty in every other
-   * answer, the list included; the bill lists them afterwards like any bill's slips. Left out by a server before 2026-12-01.
+   * answer, the list included; the bill lists them afterwards like any bill's slips, which is where the Laybys screen's Refund slips button reads them again. Left out by a server before 2026-12-01.
    */
   refundSlips?: RefundSlipDto[];
   rowVersion: string;

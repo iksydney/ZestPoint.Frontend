@@ -33,4 +33,26 @@ test.describe('What a phone discards is in the Activity log', () => {
     await page.getByTestId('audit-search').fill('Cash payment of 4,200.00');
     await expect(page.getByTestId('audit-table').locator('tbody tr').filter({ hasText: 'sync.operation.discarded' })).toHaveCount(1);
   });
+
+  test('Kind of activity has "Changes discarded on a phone": choosing it lists the discard entries and nothing else (FND-307 item 1)', async ({ page }) => {
+    test.setTimeout(240_000);
+    await ownerInApp(page);
+    const sent = await api(page, 'POST', '/api/v1/sync/discards', {
+      id: randomUUID(), discardedAtUtc: new Date().toISOString(),
+      items: [{ kind: 'payment.cash', what: 'Cash payment of 900.00', billNumber: 7, reason: 'That bill was closed meanwhile.', madeAtUtc: new Date(Date.now() - 60_000).toISOString() }]
+    });
+    expect(sent.status, JSON.stringify(sent.body).slice(0, 200)).toBe(200);
+
+    await page.goto('/app/staff');
+    await page.getByTestId('tab-activity').click();
+    const rows = page.getByTestId('audit-table').locator('tbody tr');
+    // Everything holds more than the discard entry (the company's own sign-up and sign-in), so the list below is a real filter.
+    await expect(rows.filter({ hasNotText: 'sync.operation.discarded' }).first()).toBeVisible();
+    const kinds = page.getByTestId('audit-filter');
+    await expect(kinds.locator('option', { hasText: 'Changes discarded on a phone' })).toHaveCount(1);
+    await kinds.selectOption({ label: 'Changes discarded on a phone' });
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('sync.operation.discarded');
+    await expect(rows.filter({ hasNotText: 'sync.operation.discarded' })).toHaveCount(0);
+  });
 });

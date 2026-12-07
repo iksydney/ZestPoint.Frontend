@@ -3,9 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, u
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CompanySettingsDto, PaymentMethod, RefundSlipDto, VoidAuthorizer } from '../../core/models/ops.model';
+import { CompanySettingsDto, OrderRefundDto, PaymentMethod, RefundSlipDto, VoidAuthorizer } from '../../core/models/ops.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { percentOf2, round2, sum2 } from '../../core/offline/order-calc';
+import { money } from '../../core/receipt/receipt-render';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
@@ -67,6 +68,10 @@ import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.componen
                   <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'lb-pay-' + r.customerName" (click)="openPay(r)">Take payment</button>
                   <button type="button" class="btn-ghost px-2 py-1 text-sm text-danger" [attr.data-testid]="'lb-cancel-' + r.customerName" (click)="openCancel(r)">Cancel</button>
                 }
+                <!-- The slips of a cancel that gave money back, to print or share again: for the people who hold the refund right (the same right that switches a slip's link off). The server decides who may read them. -->
+                @if (r.status === 'Cancelled' && holder() && (r.refundedOnCancel ?? 0) > 0) {
+                  <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'lb-view-slips-' + r.customerName" (click)="openSlips(r)">Refund slips</button>
+                }
               </td>
             </tr>
           } @empty { <tr><td colspan="9" class="py-8 text-center text-ink/70">{{ loading() ? 'Loading...' : 'Nothing here.' }}</td></tr> }
@@ -111,11 +116,26 @@ import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.componen
       }
     </zp-dialog>
 
-    <zp-dialog [open]="slips().length > 0" [title]="'Refund slips: layby #' + (cancelledNumber() ?? '')" [wide]="true" (closed)="closeSlips()">
+    <zp-dialog [open]="slipsFor() !== null" [title]="'Refund slips: layby #' + (cancelledNumber() ?? '')" [wide]="true" (closed)="closeSlips()">
       <div class="space-y-4" data-testid="lb-slips">
-        <p class="text-sm" data-testid="lb-slips-intro">{{ slips().length === 1 ? 'One payment went back, so there is one slip.' : slips().length + ' payments went back, so there are ' + slips().length + ' slips, one for each.' }} Print or share each one for {{ cancelledCustomer() }}: the slip is the customer's paper for the money given back.</p>
+        @if (slipsLoading()) {
+          <p class="text-ink/70" role="status" data-testid="lb-slips-loading">Reading the layby's bill...</p>
+        } @else if (slipsReadProblem()) {
+          <p class="sys-alert sys-alert-danger" role="alert" data-testid="lb-slips-read-problem">{{ slipsReadProblem() }}</p>
+          <div class="flex justify-end"><button type="button" class="btn-outline touch-target" data-testid="lb-slips-retry" (click)="readSlips()">Try again</button></div>
+        } @else if (slips().length === 0 && noSlip().length === 0) {
+          <p class="text-sm" data-testid="lb-slips-none">No money went back when this layby was cancelled, so there is no slip.</p>
+        } @else {
+        <p class="text-sm" data-testid="lb-slips-intro">{{ slipsIntro() }} Print or share each one for {{ cancelledCustomer() }}: the slip is the customer's paper for the money given back.</p>
         @if (slipNotice()) { <p class="sys-alert sys-alert-success" role="status" data-testid="lb-slip-notice">{{ slipNotice() }}</p> }
         @if (slipProblem()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="lb-slip-problem">{{ slipProblem() }}</p> }
+        <!-- A payment refunded before refund slips existed has none yet: the server makes it once, when asked, and keeps it (as in the refund window). -->
+        @for (r of noSlip(); track r.id) {
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink/15 p-3" [attr.data-testid]="'lb-no-slip-' + r.id">
+            <p class="text-sm">Refund of <strong>{{ r.amount | currency: currency() : 'symbol-narrow' : '1.2-2' }}</strong>, {{ r.madeAtUtc | date: 'medium' }}: made before refund slips existed, so it has no slip yet.</p>
+            <button type="button" class="btn-outline touch-target" [attr.data-testid]="'lb-make-slip-' + r.id" [disabled]="slipBusy() !== null" (click)="makeSlip(r)">{{ slipBusy() === r.id ? 'Making the slip...' : 'Make its slip' }}</button>
+          </div>
+        }
         <ul class="space-y-4">
           @for (s of slips(); track s.id) {
             <li class="rounded-lg border border-ink/15 p-3" [attr.data-testid]="'lb-slip-' + s.number">
@@ -127,6 +147,7 @@ import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.componen
             </li>
           }
         </ul>
+        }
         <div class="flex justify-end"><button type="button" class="btn-primary touch-target" data-testid="lb-slips-close" (click)="closeSlips()">Done</button></div>
       </div>
     </zp-dialog>
@@ -159,13 +180,31 @@ export class LaybysComponent {
   protected readonly authorizer = signal<VoidAuthorizer | null>(null);
   protected readonly attempts = signal(0);
   private readonly settings = signal<CompanySettingsDto | null>(null);
-  /** The slips of the layby just cancelled, one for each payment that went back (in the answer to the cancellation, which is the only answer that carries them), and the layby they are for. */
+  /**
+   * The slips window: the slips of one cancelled layby, one for each payment that went back, and the layby they are for (null while the window is shut). They come from the answer to the cancellation
+   * (shown at once, the only answer that carries them on the layby) or, when the window is opened again from the row's Refund slips button, from the layby's bill (`GET orders/{id}`: its `refundSlips`).
+   */
   protected readonly slips = signal<readonly RefundSlipDto[]>([]);
-  private readonly cancelledLayby = signal<LaybyDto | null>(null);
-  protected readonly cancelledNumber = computed(() => this.cancelledLayby()?.number ?? null);
-  protected readonly cancelledCustomer = computed(() => this.cancelledLayby()?.customerName ?? 'the customer');
+  protected readonly slipsFor = signal<LaybyDto | null>(null);
+  protected readonly cancelledNumber = computed(() => this.slipsFor()?.number ?? null);
+  protected readonly cancelledCustomer = computed(() => this.slipsFor()?.customerName ?? 'the customer');
   protected readonly slipNotice = signal<string | null>(null);
   protected readonly slipProblem = signal<string | null>(null);
+  /** What the window says about how many payments went back: those with a slip and those whose slip is still to be made (a refund from before slips existed). */
+  protected readonly slipsIntro = computed(() => {
+    const waiting = this.noSlip().length;
+    const total = this.slips().length + waiting;
+    const base = total === 1 ? 'One payment went back, so there is one slip.' : `${total} payments went back, so there are ${total} slips, one for each.`;
+    return waiting > 0 ? `${base} ${waiting === 1 ? 'One of them was' : `${waiting} of them were`} refunded before refund slips existed, and its slip is made when you ask for it.` : base;
+  });
+  /** The bill is being read to open the window again. */
+  protected readonly slipsLoading = signal(false);
+  /** The bill could not be read: the server's sentence, with Try again in the window. */
+  protected readonly slipsReadProblem = signal<string | null>(null);
+  /** The refunds the bill lists as having no slip yet (made before slips existed): each can ask for its slip. */
+  protected readonly noSlip = signal<readonly OrderRefundDto[]>([]);
+  /** The refund whose slip is being asked for. */
+  protected readonly slipBusy = signal<string | null>(null);
   /** A holder of the refund right may switch a slip's web link off (the server decides again). */
   protected readonly holder = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_REFUND_PROCESS));
 
@@ -257,8 +296,10 @@ export class LaybysComponent {
         : `Layby #${c.number} cancelled. Nothing is refunded.`);
       this.slipNotice.set(null);
       this.slipProblem.set(null);
-      this.cancelledLayby.set(done);
+      this.slipsReadProblem.set(null);
+      this.noSlip.set([]);
       this.slips.set(given);    // the slips of what went back are shown at once, to print or share
+      this.slipsFor.set(given.length > 0 ? done : null);
       await this.load();
     } catch (err) {
       this.attempts.update((n) => n + 1); // the secret is typed again after a refusal
@@ -268,12 +309,61 @@ export class LaybysComponent {
 
   protected closeSlips(): void {
     this.slips.set([]);
-    this.cancelledLayby.set(null);
+    this.noSlip.set([]);
+    this.slipsFor.set(null);
+    this.slipsReadProblem.set(null);
+    this.slipsLoading.set(false);
+  }
+
+  /** The slips of a cancelled layby again, from the row's Refund slips button: the layby's bill lists the slips of the payments that went back. */
+  protected async openSlips(r: LaybyDto): Promise<void> {
+    this.notice.set(null);
+    this.slipNotice.set(null);
+    this.slipProblem.set(null);
+    this.slips.set([]);
+    this.noSlip.set([]);
+    this.slipsFor.set(r);
+    await this.readSlips();
+  }
+
+  /** Reads the bill of the layby the window is for (again, after a failure). A window shut or moved to another layby meanwhile drops the answer. */
+  protected async readSlips(): Promise<void> {
+    const layby = this.slipsFor();
+    if (!layby) return;
+    this.slipsLoading.set(true);
+    this.slipsReadProblem.set(null);
+    try {
+      const bill = await firstValueFrom(this.ordersApi.get(layby.orderId));
+      if (this.slipsFor()?.id !== layby.id) return;
+      this.slips.set(bill.refundSlips ?? []);
+      this.noSlip.set((bill.refunds ?? []).filter((x) => !x.hasSlip));
+    } catch (err) {
+      if (this.slipsFor()?.id === layby.id) this.slipsReadProblem.set(toApiError(err).message);
+    } finally {
+      if (this.slipsFor()?.id === layby.id) this.slipsLoading.set(false);
+    }
+  }
+
+  /** Asks for the slip of a refund made before slips existed: the server makes it once and keeps it, and it is listed with the others. Its sentence is shown if it refuses. */
+  protected async makeSlip(r: OrderRefundDto): Promise<void> {
+    const layby = this.slipsFor();
+    if (!layby || this.slipBusy() !== null) return;
+    this.slipNotice.set(null);
+    this.slipProblem.set(null);
+    this.slipBusy.set(r.id);
+    try {
+      const slip = await firstValueFrom(this.ordersApi.refundSlip(layby.orderId, r.id));
+      if (this.slipsFor()?.id !== layby.id) return;
+      this.noSlip.update((list) => list.filter((x) => x.id !== r.id));
+      this.slips.update((list) => [...list.filter((x) => x.id !== slip.id), slip].sort((a, b) => a.number - b.number));
+      this.slipNotice.set(`The slip of the refund of ${money(r.amount, slip.currencyCode)} is made: slip ${slip.number}.`);
+    } catch (err) { this.slipProblem.set(toApiError(err).message); }
+    finally { this.slipBusy.set(null); }
   }
 
   /** A holder of the refund right switches a slip's web link off for good. The server answers with the slip as it now is, and its sentence is shown if it refuses. */
   protected async switchOff(s: RefundSlipDto): Promise<void> {
-    const layby = this.cancelledLayby();
+    const layby = this.slipsFor();
     if (!layby) return;
     this.slipNotice.set(null);
     this.slipProblem.set(null);

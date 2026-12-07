@@ -1,7 +1,8 @@
-import { Page, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { PASSWORD, newContext } from './helpers';
-import { makeBill, openShift } from './price-difference-helpers';
+import { layby } from './layby-helpers';
+import { openShift } from './price-difference-helpers';
 import { openRefund, paidBill } from './refund-helpers';
 import { api, makeItem, ownerInApp } from './till-tax-helpers';
 
@@ -77,22 +78,6 @@ test.describe('The slip of a refund made before slips existed', () => {
   });
 });
 
-/** A layby for 10,000 with a customer on the bill, two cash payments (3,000 and 1,000) taken on it, made through the API. Answers the layby and its bill. */
-async function layby(page: Page, label: string, payments: readonly number[]): Promise<{ id: string; orderId: string }> {
-  const customer = await api(page, 'POST', '/api/v1/customers', { name: `Ada ${label}`, phone: `0803${Math.floor(1000000 + Math.random() * 8999999)}` });
-  expect(customer.status, JSON.stringify(customer.body).slice(0, 200)).toBeLessThan(300);
-  const orderId = await makeBill(page, label, [['Sofa', 1]]);
-  const attached = await api(page, 'PUT', `/api/v1/orders/${orderId}/customer`, { customerId: customer.body.result.id, rowVersion: null });
-  expect(attached.status, JSON.stringify(attached.body).slice(0, 200)).toBeLessThan(300);
-  const started = await api(page, 'POST', '/api/v1/laybys', { orderId });
-  expect(started.status, JSON.stringify(started.body).slice(0, 200)).toBeLessThan(300);
-  for (const amount of payments) {
-    const paid = await api(page, 'POST', `/api/v1/orders/${orderId}/payments`, { method: 'Cash', amount, tip: 0, cashTendered: amount, token: null, idempotencyKey: `lb-${randomUUID()}`, rowVersion: null });
-    expect(paid.status, JSON.stringify(paid.body).slice(0, 200)).toBeLessThan(300);
-  }
-  return { id: started.body.result.id as string, orderId };
-}
-
 test.describe('Cancelling a layby gives a slip for each payment that went back', () => {
   test('the slips are shown at once to print and share, one for each payment, the link of one can be switched off, they are on the bill afterwards; a cancel that gives nothing back shows none', async ({ page, browser }) => {
     test.setTimeout(540_000);
@@ -146,8 +131,8 @@ test.describe('Cancelling a layby gives a slip for each payment that went back',
     await page.getByTestId('lb-slips-close').click();
     await expect(page.getByTestId('lb-slips')).toHaveCount(0);
 
-    // Afterwards the bill holds them like any bill's slips (the answer to the cancellation is the only one that carries them on the layby itself). No website screen lists a cancelled layby's bill
-    // (My Sales does not: it is not a sale), so they cannot be opened again from a screen: logged (see the findings), and the manual says to print or share them when they are shown.
+    // Afterwards the bill holds them like any bill's slips (the answer to the cancellation is the only one that carries them on the layby itself). My Sales does not list a cancelled layby's bill
+    // (it is not a sale); the slips are opened again from the layby's own row (layby-slips-again.spec.ts).
     const bill = (await api(page, 'GET', `/api/v1/orders/${sofaOne.orderId}`)).body.result as { refundSlips: { amount: number }[]; refunds: { hasSlip: boolean }[] };
     expect(bill.refundSlips.map((s) => s.amount).sort((a, b) => a - b)).toEqual([1000, 3000]);
     expect(bill.refunds.map((r) => r.hasSlip)).toEqual([true, true]);

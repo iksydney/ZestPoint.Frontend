@@ -116,7 +116,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'pos.report.payments': 'Every payment taken, filtered by date, staff, method, amount and more.',
 
   'customers': 'Customer records, found by phone or name, with their loyalty points.',
-  'pos.laybys': 'Goods customers are paying off: take a payment or cancel a layby. A cancel that gives money back shows a refund slip for each payment that went back.',
+  'pos.laybys': 'Goods customers are paying off: take a payment or cancel a layby. A cancel that gives money back shows a refund slip for each payment that went back, and a cancelled layby\'s row has Refund slips to open them again (for people who may refund).',
   'pos.report.laybys': 'Every layby: its total, what is paid, what is still owed and which are overdue.',
   'pos.backorders': 'What customers are waiting for. Put one on a bill when it can be supplied.',
   'pos.report.backorders': 'A list of sales back orders and whether they can be supplied now.',

@@ -150,7 +150,17 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
                 @if (p.available !== null) { <span class="app-badge" [class]="p.available > 5 ? 'app-badge-success' : p.available > 0 ? 'app-badge-warning' : 'app-badge-danger'">{{ p.available > 0 ? (p.available | number: '1.0-0') + ' left' : 'Low' }}</span> }
               </span>
             </button>
-          } @empty { <p class="col-span-full text-ink/70">No products match.</p> }
+          } @empty {
+            <!-- Until the catalogue has been read the grid says so; "No products match." is for a catalogue that has answered and holds nothing that fits (FND-305). -->
+            @if (store.catalogStatus() === 'loading' && store.products().length === 0) {
+              <p class="col-span-full text-ink/70" role="status" data-testid="catalog-loading">Loading items...</p>
+            } @else if (store.catalogStatus() === 'failed') {
+              <div class="col-span-full space-y-2" data-testid="catalog-error">
+                <p class="sys-alert sys-alert-danger" role="alert" data-testid="catalog-problem">{{ store.catalogProblem() }}</p>
+                <button type="button" class="btn-outline touch-target" data-testid="catalog-retry" (click)="retryCatalog()">Try again</button>
+              </div>
+            } @else { <p class="col-span-full text-ink/70" data-testid="catalog-empty">No products match.</p> }
+          }
         </div>
         @if (!store.current()) { <p class="mt-3 text-sm text-ink/70">Open or start a bill to add products.</p> }
       </section>
@@ -1133,6 +1143,9 @@ export class PosBillingComponent implements OnInit {
   protected patch(p: Partial<{ kind: OrderKind; label: string; table: string }>): void {
     this.form.update((f) => ({ ...f, ...p }));
   }
+
+  /** The person asks again after the catalogue could not be read (FND-305). */
+  protected retryCatalog(): void { void this.store.retryCatalog(); }
 
   protected async select(id: string): Promise<void> {
     this.error.set(null);

@@ -48,6 +48,8 @@ const fromServer = (o: OrderDto): LocalOrder => ({ ...o, issuedGiftCards: null, 
 const CATALOG_REFRESH_MS = 5 * 60_000;
 const CATALOG_MIN_GAP_MS = 30_000;
 
+export type CatalogStatus = 'loading' | 'ready' | 'failed';
+
 /** Quantities are kept to three decimals, like the server. */
 const round3 = (value: number): number => Math.round(value * 1000) / 1000;
 
@@ -70,6 +72,8 @@ export class PosStore {
   private readonly _bills = signal<readonly OpenBill[]>([]);
   private readonly _current = signal<LocalOrder | null>(null);
   private readonly _catalogOffline = signal(false);
+  private readonly _catalogStatus = signal<CatalogStatus>('loading');
+  private readonly _catalogProblem = signal<string | null>(null);
 
   readonly products = this._products.asReadonly();
   readonly categories = this._categories.asReadonly();
@@ -80,6 +84,10 @@ export class PosStore {
   readonly current = this._current.asReadonly();
   /** True when the catalogue on screen came from the device cache, not the server. */
   readonly catalogFromCache = this._catalogOffline.asReadonly();
+  /** Whether the first answer to the catalogue read has come: `loading` until the server (or, with no connection, the device's saved copy) has answered, `failed` when it could not be read and nothing is saved on the device (FND-305). */
+  readonly catalogStatus = this._catalogStatus.asReadonly();
+  /** Why the catalogue could not be read, in words for the person; set only while `catalogStatus` is `failed`. */
+  readonly catalogProblem = this._catalogProblem.asReadonly();
   readonly currency = computed(() => this._current()?.currencyCode ?? this._settings()?.currencyCode ?? 'USD');
 
   private branchId: string | null = null;
@@ -110,6 +118,8 @@ export class PosStore {
     this._bills.set([]);
     this._current.set(null);
     this._catalogOffline.set(false);
+    this._catalogStatus.set('loading');
+    this._catalogProblem.set(null);
     this.branchId = null;
     this.catalogAskedAt = 0;
     this.catalogReading = false;
@@ -136,6 +146,7 @@ export class PosStore {
     const generation = this.scope.generation;
     this.catalogAskedAt = Date.now();
     this.catalogReading = true;
+    if (!background) this._catalogStatus.set('loading');
     try {
       const [products, categories, settings, branches] = await Promise.all([
         firstValueFrom(this.catalogApi.products({ branchId, activeOnly: true, pageSize: 500 })),
@@ -152,6 +163,8 @@ export class PosStore {
       this._settings.set(settings);
       this._rounding.set(rounding);
       this._catalogOffline.set(false);
+      this._catalogStatus.set('ready');
+      this._catalogProblem.set(null);
       await Promise.all([
         this.db.cache(`${tenant}:products`, products.items),
         this.db.cache(`${tenant}:categories`, categories),
@@ -174,7 +187,19 @@ export class PosStore {
       this._settings.set(settings);
       // Offline: the rule the device last read for this branch, else the one in the branch list it kept at sign-in, else the standard rule.
       this._rounding.set(rounding ?? this.branchContext.branches().find((b) => b.id === branchId)?.rounding ?? null);
-      this._catalogOffline.set(true);
+      if (products === null) {
+        // The read failed and the device has no saved copy: there is no catalogue to show, and the person is told why instead of a grid that says nothing matches (FND-305).
+        const e = toApiError(err);
+        this._catalogOffline.set(false);
+        this._catalogProblem.set(e.status === 0
+          ? 'The items could not be read: there is no connection to the server, and this device holds no saved copy of them yet.'
+          : `The items could not be read: ${e.message}`);
+        this._catalogStatus.set('failed');
+      } else {
+        this._catalogOffline.set(true);
+        this._catalogStatus.set('ready');
+        this._catalogProblem.set(null);
+      }
     } finally {
       if (this.scope.isCurrent(generation)) this.catalogReading = false;
     }
@@ -195,6 +220,11 @@ export class PosStore {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', onVisible);
     };
+  }
+
+  /** The person asks again after the catalogue could not be read (FND-305): the same read as when the till opened. */
+  async retryCatalog(): Promise<void> {
+    if (this.branchId) await this.loadCatalog(this.branchId);
   }
 
   private async refreshCatalog(): Promise<void> {

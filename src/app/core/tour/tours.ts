@@ -340,12 +340,12 @@ export const TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: 'pos.laybys', nav: 'pos.laybys', title: 'Laybys', version: 2,
-    changes: [{ version: 2, steps: [{ id: 'slips', target: '[data-testid="lb-table"]', title: 'A slip for each payment that went back', body: 'Cancelling a layby that gives money back now shows its refund slips at once: one for each payment that went back. Print or share each one, as with any refund slip. If nothing goes back (the company keeps all of it), there is no slip.' }] }],
+    key: 'pos.laybys', nav: 'pos.laybys', title: 'Laybys', version: 3,
+    changes: [{ version: 2, steps: [{ id: 'slips', target: '[data-testid="lb-table"]', title: 'A slip for each payment that went back', body: 'Cancelling a layby that gives money back now shows its refund slips at once: one for each payment that went back. Print or share each one, as with any refund slip. If nothing goes back (the company keeps all of it), there is no slip.' }] }, { version: 3, steps: [{ id: 'slips-again', target: '[data-testid="lb-table"]', title: 'The slips again, from the layby\'s row', body: 'A cancelled layby that gave money back now has Refund slips on its row (choose Cancelled under Show), for people whose role may refund. It opens the same slips again, one for each payment that went back, with Print, Share, Download and the link, so they are no longer lost when the window at the cancel is closed. A payment refunded before slips existed is listed there with Make its slip.' }] }],
     steps: [
       { id: 'how', title: 'How a layby starts', body: 'At the till: put a customer on the bill and press Layby. The goods are held for them and the bill is fixed. This screen is where you take the payments.' },
       { id: 'filter', target: '[data-testid="lb-status"]', title: 'Which laybys', body: 'Active ones first. Choose Overdue only to see the ones past their date; nothing is cancelled by itself.' },
-      { id: 'list', target: '[data-testid="lb-table"]', title: 'Pay or cancel', body: 'Take payment records a payment; the last one makes it a sale and the customer collects. Cancel needs a supervisor\'s code and PIN and gives back what was paid less your fee, with a refund slip for each payment that went back.' }
+      { id: 'list', target: '[data-testid="lb-table"]', title: 'Pay or cancel', body: 'Take payment records a payment; the last one makes it a sale and the customer collects. Cancel needs a supervisor\'s code and PIN and gives back what was paid less your fee, with a refund slip for each payment that went back; a cancelled layby\'s row has Refund slips to open them again.' }
     ]
   },
   {

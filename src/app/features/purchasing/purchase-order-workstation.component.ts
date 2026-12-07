@@ -75,6 +75,18 @@ interface DirectLine { key: string; name: string; qty: number; binId: string | n
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="no-print flex flex-col gap-4 font-jakarta" data-testid="po-workstation">
+      <!-- Until everything the form needs has been read (the branches, the company's settings, the order itself) the form is not drawn: an empty form would look like an empty order (FND-306). -->
+      @if (starting()) {
+        <p class="py-8 text-center text-ink/70" role="status" data-testid="po-loading">Loading the order...</p>
+      } @else if (startProblem(); as problem) {
+        <section class="app-card flex flex-col gap-3 p-4" aria-label="The order could not be opened">
+          <p class="sys-alert sys-alert-danger" role="alert" data-testid="po-error">{{ problem }}</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn-primary h-11" data-testid="po-retry" (click)="retry()">Try again</button>
+            <a class="btn-ghost h-11" routerLink="/app/purchasing/orders" data-testid="po-back">Back to the orders</a>
+          </div>
+        </section>
+      } @else {
       @if (error()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="po-error">{{ error() }}</p> }
       @if (loading()) { <p class="py-8 text-center text-ink/70">Loading...</p> }
 
@@ -317,6 +329,7 @@ interface DirectLine { key: string; name: string; qty: number; binId: string | n
           }
         </div>
       </section>
+      }
     </div>
 
     <!-- Sending the order to its supplier: a private web link that shows this one order without signing in -->
@@ -429,6 +442,10 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
   protected readonly taxName = signal('Tax');
 
   protected readonly loading = signal(false);
+  /** True until everything the form needs has been read: the branches, the company's settings and the order (or, for a new one, the bins). The form is not drawn meanwhile (FND-306). */
+  protected readonly starting = signal(true);
+  /** Why what the form needs could not be read (the server's sentence, or that there is no connection); the form is replaced by it, with a way to try again. */
+  protected readonly startProblem = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly inspectedKey = signal<string | null>(null);
@@ -522,34 +539,56 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    await this.branches.load();
-    try {
-      const s = await firstValueFrom(this.settings.get());
-      this.defaultTax.set(s.defaultTax?.percent ?? s.taxRatePercent);
-      this.taxName.set(s.defaultTax?.name || s.taxName || 'Tax');
-    } catch { /* the buyer may not see company settings: tax defaults to 0 and can be typed on each line */ }
-    void firstValueFrom(this.taxApi.list()).then((r) => this.rates.set(r)).catch(() => undefined);   // without the list the box is simply not offered: the percentage is typed. Not awaited: the screen opens as fast as it always did
+    if (!(await this.start())) return;
 
-    const id = this.route.snapshot.paramMap.get('id');
-    if (id && id !== 'new') {
-      this.loading.set(true);
-      try { this.show(await this.read(id)); } catch (err) { this.error.set(toApiError(err).message); } finally { this.loading.set(false); }
-    } else {
-      if (this.approverOnly()) { await this.router.navigate(['/app/purchasing/orders']); return; }   // there is nothing for an approver to raise: they read what waits for them
-      const wanted = this.route.snapshot.queryParamMap.get('type') as PurchaseDocumentType | null;
-      if (wanted && DOCUMENT_TYPES.some((t) => t.value === wanted) && (wanted !== 'DirectConsignment' || this.canDirect())) this.type.set(wanted);
-      this.branchId.set(this.branches.activeId() ?? this.branches.branches()[0]?.id ?? '');
-      this.inclusive.set(false);
-      await this.loadBins();
-      this.snapshot = this.snapshotOf();
-    }
-
-    // Moving to another document from a link on this screen reuses it: load the one asked for.
+    // Moving to another document from a link on this screen reuses it: load the one asked for. (After a failed start the screen shows its problem and Try again; the address is read again then.)
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((p) => {
       const next = p.get('id');
-      if (next && next !== 'new' && next !== this.doc()?.id) void this.openDocument(next);
+      if (next && next !== 'new' && next !== this.doc()?.id && !this.startProblem()) void this.openDocument(next);
     });
   }
+
+  /**
+   * Reads what the form needs, in turn: the branches, the company's settings and then the order (or, for a new one, its bins). The form is not drawn until all of it has come, and a read that fails is shown
+   * with a way to try again instead of leaving an empty form (FND-306). Returns false when the person was sent elsewhere (an approver has nothing to raise).
+   */
+  private async start(): Promise<boolean> {
+    this.starting.set(true);
+    this.startProblem.set(null);
+    this.error.set(null);
+    try {
+      await this.branches.load();
+      try {
+        const s = await firstValueFrom(this.settings.get());
+        this.defaultTax.set(s.defaultTax?.percent ?? s.taxRatePercent);
+        this.taxName.set(s.defaultTax?.name || s.taxName || 'Tax');
+      } catch (err) {
+        // A buyer who may not see company settings (403) works with a tax of 0, typed on each line. Any other failure (no connection, a server fault) is not that: it is shown.
+        if (toApiError(err).status !== 403) throw err;
+      }
+      void firstValueFrom(this.taxApi.list()).then((r) => this.rates.set(r)).catch(() => undefined);   // without the list the box is simply not offered: the percentage is typed. Not awaited: the screen opens as fast as it always did
+
+      const id = this.route.snapshot.paramMap.get('id');
+      if (id && id !== 'new') {
+        await this.show(await this.read(id));
+      } else {
+        if (this.approverOnly()) { await this.router.navigate(['/app/purchasing/orders']); return false; }   // there is nothing for an approver to raise: they read what waits for them
+        const wanted = this.route.snapshot.queryParamMap.get('type') as PurchaseDocumentType | null;
+        if (wanted && DOCUMENT_TYPES.some((t) => t.value === wanted) && (wanted !== 'DirectConsignment' || this.canDirect())) this.type.set(wanted);
+        this.branchId.set(this.branches.activeId() ?? this.branches.branches()[0]?.id ?? '');
+        this.inclusive.set(false);
+        await this.loadBins();
+        this.snapshot = this.snapshotOf();
+      }
+    } catch (err) {
+      this.startProblem.set(toApiError(err).message);
+    } finally {
+      this.starting.set(false);
+    }
+    return true;
+  }
+
+  protected retry(): void { void this.start(); }
 
   private async openDocument(id: string): Promise<void> {
     this.loading.set(true);
@@ -763,6 +802,8 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
 
   @HostListener('document:keydown', ['$event'])
   protected onKey(e: KeyboardEvent): void {
+    // While the form is not there (still being read, or it could not be) nothing is posted, printed or paid by a key; Escape just goes back to the orders.
+    if (this.starting() || this.startProblem()) { if (e.key === 'Escape') void this.router.navigate(['/app/purchasing/orders']); return; }
     if (this.anyDialog()) return;
     if (e.key === 'F2') { e.preventDefault(); if (this.editable()) { if (this.direct()) this.openDirect(); else void this.post(); } }
     else if (e.key === 'F3') { e.preventDefault(); this.print(); }
