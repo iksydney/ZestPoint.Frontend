@@ -64,3 +64,21 @@ export function e2eConnectionString(env: NodeJS.ProcessEnv = process.env, readDe
   }
   return withDatabase(dev, E2E_DATABASE);
 }
+
+/**
+ * The connection for an e2e run that needs a database of its own (the e-mail console spec changes where ZestPoint's mail goes, which is one setting for the whole server, so it
+ * cannot share zestpoint_e2e with the other specs). Same server and credentials as every e2e run (ZESTPOINT_E2E_PG, or the developer settings), and the same rule: the name must end
+ * in "_e2e", so no other database can be reached by mistake.
+ */
+export function e2eConnectionStringFor(database: string, env: NodeJS.ProcessEnv = process.env, readDev: () => string | null = readDevConnection): string {
+  if (!/^[a-z0-9_]+$/.test(database) || !database.endsWith(SUFFIX)) {
+    throw new Error(`An e2e database name must be lower-case letters, digits and underscores and end in "${SUFFIX}" (got "${database}").`);
+  }
+  return withDatabase(e2eConnectionString(env, readDev), database);
+}
+
+/** The parts of a connection string that a command-line client needs. The password is returned to be handed to the client's environment and is never put in a message. */
+export function connectionParts(connection: string): { host: string; port: string; user: string; password: string; database: string } {
+  const get = (...keys: string[]): string => segments(connection).find((s) => keys.includes(s.key))?.value ?? '';
+  return { host: get('host', 'server') || 'localhost', port: get('port') || '5432', user: get('username', 'user id', 'user'), password: get('password', 'pwd'), database: databaseOf(connection) ?? '' };
+}

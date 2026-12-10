@@ -56,7 +56,7 @@ export const NOT_YET: Chapter = {
     section('ny-messages', 'Messages and notices', [
       list(
         '**SMS and WhatsApp are not available yet.** They need a provider account. Until then a message on them fails with that reason and is never pretended to have been sent.',
-        '**E-mail** is sent only when the server has been given its mail settings.',
+        '**E-mail** goes out only when whoever runs ZestPoint has set up its mail on the server. A message that cannot be sent is tried again by itself, a little later each time, several times over; if it still cannot go it waits on **Messages** with the reason, and **Try again** sends it once more. The Messages screen does not yet say at what time the next try will be.',
         '**Notifications on phones** need the server to have been given a key by whoever runs ZestPoint, and work on Android only. There is no iPhone support yet.',
         '**The low-stock notice** comes once a day for each branch and lists what is low then.',
         'There are **no notices** for a layby or consignment that is due, for a kitchen ticket waiting too long, or for a bill the waiter paid themselves.',

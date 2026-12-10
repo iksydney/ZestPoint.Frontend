@@ -11,6 +11,7 @@ const WEB_PORT = 4300;
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: /platform-email\.spec\.ts/, // it changes the server-wide mail routing, so it runs on a stack of its own: playwright.email.config.ts
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },

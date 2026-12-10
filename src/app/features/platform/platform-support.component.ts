@@ -25,7 +25,8 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
         <button type="button" class="app-card text-left" (click)="quickPriority('Urgent')"><span class="block text-2xl font-bold">{{ s.urgent }}</span><span class="text-xs text-ink/70">Urgent</span></button>
         <button type="button" class="app-card text-left" (click)="quick('', 'me')"><span class="block text-2xl font-bold">{{ s.myOpen }}</span><span class="text-xs text-ink/70">Mine, waiting for us</span></button>
       </div>
-      @if (!s.emailConfigured) { <p class="sys-alert sys-alert-warning mb-3" role="status" data-testid="email-warning">E-mail is not configured, so replies are saved and shown inside the customer's app but are not e-mailed. Set the Email section in the server settings.</p> }
+      @if (!s.emailConfigured) { <p class="sys-alert sys-alert-warning mb-3" role="status" data-testid="email-warning">E-mail is not configured, so replies are saved and shown inside the customer's app but are not e-mailed.
+        @if (platform.can(perms.EMAIL_VIEW)) { <a routerLink="/platform/email" class="underline" data-testid="email-warning-link">Set up a provider on the E-mail screen.</a> } @else { An administrator sets it up on the E-mail screen. }</p> }
     }
 
     <div class="my-3 flex flex-wrap items-end gap-3">

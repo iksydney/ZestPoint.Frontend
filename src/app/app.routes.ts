@@ -228,6 +228,8 @@ export const routes: Routes = [
         loadComponent: () => import('./features/platform/platform-customer.component').then((m) => m.PlatformCustomerComponent) },
       { path: 'users', title: 'People', canActivate: [platformPermissionGuard], data: { platformPermission: PLATFORM_PERMISSIONS.USERS_VIEW },
         loadComponent: () => import('./features/platform/platform-users.component').then((m) => m.PlatformUsersComponent) },
+      { path: 'email', title: 'E-mail', canActivate: [platformPermissionGuard], data: { platformPermission: PLATFORM_PERMISSIONS.EMAIL_VIEW },
+        loadComponent: () => import('./features/platform/platform-email.component').then((m) => m.PlatformEmailComponent) },
       { path: 'operators', title: 'Operators', canActivate: [platformPermissionGuard], data: { platformPermission: PLATFORM_PERMISSIONS.OPERATORS_MANAGE },
         loadComponent: () => import('./features/platform/platform-operators.component').then((m) => m.PlatformOperatorsComponent) }
     ]

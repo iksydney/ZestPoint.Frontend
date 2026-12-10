@@ -140,10 +140,11 @@ type Tone = 'success' | 'warning' | 'danger' | 'primary';
 
     <!-- ===== Person panel ===== -->
     <!-- Shown right after someone is added, so the code they sign in with is never missed. -->
-    <zp-dialog [open]="!!added()" title="Staff member added" (closed)="added.set(null)">
+    <zp-dialog [open]="!!added()" title="Staff member added" (closed)="closeAdded()">
       @if (added(); as a) {
         <div class="space-y-3" data-testid="staff-added">
           <p class="text-sm"><strong>{{ a.displayName }}</strong> has been added. Give them this staff code: they need it every time they sign in.</p>
+          @if (invite(); as note) { <p class="sys-alert sys-alert-info text-sm" role="status" data-testid="invite-result">{{ note }}</p> }
           <div class="rounded-lg border border-ink/15 bg-ink/5 p-4 text-center">
             <p class="text-xs uppercase tracking-wide text-ink/70">Staff code</p>
             <p class="font-mono text-3xl font-bold tracking-wider" data-testid="staff-added-code">{{ a.staffCode }}</p>
@@ -159,7 +160,7 @@ type Tone = 'success' | 'warning' | 'danger' | 'primary';
           </div>
           <div class="flex justify-end gap-2">
             <button type="button" class="btn-outline" data-testid="staff-added-copy" (click)="copyCode(a.staffCode)">Copy code</button>
-            <button type="button" class="btn-primary" data-testid="staff-added-done" (click)="added.set(null)">Done</button>
+            <button type="button" class="btn-primary" data-testid="staff-added-done" (click)="closeAdded()">Done</button>
           </div>
         </div>
       }
@@ -174,6 +175,7 @@ type Tone = 'success' | 'warning' | 'danger' | 'primary';
           <span class="text-ink/70">{{ d.activeSessions }} active session(s)</span>
         </div>
         @if (devLink()) { <p class="sys-alert sys-alert-info mb-3 break-all" role="status">Development invitation link: <a [href]="devLink()" class="underline" data-testid="dev-invite-link">{{ devLink() }}</a>@if (devPin()) { <br />Development default PIN: <strong data-testid="dev-default-pin">{{ devPin() }}</strong> }</p> }
+        @if (invite(); as note) { <p class="sys-alert sys-alert-info mb-3" role="status" data-testid="invite-result">{{ note }}</p> }
         @if (dError()) { <p class="sys-alert sys-alert-danger mb-3" role="alert" data-testid="detail-error">{{ dError() }}</p> }
 
         <div class="grid gap-4 md:grid-cols-2">
@@ -238,7 +240,7 @@ type Tone = 'success' | 'warning' | 'danger' | 'primary';
                 <div class="flex flex-wrap gap-2">
                   @if (d.status === 'Deactivated') { <button type="button" class="btn-primary" (click)="reactivate()" data-testid="reactivate">Reactivate</button> }
                   @else { <button type="button" class="btn-outline" (click)="deactivate()" data-testid="deactivate">Deactivate</button> }
-                  @if (d.email) { <button type="button" class="btn-outline" (click)="resend()">Resend invitation</button> }
+                  @if (d.email) { <button type="button" class="btn-outline" (click)="resend()" [disabled]="saving()" data-testid="resend-invite">Resend invite</button> }
                 </div>
               }
             }
@@ -300,6 +302,8 @@ export class StaffListComponent {
   /** The person just added; drives the "Staff member added" panel that shows their sign-in code. */
   protected readonly added = signal<StaffDetailDto | null>(null);
   protected readonly devPin = signal<string | null>(null);
+  /** What the server said about the invitation e-mail the last time one was asked for (sent, waiting for another try, or could not be sent and why). Shown as it came, never replaced by a fixed "sent". */
+  protected readonly invite = signal<string | null>(null);
   protected readonly sessions = signal<SessionDto[]>([]);
   protected readonly newPin = signal('');
   protected readonly cardUid = signal('');
@@ -338,6 +342,11 @@ export class StaffListComponent {
 
   // ---- create ---------------------------------------------------------------------------------
 
+  protected closeAdded(): void {
+    this.added.set(null);
+    this.invite.set(null);
+  }
+
   protected async copyCode(code: string): Promise<void> {
     try { await navigator.clipboard.writeText(code); this.toast.success('Staff code copied.'); }
     catch { this.toast.error('Could not copy. Write the code down instead.'); }
@@ -367,11 +376,13 @@ export class StaffListComponent {
     this.cErrors.set({});
     this.cError.set(null);
     try {
-      const result = await firstValueFrom(this.api.create({
+      const said = await firstValueFrom(this.api.create({
         displayName: v.displayName.trim(), email: v.sendInvitation ? v.email.trim() || null : null, roleIds: v.roleIds,
         hasAllBranches: v.hasAllBranches, branchIds: v.hasAllBranches ? [] : v.branchIds, pin: v.sendInvitation ? null : v.pin || null, sendInvitation: v.sendInvitation
       }));
+      const result = said.result;
       this.createOpen.set(false);
+      this.invite.set(v.sendInvitation ? said.message || INVITE_ASKED : null);
       this.toast.success(`${result.staff.displayName} added (staff code ${result.staff.staffCode}).`);
       if (result.devInviteLink) { this.devLink.set(result.devInviteLink); this.devPin.set(result.devDefaultPin); this.detail.set(result.staff); this.beginEdit(result.staff); }
       else this.added.set(result.staff);
@@ -402,6 +413,7 @@ export class StaffListComponent {
     this.dError.set(null);
     this.devLink.set(null);
     this.devPin.set(null);
+    this.invite.set(null);
     try {
       const d = await firstValueFrom(this.api.get(id));
       this.beginEdit(d);
@@ -512,15 +524,21 @@ export class StaffListComponent {
     const d = this.detail()!;
     this.dError.set(null);
     try {
-      const r = await firstValueFrom(this.api.resendInvite(d.id));
-      this.devLink.set(r.devInviteLink);
-      this.devPin.set(r.devDefaultPin);
-      this.toast.success('Invitation sent.');
+      const said = await firstValueFrom(this.api.resendInvite(d.id));
+      this.devLink.set(said.result.devInviteLink);
+      this.devPin.set(said.result.devDefaultPin);
+      // The server says whether the e-mail went out, is waiting for another try or could not be sent: the screen says the same, and stays saying it (it is not a green "sent" that may be untrue).
+      const note = said.message || INVITE_ASKED;
+      this.invite.set(note);
+      this.toast.info(note);
     } catch (err) {
       this.dError.set(toApiError(err).message);
     }
   }
 }
+
+/** Only if an older server answers without a sentence: what is true is that an invitation was asked for, not that it arrived. */
+const INVITE_ASKED = 'The invitation was asked for. The Messages screen shows whether the e-mail went out.';
 
 function emptyCreate() {
   return { displayName: '', email: '', pin: '', roleIds: [] as string[], hasAllBranches: false, branchIds: [] as string[], sendInvitation: false };

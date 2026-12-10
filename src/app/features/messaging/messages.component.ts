@@ -112,6 +112,7 @@ const PAGE = 25;
                 <zp-status-badge [tone]="m.status === 'Sent' ? 'success' : m.status === 'Failed' ? 'danger' : 'warning'">{{ m.status === 'Queued' ? 'Waiting' : m.status }}</zp-status-badge>
                 @if (m.error) { <span class="mt-1 block max-w-xs text-xs text-ink/80" data-testid="msg-error-text">{{ m.error }}</span> }
                 @if (m.note) { <span class="mt-1 block max-w-xs text-xs text-ink/70">{{ m.note }}</span> }
+                @if (m.status === 'Queued' && m.channel === 'Email' && m.attempts > 0) { <span class="mt-1 block max-w-xs text-xs text-ink/80" data-testid="msg-tries-note">Tried {{ m.attempts === 1 ? 'once' : m.attempts + ' times' }}. It is tried again by itself, a little later each time. If it still cannot go, it stops and waits here with Try again.</span> }
               </td>
               <td class="text-right">@if (m.status === 'Failed' && (m.to || m.channel === 'Push')) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'msg-retry-' + m.subject" [disabled]="retrying() === m.id" (click)="retry(m)">Try again</button> }</td>
             </tr>

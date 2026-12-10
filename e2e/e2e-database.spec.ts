@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_DATABASE, apiProject, e2eConnectionString } from './e2e-database';
+import { E2E_DATABASE, apiProject, connectionParts, e2eConnectionString, e2eConnectionStringFor } from './e2e-database';
 
 /** Pure logic, no browser: the rules that keep the e2e suite away from dev and prod data. The strings below are made up. */
 
@@ -45,5 +45,35 @@ test.describe('e2e database selection', () => {
   test('runs the backend beside this repo unless an override points at a scratch copy', () => {
     expect(apiProject({}).replace(/\\/g, '/')).toMatch(/\/ZestPoint\/ZestPoint\/ZestPoint\.API\.csproj$/);
     expect(apiProject({ ZESTPOINT_E2E_API_PROJECT: 'D:\\scratch\\ZestPoint.API.csproj' })).toBe('D:\\scratch\\ZestPoint.API.csproj');
+  });
+});
+
+test.describe('e2e database of its own (the e-mail console spec)', () => {
+  test('names the given database and keeps the server and credentials of the usual run', () => {
+    const connection = e2eConnectionStringFor('zestpoint_email_abc123_e2e', {}, () => DEV);
+    expect(connection).toContain('Host=db.example');
+    expect(connection).toContain('Username=app');
+    expect(connection).toContain('Database=zestpoint_email_abc123_e2e');
+    expect(connection.match(/database=/gi)).toHaveLength(1);
+  });
+
+  test('takes the server from ZESTPOINT_E2E_PG when that is set, and still names its own database', () => {
+    const supplied = 'Host=ci.example;Database=checkout_e2e;Username=ci;Password=not-a-real-password';
+    const connection = e2eConnectionStringFor('zestpoint_email_abc123_e2e', { ZESTPOINT_E2E_PG: supplied }, () => DEV);
+    expect(connection).toContain('Host=ci.example');
+    expect(connection).toContain('Database=zestpoint_email_abc123_e2e');
+    expect(connection).not.toContain('checkout_e2e');
+  });
+
+  test('refuses a name that does not end in _e2e or has anything but lower-case letters, digits and underscores, without echoing the password', () => {
+    for (const bad of ['zestpoint', 'zestpoint_email', 'zestpoint_e2e;Host=elsewhere', 'Zestpoint_E2E', 'x"; drop database y; --_e2e']) {
+      expect(() => e2eConnectionStringFor(bad, {}, () => DEV)).toThrow(/must be lower-case letters, digits and underscores and end in "_e2e"/);
+      expect(() => e2eConnectionStringFor(bad, {}, () => DEV)).not.toThrow(/not-a-real-password/);
+    }
+  });
+
+  test('reads the parts a command-line client needs, with the usual defaults', () => {
+    expect(connectionParts(DEV)).toEqual({ host: 'db.example', port: '5432', user: 'app', password: 'not-a-real-password', database: 'zestpoint' });
+    expect(connectionParts('Server=127.0.0.1;Port=5433;User Id=pg;Password=p;Database=x_e2e')).toEqual({ host: '127.0.0.1', port: '5433', user: 'pg', password: 'p', database: 'x_e2e' });
   });
 });

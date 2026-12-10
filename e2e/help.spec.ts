@@ -83,6 +83,15 @@ test.describe('The manual content (no browser)', () => {
     expect(/[\w.+-]+@[\w-]+\.[\w.]+/.test(text), 'no e-mail address appears in the manual').toBe(false);
     expect(/\b(password|pin)\s*[:=]\s*\S+/i.test(text), 'no secret is written in the manual').toBe(false);
   });
+
+  test('the manual says what becomes of an e-mail that cannot be sent and how an invitation is sent again, and no longer says that e-mail depends on mail settings only', () => {
+    const text = manualPlainText();
+    expect(text, 'the reference chapter says it is tried again by itself').toContain('is tried again by itself');
+    expect(text).toContain('it waits on **Messages** with the reason');
+    expect(text).not.toContain('is sent only when the server has been given its mail settings');
+    expect(text, 'the first-day chapter says how the invitation went').toContain('whether the e-mail was sent, is waiting for another try, or could not be sent');
+    expect(text).toContain('Resend invite');
+  });
 });
 
 /**

@@ -6,7 +6,7 @@ import {
   AuditLogDto, BranchDto, BranchStaffDto, CreateStaffRequest, InviteInfoDto, PagedResult, PermissionDto, RoleDto, SaveBranchRequest,
   SaveRoleRequest, SessionDto, SetBranchStaffRequest, StaffCreatedDto, StaffDetailDto, StaffListItemDto, UpdateStaffRequest
 } from '../models/staff.model';
-import { unwrap } from './api.util';
+import { Said, unwrap, unwrapWithMessage } from './api.util';
 
 export interface StaffFilter {
   search?: string;
@@ -35,8 +35,9 @@ export class StaffApiService {
     return this.http.get<ApiEnvelope<StaffDetailDto>>(`/api/v1/staff/${id}`).pipe(unwrap());
   }
 
-  create(request: CreateStaffRequest): Observable<StaffCreatedDto> {
-    return this.http.post<ApiEnvelope<StaffCreatedDto>>('/api/v1/staff', request).pipe(unwrap());
+  /** The server's sentence comes with the person: when an invitation was asked for it says whether the e-mail was sent, is waiting for another try, or could not be sent and why. */
+  create(request: CreateStaffRequest): Observable<Said<StaffCreatedDto>> {
+    return this.http.post<ApiEnvelope<StaffCreatedDto>>('/api/v1/staff', request).pipe(unwrapWithMessage());
   }
 
   update(id: string, request: UpdateStaffRequest): Observable<StaffDetailDto> {
@@ -73,8 +74,9 @@ export class StaffApiService {
     return this.http.delete<ApiEnvelope<StaffDetailDto>>(`/api/v1/staff/${id}/credentials/${type}`).pipe(unwrap());
   }
 
-  resendInvite(id: string): Observable<StaffCreatedDto> {
-    return this.http.post<ApiEnvelope<StaffCreatedDto>>(`/api/v1/staff/${id}/invite`, null).pipe(unwrap());
+  /** The sentence says whether the invitation e-mail was sent, is waiting for another try, or could not be sent and why. */
+  resendInvite(id: string): Observable<Said<StaffCreatedDto>> {
+    return this.http.post<ApiEnvelope<StaffCreatedDto>>(`/api/v1/staff/${id}/invite`, null).pipe(unwrapWithMessage());
   }
 
   sessions(id: string): Observable<SessionDto[]> {

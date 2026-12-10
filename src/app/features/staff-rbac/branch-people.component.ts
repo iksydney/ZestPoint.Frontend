@@ -56,7 +56,7 @@ type Step = 'keep' | 'choose' | 'existing' | 'new';
               <section class="space-y-3" aria-label="Choose what to do" data-testid="bp-choose">
                 <p class="text-sm">Who will work at <strong>{{ branchName() }}</strong>? Only the people you add here see it, and you, as the owner. You can come back to this window from the branch's "Staff of this branch" button.</p>
                 @if (summary().length) {
-                  <ul class="rounded-lg bg-ink/5 px-3 py-2 text-sm" data-testid="bp-summary">@for (line of summary(); track $index) { <li>{{ line }}</li> }</ul>
+                  <ul class="rounded-lg bg-ink/5 px-3 py-2 text-sm" data-testid="bp-summary">@for (line of summary(); track $index) { <li data-testid="bp-summary-line">{{ line }}</li> }</ul>
                 }
                 <div class="grid gap-2 sm:grid-cols-2">
                   <button type="button" class="btn-outline touch-target text-left" data-testid="bp-existing" (click)="goExisting()"><span class="block font-semibold">Add people who already work here</span><span class="block text-xs font-normal text-ink/70">Choose from your staff.</span></button>
@@ -256,11 +256,13 @@ export class BranchPeopleComponent {
     if (Object.keys(problems).length > 0) return;
     this.busy.set(true);
     try {
-      const made = await firstValueFrom(this.staffApi.create({
+      const said = await firstValueFrom(this.staffApi.create({
         displayName: v.name.trim(), email: v.invite ? v.email.trim() || null : null, roleIds: v.roleIds, hasAllBranches: false, branchIds: [id],
         pin: v.invite ? null : v.pin || null, sendInvitation: v.invite
       }));
-      this.summary.update((s) => [...s, `Created: ${made.staff.displayName} (staff code ${made.staff.staffCode}).`]);
+      const made = said.result;
+      // When an invitation was asked for, the server's own sentence says whether the e-mail went out, is waiting for another try or could not be sent: it stays in the list until the window closes.
+      this.summary.update((s) => [...s, `Created: ${made.staff.displayName} (staff code ${made.staff.staffCode}).`, ...(v.invite ? [said.message || 'The invitation was asked for. The Messages screen shows whether the e-mail went out.'] : [])]);
       this.toast.success(`${made.staff.displayName} added (staff code ${made.staff.staffCode}).`);
       this.data.set(await firstValueFrom(this.staffApi.branchStaff(id)));
       this.changed.emit();

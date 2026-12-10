@@ -36,7 +36,11 @@ export const PLATFORM_PERMISSIONS = {
   USERS_MANAGE: 'platform.users.manage',
   BILLING_MANAGE: 'platform.billing.manage',
   OPERATORS_MANAGE: 'platform.operators.manage',
-  STATUS_MANAGE: 'platform.status.manage'
+  STATUS_MANAGE: 'platform.status.manage',
+  /** The e-mail providers (masked), their health, ZestPoint's own mail queue and what gave up. Administrators only. */
+  EMAIL_VIEW: 'platform.email.view',
+  /** Add, edit, test, switch, disable and delete providers; re-seal; resend, cancel, requeue and dismiss. Administrators only. */
+  EMAIL_MANAGE: 'platform.email.manage'
 } as const;
 
 export interface CreateTicketRequest { subject: string; category: TicketCategory; priority: TicketPriority; body: string; idempotencyKey?: string | null }

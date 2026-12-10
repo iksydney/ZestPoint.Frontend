@@ -49,9 +49,12 @@ export function unwrap<T>() {
     );
 }
 
-/** The result and the server's own sentence together, for a call whose answer says something the screen must show ("That entry was already posted."). */
+/** What an answer came to and the server's own sentence about it, for a call whose answer says something the screen must show ("That entry was already posted."). */
+export interface Said<T> { readonly result: T; readonly message: string | null }
+
+/** The result and the server's own sentence together. */
 export function unwrapWithMessage<T>() {
-  return (source: Observable<ApiEnvelope<T>>): Observable<{ readonly result: T; readonly message: string | null }> =>
+  return (source: Observable<ApiEnvelope<T>>): Observable<Said<T>> =>
     source.pipe(
       map((envelope) => ({ result: envelope.result, message: envelope.message })),
       catchError((err: unknown) => throwError(() => toApiError(err)))

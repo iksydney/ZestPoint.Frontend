@@ -34,7 +34,12 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
                 <p class="text-xs text-ink/60"><span class="font-medium text-ink">{{ m.authorName }}</span>
                   @if (m.isInternal) { <span class="ml-1 font-semibold text-warning">Internal note: the company cannot see this</span> }
                   &middot; {{ m.createdAtUtc | date: 'medium' }}
-                  @if (m.emailStatus) { <span class="ml-1" data-testid="msg-email">&middot; {{ m.emailStatus }}</span> }</p>
+                  @if (m.emailStatus) {
+                    <span class="ml-1" data-testid="msg-email" [attr.data-state]="mailState(m.emailStatus)">&middot; <span [class]="mailTone(m.emailStatus)">{{ m.emailStatus }}</span>
+                      @if (mailState(m.emailStatus) === 'queued') { <button type="button" class="btn-ghost min-h-[2.75rem] px-2 text-xs underline" data-testid="msg-email-refresh" (click)="refreshMail()">Check again</button> }
+                      @if (mailState(m.emailStatus) !== 'sent' && platform.can(perms.EMAIL_VIEW)) { <a routerLink="/platform/email" class="ml-1 underline" data-testid="msg-email-link">E-mail screen</a> }
+                    </span>
+                  }</p>
                 <p class="mt-1 whitespace-pre-wrap text-sm">{{ m.body }}</p>
               </li>
             }
@@ -101,7 +106,8 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 export class PlatformTicketComponent implements OnInit {
   private readonly api = inject(PlatformSupportApi);
   private readonly route = inject(ActivatedRoute);
-  private readonly platform = inject(PlatformAuthService);
+  protected readonly platform = inject(PlatformAuthService);
+  protected readonly perms = PLATFORM_PERMISSIONS;
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
 
@@ -130,6 +136,12 @@ export class PlatformTicketComponent implements OnInit {
     try { this.assignees.set(await firstValueFrom(this.api.assignees())); } catch (err) { this.error.set(toApiError(err).message); }
     await this.load();
   }
+
+  /** What became of the e-mail copy of a message, from the words the server puts beside it (it works them out from its mail queue: "Sent", "Queued: ...", "Not sent: ...", "Failed: ...", "Cancelled: ..."). */
+  protected mailState(text: string): 'sent' | 'queued' | 'not-sent' { return /^(Sent|Alert sent)/.test(text) ? 'sent' : /^(Queued|Alert queued)/.test(text) ? 'queued' : 'not-sent'; }
+  protected mailTone(text: string): string { const s = this.mailState(text); return s === 'sent' ? 'font-medium text-success' : s === 'queued' ? 'font-medium text-warning' : 'font-medium text-danger'; }
+  /** A reply that was waiting may have gone since the page was read. */
+  protected async refreshMail(): Promise<void> { await this.load(); }
 
   protected label(s: TicketStatus): string { return STATUS_LABEL[s]; }
   protected categoryLabel(c: keyof typeof CATEGORY_LABEL): string { return CATEGORY_LABEL[c]; }
