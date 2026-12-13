@@ -12,11 +12,22 @@ import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-sele
 
 /** What each kind of activity starts with. The server matches the start of the action's name. */
 const AREAS: readonly [string, string][] = [
-  ['', 'Everything'], ['auth.', 'Sign-ins and sessions'], ['pos.order', 'Bills'], ['pos.line', 'Bill items'], ['pos.payment', 'Payments'], ['pos.void', 'Voids'], ['pos.refund', 'Refunds'], ['pos.discount', 'Discounts'],
+  ['', 'Everything'], ['auth.', 'Sign-ins and sessions'], ['pos.order', 'Bills'], ['pos.line', 'Bill items'], ['pos.payment', 'Payments'], ['pos.void', 'Voids'], ['pos.refund', 'Refunds'], ['pos.discount', 'Discounts'], ['pos.shift', 'Shifts and cash'],
   ['pos.tips', 'Tips paid out or donated'], ['pos.receipt', 'Receipts'], ['pos.layby', 'Laybys'], ['pos.', 'Everything at the till'], ['inventory.', 'Stock'], ['purchasing.', 'Purchasing'],
   ['product.', 'Products'], ['recipe.', 'Recipes'], ['ledger.', 'Ledger'], ['customer', 'Customers'], ['staff.', 'Staff'], ['role.', 'Roles'], ['settings.', 'Settings'], ['branding.', 'Branding'],
   ['company.', 'Company'], ['branch.', 'Branches'], ['sync.operation.discarded', 'Changes discarded on a phone'], ['demo.', 'Demonstration data']
 ];
+
+/** Plain words for the actions that were added with the controls of 2026-12 (a payment with no shift, the cash-out limit, a discount or cash out a supervisor was asked to approve, favourites) and for a phone's discard record. The code stays beside them. */
+const ACTION_WORDS: Readonly<Record<string, string>> = {
+  'pos.payment.taken_without_shift': 'A payment was taken with no shift open',
+  'pos.shift.cash_out_unauthorised': 'A cash out above the limit was recorded with nobody\'s approval',
+  'pos.discount.authorisation_refused': 'A supervisor\'s approval of a discount was refused',
+  'pos.shift.cash_out_authorisation_refused': 'A supervisor\'s approval of a cash out was refused',
+  'settings.favourite_items.changed': 'Use of favourite items was switched on or off',
+  'settings.cash_out_limit.changed': 'The cash-out limit was changed',
+  'sync.operation.discarded': 'A phone threw away changes it could not send'
+};
 
 /**
  * The activity log: who did what and when (append-only on the server). Filters for an audit: the kind of activity, the person, a date
@@ -51,7 +62,7 @@ const AREAS: readonly [string, string][] = [
         <tbody>
           @for (a of items(); track a.id) {
             <tr><td class="whitespace-nowrap text-xs">{{ a.occurredAtUtc | date: 'medium' }}</td><td>{{ a.actorName ?? 'System' }}</td>
-              <td class="font-mono text-xs">{{ a.action }}</td><td class="text-xs">{{ a.entityType }}</td>
+              <td class="text-xs">@if (words(a.action); as w) { <span class="block font-sans text-sm font-semibold" data-testid="audit-words">{{ w }}</span> }<span class="font-mono">{{ a.action }}</span></td><td class="text-xs">{{ a.entityType }}</td>
               <td class="max-w-md text-xs text-ink/80">
                 <button type="button" class="block w-full text-left" [class.truncate]="opened() !== a.id" [attr.aria-expanded]="opened() === a.id" [title]="opened() === a.id ? 'Show less' : 'Show all of it'" (click)="opened.set(opened() === a.id ? null : a.id)">{{ a.detailsJson ?? '' }}</button>
               </td></tr>
@@ -75,6 +86,7 @@ export class AuditLogComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly areas = AREAS;
+  protected readonly words = (action: string): string | null => ACTION_WORDS[action] ?? null;
   protected readonly pageSize = 25;
   protected readonly action = signal('');
   protected readonly actor = signal('');

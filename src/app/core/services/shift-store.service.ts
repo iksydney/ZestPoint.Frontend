@@ -1,8 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { CashMovementRequest, CloseShiftRequest, OpenShiftRequest, ShiftDto } from '../models/nav-ops.model';
+import { CashMovementRequest, CashOutAuthorizer, CloseShiftRequest, OpenShiftRequest, ShiftDto } from '../models/nav-ops.model';
 import { sum2 } from '../offline/order-calc';
-import { toApiError } from './api.util';
+import { ApiError, toApiError } from './api.util';
 import { AuthService } from './auth.service';
 import { BranchContextService } from './branch-context.service';
 import { ShiftApi } from './nav-ops.services';
@@ -119,19 +119,27 @@ export class ShiftStore {
     return local;
   }
 
-  async addMovement(shift: ShiftDto, req: CashMovementRequest): Promise<ShiftDto> {
+  /**
+   * Adds or removes cash. `authorizer` is a supervisor's details typed for a cash out above the company's limit: they go to the server with the movement and nowhere else. They are checked at that
+   * moment, so a movement that carries them is never queued: with no connection, or while earlier shift changes are still waiting to send, it is refused with a sentence that says so, and the
+   * details are thrown away with it. A movement with none is queued as before, and the server then records one above the limit and tells a manager.
+   */
+  async addMovement(shift: ShiftDto, req: CashMovementRequest, authorizer?: CashOutAuthorizer | null): Promise<ShiftDto> {
     const k = this.key();
     const generation = this.scope.generation;
-    if (!this._waiting() && !(await this.pendingShiftOps())) {
+    const mustBeChecked = (): ApiError => new ApiError("A supervisor's details can only be checked with a connection, and nothing is waiting to be sent from this device. Try again when the till is online.", 0, 'offline', {});
+    const waiting = this._waiting() || (await this.pendingShiftOps());
+    if (!waiting) {
       try {
-        const s = await firstValueFrom(this.api.cashMovement(shift.id, req));
+        const s = await firstValueFrom(this.api.cashMovement(shift.id, authorizer ? { ...req, authorizer } : req));
         if (this.scope.isCurrent(generation)) this._current.set(s);
         await this.save(s, k);
         return s;
       } catch (err) {
         if (toApiError(err).status !== 0) throw err;
+        if (authorizer) throw mustBeChecked();
       }
-    }
+    } else if (authorizer) throw mustBeChecked();
     const now = new Date().toISOString();
     const isIn = req.kind === 'CashIn';
     const cash = { ...shift.cash, cashIn: sum2(shift.cash.cashIn, isIn ? req.amount : 0), cashOut: sum2(shift.cash.cashOut, isIn ? 0 : req.amount) };

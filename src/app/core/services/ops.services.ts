@@ -135,6 +135,15 @@ export class OrdersApi {
     return this.http.post<ApiEnvelope<RefundSlipDto>>(`/api/v1/orders/${id}/refunds/${refundId}/slip/switch-off-link`, {}).pipe(unwrap());
   }
 
+  /**
+   * A discount on the whole bill (a percent or an amount, one of them) with its reason, by the route that can carry an authoriser: above the company's limit a person who does not hold the
+   * approve right sends a supervisor's staff code and PIN, or an administrator's email and password, typed for this discount. The server checks them (400 wrong, 403 not allowed, 423 locked) and
+   * names them in the audit entry. A discount that is queued (the till working offline) never carries one.
+   */
+  setDiscount(id: string, body: { percent?: number; amount?: number; reason: string; authorizer?: VoidAuthorizer | null }): Observable<OrderDto> {
+    return this.http.put<ApiEnvelope<OrderDto>>(`/api/v1/orders/${id}/discount`, body).pipe(unwrap());
+  }
+
   updateLine(id: string, lineId: string, quantity: number): Observable<OrderDto> {
     return this.http.put<ApiEnvelope<OrderDto>>(`/api/v1/orders/${id}/lines/${lineId}`, { quantity }).pipe(unwrap());
   }

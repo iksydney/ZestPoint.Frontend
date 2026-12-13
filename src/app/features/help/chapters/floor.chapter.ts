@@ -8,7 +8,7 @@ export const CASHIER: Chapter = {
   roles: ['cashier'],
   sections: [
     section('cashier-role', 'What a cashier can do', [
-      p('The ready-made **Cashier** role takes orders and payments, starts and closes their own shift, sees their own sales, and can put a bill on layby. It cannot give discounts, approve voids or refund. For a discount or a void a supervisor or manager types their code and PIN on your till; a refund needs a manager who may refund (by default the General Manager, the Company Administrator or the owner, not the Supervisor). You can do the same work on the website\'s till or on the phone app.'),
+      p('The ready-made **Cashier** role takes orders and payments, starts and closes their own shift, sees their own sales, and can put a bill on layby. It cannot give discounts, approve voids or refund. For a void a supervisor or manager types their code and PIN on your till; a refund needs a manager who may refund (by default the General Manager, the Company Administrator or the owner, not the Supervisor). You can do the same work on the website\'s till or on the phone app.'),
       table(['You need this right', 'To'], [
         ['Open the POS, create and change orders', 'Open bills, add and change items, send'],
         ['Take payments and close tabs', 'Take payment'],
@@ -48,6 +48,16 @@ export const CASHIER: Chapter = {
       tip('On the phone, **Split evenly** on the pay screen lets you choose how many people share what is left. The phone shows each share (the server works them out; the first shares carry the odd cents). Pick a share to put its amount in the payment box, take it, then do the next. It needs a signal.'),
       p('A customer can also pay part of a bill with **loyalty points** (if your company has given a point a value) or a **gift card**. See the sections below.'),
       shot('pos-till', 'The till: open bills on the left, products in the middle, the bill on the right.', 'The Point of Sale screen with the list of open bills on the left, the product grid in the middle, and the current bill on the right with its lines, total, and Pay button.')
+    ]),
+    section('cashier-discount', 'Giving a discount', [
+      p('The **Discount** button is on the bill for a person whose role may give discounts. Type a percent, or an amount, and a reason (the reason is always needed), and press **Apply**. The Settings of the company may name a limit, **Discount needing manager approval above (%)**, and the window says it: "Discounts above 10% need a manager\'s approval".'),
+      list(
+        '**Within the limit,** or when your role may approve voids (a supervisor, for example), nobody else is asked. If your role may approve, the window says so and the discount is recorded with your name.',
+        '**Above the limit, when your role may not approve,** the window shows a box: a supervisor types their own staff code and PIN, or an administrator their e-mail and password, for this one discount, and it is recorded with their name. What they type is sent to the server and kept nowhere, and it is wiped after a try that was refused. Five wrong tries lock that PIN, for a void too.',
+        '**Without a connection,** a discount above the limit cannot be given, because a supervisor\'s details can only be checked online. The window says so; give a smaller discount or wait for the signal. A discount within the limit is still kept on the device and sent later.'
+      ),
+      p('The percent is worked out on the lines that can be discounted. A discount of exactly the limit is within it.'),
+      p('If your company has switched on **Use favourite items**, the items marked Favourite come first in the list of items on the till.')
     ]),
     section('cashier-pay-waits', 'When Pay is greyed out', [
       p('The reason is written under the button. These are the ones you will meet:'),
@@ -141,10 +151,11 @@ export const CASHIER: Chapter = {
     section('cashier-end', 'Ending your shift', [
       steps(
         'Open **Sell**, **Start / End of Day**.',
-        'Record cash as it moves during the day: choose **Add cash** or **Remove cash**, type the amount and a reason, and press the add button. You cannot remove more than the drawer should hold.',
+        'Record cash as it moves during the day: choose **Add cash** or **Remove cash**, type the amount and a reason, and press the add button. You cannot remove more than the drawer should hold. If your company has set a limit for cash out and you take out more than it, a supervisor types their own staff code and PIN (or an administrator their e-mail and password) in the box that appears. Cash put in, and a cash out up to the limit, are never asked about.',
         'At the end press **End shift** and count the drawer. Type the count.',
         'ZestPoint works out what it should hold: the float, plus cash sales, less cash refunds, plus cash in, less cash out. If your count matches, you are done. If it is off by more than the company\'s limit, the shift goes to a supervisor to review.'
       ),
+      p('Without a connection (or while earlier changes of this till are still waiting to be sent), a supervisor\'s details cannot be checked, so a cash out above the limit is kept on the device with the other cash movements, because the money has already left the drawer. The window warns you. When the connection returns it is recorded as a cash out that **nobody approved**, and the managers are told.'),
       tip('After six hours a box on whatever screen you are on asks you to end the shift or say **Still working**, and asks again every hour. **End my shift now** takes you to **Start / End of Day**. Your answer is recorded when there is a signal.')
     ]),
     section('cashier-wrong', 'When something looks wrong', [

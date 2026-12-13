@@ -47,6 +47,10 @@ export interface CompanySettingsDto {
   requireOpenShiftToRefundCash?: boolean;
   /** Branch managers may set their own branch's prices and what it sells. Off: only head office does. */
   branchManagersMaySetPrices?: boolean;
+  /** The till lists the items marked Favourite first, and the stock card shows the Favourite box. Off unless the company switches it on. Optional in a save: left out keeps it. */
+  useFavouriteItems?: boolean;
+  /** Cash taken out of a drawer for MORE than this needs a supervisor's approval at the till (the amount in the company's currency). Null: no limit, as every company starts. Optional in a save: left out or null keeps it. */
+  cashOutSupervisorLimit?: number | null;
   /** What one loyalty point is worth when spent as money off a bill. 0: points cannot be spent. */
   pointValue?: number;
   /** The least that can be spent at once, in points, and the most of a bill (percent) that points may pay for. */
@@ -75,7 +79,8 @@ export interface CompanySettingsDto {
   rowVersion: string;
 }
 
-export type UpdateCompanySettingsRequest = Omit<CompanySettingsDto, 'currencyCode' | 'paymentProvider' | 'paymentProviderIsDemo' | 'barManMethodAvailable' | 'defaultTax'>;
+/** What a save sends. `clearCashOutSupervisorLimit` takes the cash-out limit away (a number or null in `cashOutSupervisorLimit` only keeps or sets it); with a limit in the same save the server refuses. */
+export type UpdateCompanySettingsRequest = Omit<CompanySettingsDto, 'currencyCode' | 'paymentProvider' | 'paymentProviderIsDemo' | 'barManMethodAvailable' | 'defaultTax'> & { clearCashOutSupervisorLimit?: boolean };
 
 // ---- Catalogue --------------------------------------------------------------------------------
 

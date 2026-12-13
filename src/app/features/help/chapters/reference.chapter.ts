@@ -35,7 +35,7 @@ export const NOT_YET: Chapter = {
         '**No web store.** An item can be marked as listed on a web store, but there is no web store.',
         '**Card, transfer, loyalty points and gift cards** need a connection. They cannot be used offline.',
         '**A refund gives money back and nothing else.** It needs a connection (nothing is queued). It does not put the goods back in stock (add them back on **Stock Qty Adjustments**), and the receipt is not changed and lists no refund (the customer\'s paper for a refund is its slip, which ZestPoint makes for every refund and for the money given back when a layby is cancelled, one slip for each payment that went back; a refund made before slips existed has its slip made when it is asked for, with **Make its slip** in the bill\'s refund window, or on the cancelled layby\'s row on **Laybys**). A bill that sold a gift card cannot be refunded here. Unless **Cash refunds need an open shift** is ticked in **Settings**, a cash refund made while no shift is running is counted in no drawer.',
-        '**ZestPoint insists on a shift only for a payment.** The Point of Sale asks everyone who sells or takes orders to start a shift, on the screen. ZestPoint itself still accepts a bill or an order with no shift behind it. The one thing it refuses is a payment taken by a person with no shift running, and only while **Staff must start a shift before taking payments** is ticked in **Settings** (it is ticked for every company).',
+        '**ZestPoint insists on a shift only for a payment.** The Point of Sale asks everyone who sells or takes orders to start a shift, on the screen. ZestPoint itself still accepts a bill or an order with no shift behind it. The one thing it refuses is a payment taken by a person with no shift running, and only while **Staff must start a shift before taking payments** is ticked in **Settings** (it is ticked for every company). A payment taken without a connection is the exception: if it arrives and the person had no shift, ZestPoint keeps it, leaves it out of every drawer count and tells the owner and the managers of the branch with a notice and a Loss Prevention alert.',
         '**Hotel room charging and an enterprise interface** are marked "coming soon" in the plans and do nothing yet.'
       )
     ]),
@@ -167,7 +167,7 @@ export const FAQ: Chapter = {
   roles: 'all',
   sections: [
     section('faq-prices', 'Can I change a price at the till?', [
-      p('No. Nobody can. The price is the one on the item\'s stock card. To change it, change the stock card (or **Prices and Menus**, for a branch, or type the new price on **Kitchen**, **Food Cost**, for a dish). A discount is given with the discount button, within the limit, by someone who may.')
+      p('No. Nobody can. The price is the one on the item\'s stock card. To change it, change the stock card (or **Prices and Menus**, for a branch, or type the new price on **Kitchen**, **Food Cost**, for a dish). A discount is given with the discount button, by someone who may. Above the company\'s limit it needs a supervisor, who types their own details in the Discount window.')
     ]),
     section('faq-tax', 'How do I charge a different tax on one item?', [
       p('Add the rate on **Admin**, **Set-up**, **Tax Rates**, then open the item\'s stock card and choose it in **Tax rate**. For an item whose price already includes its tax, say yes under **Prices include tax**.'),

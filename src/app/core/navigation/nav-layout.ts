@@ -95,8 +95,8 @@ export const menuLabel = (n: NavDefinition): string => MENU_LABELS[n.key] ?? n.l
 export const NAV_HELP: Readonly<Record<string, string>> = {
   'dashboard': 'Today at a glance, and shortcuts to what you use most.',
 
-  'pos': 'The till: asks you to start your shift when you open it, then open a bill, add items, take payment and print the receipt.',
-  'pos.day': 'Start your shift with a float, record cash in and out, and count the drawer when you finish. The till asks you to start one when you open it.',
+  'pos': 'The till: asks you to start your shift when you open it, then open a bill, add items, take payment and print the receipt. A discount above the company\'s limit needs a supervisor.',
+  'pos.day': 'Start your shift with a float, record cash in and out (a cash out above the company\'s limit needs a supervisor), and count the drawer when you finish. The till asks you to start one when you open it.',
   'pos.sales': 'Your own sales: the bills you served or took payment on, with their receipts to show or send and, for whoever takes payments, a refund of a payment and the slip of each refund. A bill refunded in full stays here, marked Refunded.',
   'pos.bar': 'The tickets of the stations shown on Bar Orders, usually the bar, for the bar to take, make and hand over.',
   'pos.kitchen': 'The tickets of the stations shown on the Kitchen Display, on a wall screen: tick items off, bump them when ready, call one back if it was a mistake.',
@@ -113,7 +113,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'pos.report.voids': 'Every voided item: what, why, who asked and who authorised it.',
   'pos.tips': 'Tips collected per staff member; record what is paid to them or donated.',
   'pos.report.tips': 'Tips per staff member and per bill, and every payout or donation.',
-  'pos.report.payments': 'Every payment taken, filtered by date, staff, method, amount and more.',
+  'pos.report.payments': 'Every payment taken, filtered by date, staff, method, amount and more, including card and transfer payments typed in with no signal.',
 
   'customers': 'Customer records, found by phone or name, with their loyalty points.',
   'pos.laybys': 'Goods customers are paying off: take a payment or cancel a layby. A cancel that gives money back shows a refund slip for each payment that went back, and a cancelled layby\'s row has Refund slips to open them again (for people who may refund).',
@@ -194,7 +194,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'pos.stations': 'The bar, the kitchen and other places orders are prepared: which items go where, which screen shows each one\'s tickets (Bar Orders or the Kitchen Display), and whether payment and stock wait for them. Who works at each is set on their role.',
   'pos.taxrates': 'The tax rates you charge: each with the percentage now and any change set for a date, the branches that have a percentage of their own, the ledger account its tax is kept in, and which rate is protected. Each item takes one on its stock card.',
   'pos.printers': 'The printers your phones print to: receipts, refund slips and gift card slips, shift reports, labels, and kitchen and bar tickets for the stations you choose, for each branch or all of them.',
-  'operations': 'The default tax rate, payments, shifts (and whether cash refunds need one), layby rules and other settings for how you trade.',
+  'operations': 'The default tax rate, payments, favourite items, the cash-out limit, shifts (and whether cash refunds need one), layby rules and other settings for how you trade.',
   'dailysummary': 'Whether the daily summary is sent, at what time, and to whom: staff or anyone with an e-mail address or a number, for every branch or one.',
   'messages': 'What the system has sent to your people in the app, by e-mail, SMS or WhatsApp, whether it arrived, and what is left of the paid messages.',
   'branding': 'Your name, logo and colours, on screen and on receipts.',

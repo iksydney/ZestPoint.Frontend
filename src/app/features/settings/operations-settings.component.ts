@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CompanySettingsDto } from '../../core/models/ops.model';
+import { CompanySettingsDto, UpdateCompanySettingsRequest } from '../../core/models/ops.model';
 import { TaxRateDto } from '../../core/models/tax.model';
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { toApiError } from '../../core/services/api.util';
@@ -11,6 +11,7 @@ import { OperationSettingsApi } from '../../core/services/ops.services';
 import { TaxRatesApi } from '../../core/services/tax-rates.service';
 import { percentText } from '../../core/tax-rates';
 import { ConfirmService, ToastService } from '../../shared/ui/feedback';
+import { parseLimit } from '../../core/cash-out-limit';
 
 /** The default tax rate, discount approval, payment methods, pour-variance thresholds and demonstration data. The rates themselves are on the Tax Rates screen. */
 @Component({
@@ -49,6 +50,29 @@ import { ConfirmService, ToastService } from '../../shared/ui/feedback';
             <label class="flex items-center gap-2"><input type="checkbox" [checked]="v.allowTransferPayments" (change)="patch({ allowTransferPayments: !v.allowTransferPayments })" /> Bank transfer</label></div>
           @if (v.paymentProviderIsDemo) { <p class="sys-alert sys-alert-warning" role="status" data-testid="provider-note">Card and transfer payments use a <strong>development stub</strong>: no real money moves. A real payment provider must be connected before taking real card payments.</p> }
           @else { <p class="text-sm">Payment provider: {{ v.paymentProvider }}</p> }
+        </section>
+
+        <section class="app-card space-y-2" data-testid="favourites-section"><h2 class="font-semibold">Favourite items</h2>
+          <label class="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="use-favourites" [checked]="!!v.useFavouriteItems" (change)="patch({ useFavouriteItems: !v.useFavouriteItems })" />
+            <span>Use favourite items: the till lists the items marked Favourite first, and the stock card shows the Favourite box.</span></label>
+          <p class="text-xs text-ink/70">Switched off, nothing changes: no Favourite box on the stock card and the till lists items as it always has. Switched on, mark an item on its stock card (Details tab) and it comes first in the till's list. Marks already made are kept when it is off. Every change of this switch is on the activity log.</p>
+        </section>
+
+        <section class="app-card space-y-3" data-testid="cashout-section"><h2 class="font-semibold">Cash taken out of a drawer</h2>
+          <p class="text-sm text-ink/80">Cash is taken out of a drawer on Start / End of Day (Remove cash). Say the amount above which a supervisor must approve it: they type their own staff code and PIN, or an administrator their e-mail and password, for that cash out. A person who may approve it, such as the owner, is never asked.</p>
+          <div class="max-w-xs"><label class="app-label" for="s-co">A supervisor must approve more than ({{ v.currencyCode }})</label>
+            <input id="s-co" type="text" inputmode="decimal" autocomplete="off" class="app-input" data-testid="cashout-limit" placeholder="No limit" [ngModel]="limitText()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="limitText.set($event)" />
+            <p class="mt-1 text-xs text-ink/70" data-testid="cashout-limit-help">Empty means no limit, as every company starts. Exactly the limit needs nobody; 0 asks for every cash out. Cash put in is never asked about. Whole amounts or two decimals, up to 100,000,000.</p>
+            @if (limitProblem(); as problem) { <p class="app-error" role="alert" data-testid="cashout-limit-error">{{ problem }}</p> }
+            @else if (fe()['cashOutSupervisorLimit']) { <p class="app-error" role="alert" data-testid="cashout-limit-error">{{ fe()['cashOutSupervisorLimit'] }}</p> }
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            @if (v.cashOutSupervisorLimit !== null && v.cashOutSupervisorLimit !== undefined) {
+              <span data-testid="cashout-limit-now">Now: more than {{ v.cashOutSupervisorLimit }} {{ v.currencyCode }} needs a supervisor.</span>
+              <button type="button" class="btn-outline touch-target" data-testid="cashout-limit-clear" [disabled]="limitText().trim() === ''" (click)="limitText.set('')">Take the limit away</button>
+            } @else { <span data-testid="cashout-limit-now">Now: no limit.</span> }
+            @if (limitWillClear()) { <span class="text-ink/80" role="status" data-testid="cashout-limit-pending">The limit will be taken away when you save.</span> }
+          </div>
         </section>
 
         @if (v) { <!-- offered to every kind of business since 2026-11-14 -->
@@ -130,7 +154,7 @@ import { ConfirmService, ToastService } from '../../shared/ui/feedback';
           </div>
           @if (fe()['varianceWarnPercent']) { <p class="app-error" role="alert" data-testid="var-error">{{ fe()['varianceWarnPercent'] }}</p> }</section>
 
-        <div class="flex items-center gap-3"><button type="submit" class="btn-primary" data-testid="settings-save" [disabled]="saving()">Save settings</button><span class="text-sm text-ink/70" role="status" data-testid="settings-msg">{{ msg() }}</span></div>
+        <div class="flex items-center gap-3"><button type="submit" class="btn-primary" data-testid="settings-save" [disabled]="saving() || !!limitProblem()">Save settings</button><span class="text-sm text-ink/70" role="status" data-testid="settings-msg">{{ msg() }}</span></div>
       </form>
 
       <section class="app-card mt-8 space-y-2"><h2 class="font-semibold">Demonstration data</h2>
@@ -150,6 +174,12 @@ export class OperationsSettingsComponent implements OnInit {
   protected readonly error = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly msg = signal('');
+  /** What is typed in the cash-out limit box: a number with at most two decimals, or nothing for no limit. Kept as text so a half-typed number is never mistaken for "no limit". */
+  protected readonly limitText = signal('');
+  private readonly limitParsed = computed(() => parseLimit(this.limitText()));
+  protected readonly limitProblem = computed(() => { const p = this.limitParsed(); return p.kind === 'bad' ? p.message : null; });
+  /** The box was emptied while the company has a limit: saving takes it away (the server is asked to, in so many words). */
+  protected readonly limitWillClear = computed(() => this.limitParsed().kind === 'none' && this.s()?.cashOutSupervisorLimit != null);
   protected readonly demoMsg = signal('');
   protected readonly fe = signal<Readonly<Record<string, string>>>({});
   private readonly taxApi = inject(TaxRatesApi);
@@ -167,7 +197,7 @@ export class OperationsSettingsComponent implements OnInit {
   protected readonly defaultRate = computed(() => this.rates().find((r) => r.id === this.defaultId()) ?? null);
 
   async ngOnInit(): Promise<void> {
-    try { this.s.set(await firstValueFrom(this.api.get())); } catch (err) { this.error.set(toApiError(err).message); }
+    try { this.take(await firstValueFrom(this.api.get())); } catch (err) { this.error.set(toApiError(err).message); }
     void this.readRates();
   }
 
@@ -177,15 +207,26 @@ export class OperationsSettingsComponent implements OnInit {
 
   protected patch(p: Partial<CompanySettingsDto>): void { this.s.update((v) => (v ? { ...v, ...p } : v)); }
 
+  /** Takes the settings the server sent and shows its cash-out limit in the box. */
+  private take(settings: CompanySettingsDto): void {
+    this.s.set(settings);
+    this.limitText.set(settings.cashOutSupervisorLimit === null || settings.cashOutSupervisorLimit === undefined ? '' : String(settings.cashOutSupervisorLimit));
+  }
+
   protected async save(): Promise<void> {
     const v = this.s();
     if (!v) return;
+    const limit = this.limitParsed();
+    if (limit.kind === 'bad') { this.msg.set(limit.message); return; }
+    // The cash-out limit goes as a number to set it, as a request to take it away when the box was emptied (a number or null alone only keeps or sets it), and not at all when there was none and there is none.
+    const { cashOutSupervisorLimit: had, ...rest } = v;
+    const body: UpdateCompanySettingsRequest = { ...rest, ...(limit.kind === 'ok' ? { cashOutSupervisorLimit: limit.value } : had !== null && had !== undefined ? { clearCashOutSupervisorLimit: true } : {}) };
     this.saving.set(true);
     this.fe.set({});
     this.msg.set('');
     try {
-      const saved = await firstValueFrom(this.api.update(v));
-      this.s.set(saved);
+      const saved = await firstValueFrom(this.api.update(body));
+      this.take(saved);
       void this.readRates();
       this.bar.setEnabled(saved.barManMethodEnabled); // this device follows the switch at once; others pick it up when they next open the app
       this.msg.set('Saved.');

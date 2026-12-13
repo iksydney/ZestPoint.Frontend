@@ -99,8 +99,8 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
               <label class="flex min-h-9 items-center gap-2" title="Stored on the item. The till does not read a scale for sales yet."><input type="checkbox" data-testid="item-use-scale" [checked]="!!f().useScale" (change)="patch({ useScale: !f().useScale })" /> Use scale <span class="text-xs text-ink/60">(stored)</span></label>
               <label class="flex min-h-9 items-center gap-2" title="Stored on the item. Receipts list every item today."><input type="checkbox" data-testid="item-print-invoice" [checked]="!!f().printOnInvoice" (change)="patch({ printOnInvoice: !f().printOnInvoice })" /> Print on invoice <span class="text-xs text-ink/60">(stored)</span></label>
               <label class="flex min-h-9 items-center gap-2"><input type="checkbox" data-testid="item-block-discount" [checked]="!!f().blockDiscount" (change)="patch({ blockDiscount: !f().blockDiscount })" /> Block discount</label>
-              @if (menuItemEditable()) {
-                <label class="flex min-h-9 items-center gap-2" title="Stored on the item as the Catalogue kept it. The till and the phone do not list favourites first yet."><input type="checkbox" data-testid="item-favorite" [checked]="!!f().isFavorite" (change)="patch({ isFavorite: !f().isFavorite })" /> Favourite <span class="text-xs text-ink/60">(stored)</span></label>
+              @if (menuItemEditable() && useFavourites()) {
+                <label class="flex min-h-9 items-center gap-2" title="The till lists the items marked Favourite first (Settings, Use favourite items)."><input type="checkbox" data-testid="item-favorite" [checked]="!!f().isFavorite" (change)="patch({ isFavorite: !f().isFavorite })" /> Favourite</label>
               }
               @if (fe('tracksSerials')) { <p class="app-error sm:col-span-2" role="alert">{{ fe('tracksSerials') }}</p> }
               @if (fe('blockQtyFractions')) { <p class="app-error sm:col-span-2" role="alert">{{ fe('blockQtyFractions') }}</p> }
@@ -507,6 +507,8 @@ export class StockCardComponent implements OnDestroy {
   /** The company's tax rates (read by anyone signed in) and whether the company's prices include tax, for the Tax rate and Prices include tax boxes. */
   protected readonly rates = signal<readonly TaxRateDto[]>([]);
   private readonly companyIncludesTax = signal<boolean | null>(null);
+  /** The company's switch Use favourite items (Settings): the Favourite box is on the card only while it is on (FND-304). Off until the settings have been read. */
+  protected readonly useFavourites = signal(false);
   protected readonly pct = percentText;
   /** A switched-off rate is not offered for a new choice, but an item that holds one still shows it until it is changed. */
   protected readonly rateChoices = computed(() => this.rates().filter((r) => r.isActive || r.id === this.f().taxRateId));
@@ -657,7 +659,7 @@ export class StockCardComponent implements OnDestroy {
     void firstValueFrom(this.groupApi.list(true)).then((g) => this.groups.set(g)).catch(() => undefined);
     void firstValueFrom(this.inventory.suppliers()).then((s) => this.suppliers.set(s)).catch(() => undefined);
     void firstValueFrom(this.taxApi.list()).then((r) => this.rates.set(r)).catch(() => undefined);
-    void firstValueFrom(this.settingsApi.get()).then((s) => this.companyIncludesTax.set(s.taxInclusive)).catch(() => undefined);
+    void firstValueFrom(this.settingsApi.get()).then((s) => { this.companyIncludesTax.set(s.taxInclusive); this.useFavourites.set(!!s.useFavouriteItems); }).catch(() => undefined);
     void this.branches.load().then(() => this.loadBins());
     // Opening another item (Previous / Next, or a different row) reloads the card.
     effect(() => {

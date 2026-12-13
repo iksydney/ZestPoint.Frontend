@@ -3,18 +3,21 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { CashMovementKind, ShiftDto, ShiftStatus } from '../../core/models/nav-ops.model';
+import type { VoidAuthorizer } from '../../core/models/ops.model';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { sum2 } from '../../core/offline/order-calc';
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { OperationSettingsApi } from '../../core/services/ops.services';
 import { ShiftApi } from '../../core/services/nav-ops.services';
 import { ShiftStore } from '../../core/services/shift-store.service';
 import { SyncAgentService } from '../../core/services/sync-agent.service';
 import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
 import { ConfirmService, DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
+import { VoidAuthoriserComponent } from './void-authoriser.component';
 
 
 /**
@@ -23,7 +26,7 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
  */
 @Component({
     selector: 'zp-day-management',
-    imports: [CurrencyPipe, FormsModule, TenantTimePipe, StatusBadgeComponent, DialogComponent, BranchPickerComponent],
+    imports: [CurrencyPipe, FormsModule, TenantTimePipe, StatusBadgeComponent, DialogComponent, BranchPickerComponent, VoidAuthoriserComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -95,11 +98,27 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
                 } @empty { <li class="text-ink/70">Nothing yet.</li> }
               </ul>
               @if (s.status === 'Open' && !readOnly()) {
-                <form class="grid gap-2 sm:grid-cols-[8rem_1fr_7rem_auto]" (submit)="$event.preventDefault(); addMovement()">
-                  <select class="app-input" aria-label="Type" data-testid="move-kind" [ngModel]="moveKind()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="moveKind.set($event)"><option value="CashIn">Add cash</option><option value="CashOut">Remove cash</option></select>
-                  <input class="app-input" aria-label="Reason" placeholder="Reason (required)" data-testid="move-reason" maxlength="200" [ngModel]="moveReason()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="moveReason.set($event)" />
-                  <input class="app-input" type="number" min="0.01" step="0.01" aria-label="Amount" data-testid="move-amount" [ngModel]="moveAmount()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="moveAmount.set(+$event)" />
-                  <button type="submit" class="btn-outline" data-testid="move-add" [disabled]="saving() || moveReason().trim().length < 3 || moveAmount() <= 0">Add</button>
+                <form class="space-y-2" (submit)="$event.preventDefault(); addMovement()" data-testid="move-form">
+                  <div class="grid gap-2 sm:grid-cols-[8rem_1fr_7rem_auto]">
+                    <select class="app-input" aria-label="Type" data-testid="move-kind" [ngModel]="moveKind()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="moveKind.set($event)"><option value="CashIn">Add cash</option><option value="CashOut">Remove cash</option></select>
+                    <input class="app-input" aria-label="Reason" placeholder="Reason (required)" data-testid="move-reason" maxlength="200" [ngModel]="moveReason()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="moveReason.set($event)" />
+                    <input class="app-input" type="number" min="0.01" step="0.01" aria-label="Amount" data-testid="move-amount" [ngModel]="moveAmount()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="moveAmount.set(+$event)" />
+                    <button type="submit" class="btn-outline" data-testid="move-add" [disabled]="saving() || moveReason().trim().length < 3 || moveAmount() <= 0 || (moveNeedsApprover() && canCheckDetails() && !moveAuthorizer())">Add</button>
+                  </div>
+                  <!-- A cash out above the company's limit, by a person who may not approve it: a supervisor types their own details for this cash out, as for a void (FND-127 item 3). -->
+                  @if (moveNeedsApprover()) {
+                    @if (canCheckDetails()) {
+                      <div data-testid="move-authoriser">
+                        <p class="mb-2 text-sm text-ink/80" data-testid="move-authoriser-note">This cash out is above the limit. @if (cashOutLimit() !== null) { The limit is {{ cashOutLimit() | currency: s.currencyCode }}. } A supervisor or an administrator types their own details for it; it is recorded with their name.</p>
+                        <zp-void-authoriser [clearSecret]="moveAttempts()" (changed)="moveAuthorizer.set($event)" />
+                      </div>
+                    } @else {
+                      <p class="sys-alert sys-alert-warning" role="status" data-testid="move-offline">This cash out is more than the limit, and a supervisor's details can only be checked with a connection, and while nothing else from this device is waiting to be sent. If you record it now it is kept on this device and sent when you are back online, and the server then records that nobody approved it and tells a manager.</p>
+                    }
+                  } @else if (cashOutOverLimit()) {
+                    <p class="text-sm text-ink/80" data-testid="move-holder-note">This cash out is more than the limit. You may approve it yourself, so nobody else has to. It is recorded with your name.</p>
+                  }
+                  @if (moveError()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="move-error">{{ moveError() }}</p> }
                 </form>
               }
             </div>
@@ -198,6 +217,7 @@ export class DayManagementComponent implements OnInit {
   protected readonly sync = inject(SyncAgentService);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
+  private readonly settingsApi = inject(OperationSettingsApi);
 
   protected readonly loading = signal(false);
   protected readonly loaded = signal(false);
@@ -214,6 +234,13 @@ export class DayManagementComponent implements OnInit {
   protected readonly moveKind = signal<CashMovementKind>('CashIn');
   protected readonly moveReason = signal('');
   protected readonly moveAmount = signal(0);
+  protected readonly moveError = signal<string | null>(null);
+  protected readonly moveAuthorizer = signal<VoidAuthorizer | null>(null);
+  protected readonly moveAttempts = signal(0);
+  /** The server answered that this cash out needs an approver (the screen had not worked that out, for example because the limit was changed meanwhile): the approver's box is shown from then on. */
+  protected readonly moveServerAsks = signal(false);
+  /** The company's cash-out limit as it was when this screen opened; null when there is none (or it could not be read: the server decides in any case). */
+  protected readonly cashOutLimit = signal<number | null>(null);
   protected readonly counted = signal<number | null>(null);
   protected readonly notes = signal('');
   protected readonly closeConfirmed = signal(false);
@@ -227,6 +254,16 @@ export class DayManagementComponent implements OnInit {
   protected readonly canOpen = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_DAY_OPEN));
   protected readonly canClose = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_DAY_CLOSE));
   protected readonly canReview = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_DAY_REVIEW));
+  protected readonly canApproveVoid = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_VOID_APPROVE));
+  /** A supervisor's details can be checked only by the server, and a movement that carries them is never queued. */
+  protected readonly canCheckDetails = computed(() => this.sync.online() && !this.store.waitingToSync());
+  /** More than the limit, in whole cents (exactly the limit is not); only a cash out has a limit. */
+  protected readonly cashOutOverLimit = computed(() => {
+    const limit = this.cashOutLimit();
+    return this.moveKind() === 'CashOut' && limit !== null && Math.round(this.moveAmount() * 100) > Math.round(limit * 100);
+  });
+  /** A person who does not hold the approve right and takes more than the limit out needs a supervisor's details for it; one who holds it is never asked. */
+  protected readonly moveNeedsApprover = computed(() => this.moveKind() === 'CashOut' && !this.canApproveVoid() && (this.cashOutOverLimit() || this.moveServerAsks()));
   protected readonly currency = computed(() => this.current()?.currencyCode ?? this.auth.tenant()?.currencyCode ?? '');
   protected readonly variance = computed(() => {
     const s = this.current();
@@ -237,6 +274,11 @@ export class DayManagementComponent implements OnInit {
   ngOnInit(): void {
     void this.branches.load();
     void this.refresh();
+    void this.readLimit();
+  }
+
+  private async readLimit(): Promise<void> {
+    try { this.cashOutLimit.set((await firstValueFrom(this.settingsApi.get())).cashOutSupervisorLimit ?? null); } catch { /* with no limit read the screen asks for nobody: the server still decides */ }
   }
 
   protected tone = (s: ShiftStatus): 'success' | 'warning' | 'danger' | 'primary' => (s === 'Closed' ? 'success' : s === 'PendingReview' ? 'warning' : 'primary');
@@ -271,18 +313,33 @@ export class DayManagementComponent implements OnInit {
     } catch (err) { this.error.set(toApiError(err).message); } finally { this.saving.set(false); }
   }
 
+  /**
+   * A cash out above the limit by a person who may not approve it carries a supervisor's details, which the server checks for this cash out (a refusal keeps them to be typed again, with the server's own
+   * sentence). With no connection they cannot be checked: the movement is then kept on this device without them, and the server records that nobody approved it and tells a manager.
+   */
   protected async addMovement(): Promise<void> {
     const s = this.current();
     if (!s) return;
+    const checked = this.moveNeedsApprover() && this.canCheckDetails();
+    const authorizer = checked ? this.moveAuthorizer() : null;
+    if (checked && !authorizer) return;
     this.saving.set(true);
     this.error.set(null);
+    this.moveError.set(null);
     try {
-      await this.store.addMovement(s, { id: this.moveId, kind: this.moveKind(), amount: this.moveAmount(), reason: this.moveReason().trim() });
+      await this.store.addMovement(s, { id: this.moveId, kind: this.moveKind(), amount: this.moveAmount(), reason: this.moveReason().trim() }, authorizer);
       this.moveId = crypto.randomUUID();
       this.moveReason.set('');
       this.moveAmount.set(0);
+      this.moveServerAsks.set(false);
+      this.moveAuthorizer.set(null);
       this.toast.success('Recorded.');
-    } catch (err) { this.error.set(toApiError(err).message); } finally { this.saving.set(false); }
+    } catch (err) {
+      const e = toApiError(err);
+      this.moveError.set(e.message);
+      if (e.field('authorizer')) this.moveServerAsks.set(true);
+      this.moveAttempts.update((n) => n + 1);
+    } finally { this.saving.set(false); }
   }
 
   protected async close(): Promise<void> {

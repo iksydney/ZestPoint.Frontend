@@ -120,7 +120,7 @@ export const REPORTS = {
     view: { label: 'Show', default: '', options: opts(['', 'Every payment (a staff member served the bill or took the payment)'], ['served', 'Every payment (a staff member served the bill)'], ['took', 'Every payment (a staff member took the payment)'], ['branch', 'Totals branch by branch']) },
     method: { label: 'Method', options: opts(['', 'All methods'], ['Cash', 'Cash'], ['Card', 'Card'], ['Transfer', 'Transfer']) },
     status: { label: 'Status', options: opts(['', 'All'], ['Succeeded', 'Succeeded'], ['Failed', 'Failed'], ['Pending', 'Pending'], ['refunded', 'With a refund']) },
-    flag: { label: 'Only', options: opts(['', 'Everything'], ['tips', 'Payments with a tip'], ['refunded', 'Payments with a refund'], ['reference', 'With a reference'], ['noreference', 'Card or transfer without a reference']) }
+    flag: { label: 'Only', options: opts(['', 'Everything'], ['tips', 'Payments with a tip'], ['refunded', 'Payments with a refund'], ['reference', 'With a reference'], ['noreference', 'Card or transfer without a reference'], ['offline', 'Card or transfer typed in offline (not checked with the terminal)']) }
   },
   /** Tips collected per person, per bill, and what went out of them. */
   tips: {

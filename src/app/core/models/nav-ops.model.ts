@@ -135,7 +135,12 @@ export interface ShiftDto {
 
 /** No till is sent: the server assigns the lowest free "Till N" at the branch and returns it as ShiftDto.terminalId. */
 export interface OpenShiftRequest { id: string; branchId: string; openingFloat: number; openingFloatConfirmed: boolean }
-export interface CashMovementRequest { id: string; kind: CashMovementKind; amount: number; reason: string }
+/**
+ * `authorizer` is for a cash OUT of more than the company's limit by a person who does not hold the approve right: a supervisor's staff code and PIN, or an administrator's email and password, typed
+ * for this cash out. It is sent to the server and kept nowhere (a cash out queued offline never carries it). Mirrors CashMovementRequest in the API.
+ */
+export interface CashMovementRequest { id: string; kind: CashMovementKind; amount: number; reason: string; authorizer?: CashOutAuthorizer | null }
+export interface CashOutAuthorizer { staffCode?: string; pin?: string; email?: string; password?: string }
 export interface CloseShiftRequest { countedCash: number; notes: string | null; confirm: boolean; rowVersion: string | null }
 export interface ReviewShiftRequest { approve: boolean; note: string }
 

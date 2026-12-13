@@ -47,7 +47,7 @@ test.describe('The refund columns on the Daily Sales and Sales Analysis views', 
     await makeItem(page, 'Cable', 2000);
 
     // Two bills of 2,000 and 150 of tax with a tip of 100, each refunded by 1,125: the goods' share is 1,000, with 75 of tax and 50 of tip. Both are paid on the owner's shift: a payment needs the person's own
-    // open shift on every company since backend commit 472547b, so a payment "with no shift recorded" can no longer be made (the terminal view's row for such old payments is not walked).
+    // open shift on every company since backend commit 472547b, so a payment "with no shift recorded" cannot be made online; since backend batch B3b a payment sent from a till's queue with no shift is accepted and flagged, and payment-no-shift-flag.spec.ts walks the terminal view's row for it (the refund columns of that row are not walked).
     await openShift(page);
     const first = await paidBill(page, 'First', [['Cable', 1]], 100);
     const second = await paidBill(page, 'Second', [['Cable', 1]], 100);

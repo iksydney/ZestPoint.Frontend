@@ -439,6 +439,16 @@ export class PosStore {
   }
 
   /**
+   * A discount above the company's limit, given by a person who may not approve it: a supervisor's (or an administrator's) details are typed for this discount and the server checks them.
+   * Never queued: the details are checked at that moment and kept nowhere on the device, so it needs a connection and a bill the server already has (as a void does). A refusal comes back
+   * as the server's own sentence (wrong details, not allowed, locked) and the bill is left as it was.
+   */
+  async setOrderDiscountAuthorised(input: { amount?: number; percent?: number; reason: string }, authorizer: VoidAuthorizer): Promise<void> {
+    this.requireEditable();
+    await this.serverAction((id) => firstValueFrom(this.ordersApi.setDiscount(id, { percent: input.percent, amount: input.amount, reason: input.reason, authorizer })), 'Discounts above the limit');
+  }
+
+  /**
    * Cash is single-phase and works offline; the change is the tendered amount minus what was due.
    * While the till has a connection it refuses an amount above what the bill still needs (with the tip typed with the payment): every payment goes through the sync, so the server cannot tell this
    * payment from one replayed after an outage and keeps whatever it is sent (FND-256). Offline the amount is taken and the server records any excess for a manager when it syncs.

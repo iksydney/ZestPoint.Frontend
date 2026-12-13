@@ -11,7 +11,7 @@ const WEB_PORT = 4300;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: /platform-email\.spec\.ts/, // it changes the server-wide mail routing, so it runs on a stack of its own: playwright.email.config.ts
+  testIgnore: /(platform-email|offline-recorded-payment)\.spec\.ts/, // the first changes the server-wide mail routing (playwright.email.config.ts), the second needs the record-only payment provider (playwright.manual-provider.config.ts): each runs on a stack of its own
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },

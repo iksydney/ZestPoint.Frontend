@@ -90,6 +90,8 @@ export const CONNECTS: Chapter = {
         ['A stock adjustment above the limit, a stock take or a purchase order is sent up', 'People who can approve it (not the person who sent it)', 'Something is waiting for your approval'],
         ['That request is decided', 'The person who sent it up', 'Your stock take was turned down (or approved)'],
         ['A shift is closed with a cash difference over the limit', 'People who review shifts at that branch', 'A shift was closed with a cash difference'],
+        ['A payment typed in on a till with no signal reaches ZestPoint and the person had no shift open', 'People who review shifts at that branch, and the owner (not the person who took it)', 'A payment was taken with no shift open'],
+        ['A cash out above the company\'s limit was taken on a till with no signal, so nobody approved it', 'People who may approve voids at that branch, and the owner (not the person who took it)', 'A large cash out had nobody\'s approval'],
         ['Goods for a secure bin wait for a second person', 'People who can receive goods at that branch (not the receiver)', 'A delivery is waiting for a second person'],
         ['An item is at or below its re-order level', 'People who can adjust stock at that branch, once a day for each branch', 'Items are running low at (the branch)'],
         ['A market run waits to be confirmed, or a station asks the store for stock', 'Managers who confirm market runs; people who may hand stock over (not the person who asked)', 'Something is waiting for your approval'],

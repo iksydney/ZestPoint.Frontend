@@ -1,11 +1,13 @@
 import { Page, expect, test } from '@playwright/test';
 import { Registered, choose, newContext, registerViaUi } from './helpers';
 import { api } from './till-tax-helpers';
+import { putSettings } from './controls-helpers';
 
 /**
  * What the stock card says about how an item is sold (FND-095 items 7, 8 and 10; the website's half, FND-276): what one sale takes from stock (`stockPerSale`, 0 = sold without counting
  * stock), the favourite mark, and an item made from a recipe (`hasRecipe`). All three belong to the menu item that sells the item, are the product-management right's to change, and are read by
- * everyone who may read the item. Left out of a save they keep what the menu item has.
+ * everyone who may read the item. Left out of a save they keep what the menu item has. The Favourite box is on the card only while the company has switched on Use favourite items (backend batch B3b), so
+ * the specs here switch it on first; favourite-items.spec.ts walks the setting itself.
  */
 
 interface ItemJson { id: string; name: string; stockPerSale: number | null; isFavorite: boolean | null; hasRecipe: boolean; onHand: number }
@@ -15,6 +17,7 @@ async function ownerInApp(page: Page): Promise<Registered> {
   await page.getByTestId('save-continue').click();
   await page.getByTestId('go-staff').click();
   await expect(page).toHaveURL(/\/app\/staff$/);
+  expect((await putSettings(page, { useFavouriteItems: true })).status).toBe(200);   // the company uses favourite items, so the card has the box
   return who;
 }
 

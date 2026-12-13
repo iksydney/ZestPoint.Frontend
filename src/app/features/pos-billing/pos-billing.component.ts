@@ -11,6 +11,7 @@ import { TourService } from '../../core/tour/tour.service';
 import { GiftCardIssuedComponent } from '../customers/gift-card-issued.component';
 import { TableRequestsComponent } from './table-requests.component';
 import { BarLineState, LocalOrder, OrderDto, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
+import { discountAmountOf, discountBasis, discountExceedsLimit } from '../../core/discount-limit';
 import { lineKey, round2, splitEvenly, sum2 } from '../../core/offline/order-calc';
 import * as payBox from '../../core/offline/pay-box-math';
 import type { PayPart } from '../../core/offline/pay-box-math';
@@ -287,7 +288,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
           <div class="mt-3 grid grid-cols-2 gap-2 max-lg:[&_button]:min-h-12">
             @if (canEdit() && !readOnly() && isOpen()) {
               <button type="button" class="btn-outline" data-testid="send-order" [disabled]="!hasUnsent()" (click)="sendOrder()">Send</button>
-              @if (canDiscount()) { <button type="button" class="btn-outline" data-testid="discount" (click)="dialog.set('discount')">Discount</button> }
+              @if (canDiscount()) { <button type="button" class="btn-outline" data-testid="discount" (click)="openDiscount()">Discount</button> }
               <button type="button" class="btn-outline" (click)="dialog.set('tip')">Tip</button>
               @if (canSplit()) { <button type="button" class="btn-outline" data-testid="split" (click)="dialog.set('split')">Split</button> }
               @if (canSplit()) { <button type="button" class="btn-outline" (click)="openMerge()">Merge</button> }
@@ -638,16 +639,29 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
       </form>
     </zp-dialog>
 
-    <!-- Discount -->
+    <!-- Discount. Above the company's limit a person who may not approve it needs a supervisor, who types their own details for this discount, as for a void (FND-125 item 2). -->
     <zp-dialog [open]="dialog() === 'discount'" title="Discount" (closed)="dialog.set(null)">
-      <form class="space-y-3" (submit)="$event.preventDefault(); submitDiscount()">
+      <form class="space-y-3" (submit)="$event.preventDefault(); submitDiscount()" data-testid="discount-dialog">
         <div class="grid grid-cols-2 gap-3">
           <div><label class="app-label" for="d-pct">Percent</label><input id="d-pct" type="number" min="0" max="100" class="app-input" data-testid="discount-percent" [ngModel]="discPercent()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="discPercent.set(+$event)" /></div>
-          <div><label class="app-label" for="d-amt">or amount</label><input id="d-amt" type="number" min="0" class="app-input" [ngModel]="discAmount()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="discAmount.set(+$event)" /></div>
+          <div><label class="app-label" for="d-amt">or amount</label><input id="d-amt" type="number" min="0" class="app-input" data-testid="discount-amount" [ngModel]="discAmount()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="discAmount.set(+$event)" /></div>
         </div>
         <div><label class="app-label" for="d-reason">Reason</label><input id="d-reason" class="app-input" data-testid="discount-reason" [ngModel]="discReason()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="discReason.set($event)" /></div>
-        @if (settingsApprovalNote()) { <p class="text-xs text-ink/70">{{ settingsApprovalNote() }}</p> }
-        <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="dialog.set(null)">Cancel</button><button type="submit" class="btn-primary" data-testid="discount-apply" [disabled]="discReason().trim().length < 2 || (discPercent() <= 0 && discAmount() <= 0)">Apply</button></div>
+        @if (settingsApprovalNote()) { <p class="text-xs text-ink/70" data-testid="discount-limit-note">{{ settingsApprovalNote() }}</p> }
+        @if (discountNeedsApprover()) {
+          @if (online()) {
+            <div data-testid="discount-authoriser">
+              <p class="mb-2 text-sm text-ink/80" data-testid="discount-authoriser-note">This discount is above the limit. A supervisor or an administrator types their own details for it; it is recorded with their name.</p>
+              @if (dialog() === 'discount') { <zp-void-authoriser [clearSecret]="authAttempts()" (changed)="authorizer.set($event)" /> }
+            </div>
+          } @else {
+            <p class="sys-alert sys-alert-warning" role="status" data-testid="discount-offline">This discount is above the limit, and a supervisor's details can only be checked with a connection. Wait until the till is back online, or give a smaller discount.</p>
+          }
+        } @else if (discountOverLimit()) {
+          <p class="text-sm text-ink/80" data-testid="discount-holder-note">This discount is above the limit. You may approve it yourself, so nobody else has to. It is recorded with your name.</p>
+        }
+        @if (discError()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="discount-error">{{ discError() }}</p> }
+        <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="dialog.set(null)">Cancel</button><button type="submit" class="btn-primary touch-target" data-testid="discount-apply" [disabled]="discBusy() || discReason().trim().length < 2 || (discPercent() <= 0 && discAmount() <= 0) || (discountNeedsApprover() && (!online() || !authorizer()))">{{ discBusy() ? 'Checking...' : 'Apply' }}</button></div>
       </form>
     </zp-dialog>
 
@@ -892,6 +906,10 @@ export class PosBillingComponent implements OnInit {
   protected readonly discPercent = signal(0);
   protected readonly discAmount = signal(0);
   protected readonly discReason = signal('');
+  protected readonly discBusy = signal(false);
+  protected readonly discError = signal<string | null>(null);
+  /** The server answered that this discount needs an approver (the till had worked out that it did not): the approver's box is shown from then on. */
+  protected readonly discServerAsks = signal(false);
   protected readonly tipAmount = signal(0);
   protected readonly splitIds = signal<readonly string[]>([]);
   protected readonly splitError = signal<string | null>(null);
@@ -948,6 +966,17 @@ export class PosBillingComponent implements OnInit {
   protected readonly handOverTargets = signal<readonly { id: string; name: string }[]>([]);
   protected readonly handOverOptions = computed<readonly SelectOption[]>(() => this.handOverTargets().map((p) => ({ value: p.id, label: p.name })));
   protected readonly canApproveVoid = computed(() => this.auth.hasPermission(this.perms.POS_VOID_APPROVE));
+  /** The discount typed is more than the company's limit, worked out as the server works it out (the share of what a discount can be taken from). */
+  protected readonly discountOverLimit = computed(() => {
+    const o = this.store.current();
+    const limit = this.store.settings()?.discountApprovalPercent ?? 0;
+    if (!o || !(limit > 0)) return false;
+    const basis = discountBasis(o);
+    const amount = this.discPercent() > 0 ? discountAmountOf(basis, this.discPercent()) : this.discAmount();
+    return discountExceedsLimit(basis, amount, limit);
+  });
+  /** A person who does not hold the approve right and gives a discount over the limit needs a supervisor's details for it; one who holds it is never asked. */
+  protected readonly discountNeedsApprover = computed(() => !this.canApproveVoid() && (this.discountOverLimit() || this.discServerAsks()));
 
   protected readonly hasUnsent = computed(() => !!this.store.current()?.lines.some((l) => l.status === 'Active' && !l.confirmed));
   protected readonly activeLines = computed(() => this.store.current()?.lines.filter((l) => l.status === 'Active') ?? []);
@@ -1075,7 +1104,9 @@ export class PosBillingComponent implements OnInit {
   protected readonly visibleProducts = computed(() => {
     const q = this.search().trim().toLowerCase();
     const c = this.categoryId();
-    return this.store.products().filter((p) => (!c || p.categoryId === c) && (!q || p.name.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)));
+    const shown = this.store.products().filter((p) => (!c || p.categoryId === c) && (!q || p.name.toLowerCase().includes(q) || (p.sku ?? '').toLowerCase().includes(q)));
+    // Only while the company has switched on Use favourite items (Settings): the items marked Favourite come first, each group in the order the list already had.
+    return this.store.settings()?.useFavouriteItems ? [...shown.filter((p) => p.isFavorite), ...shown.filter((p) => !p.isFavorite)] : shown;
   });
 
   protected readonly settingsApprovalNote = computed(() => {
@@ -1665,13 +1696,47 @@ export class PosBillingComponent implements OnInit {
     } finally { this.voiding.set(false); }
   }
 
+  protected openDiscount(): void {
+    this.discPercent.set(0);
+    this.discAmount.set(0);
+    this.discReason.set('');
+    this.discError.set(null);
+    this.discServerAsks.set(false);
+    this.authorizer.set(null);
+    this.dialog.set('discount');
+  }
+
+  /**
+   * Within the limit, or by a person who may approve it, the discount is made on the bill at once and sent with the rest (works offline). Over the limit, by anyone else, a supervisor's details are
+   * typed for this discount and the server checks them now: a refusal keeps the box open with the server's own sentence and wipes the PIN or password; nothing is queued and nothing is kept.
+   */
   protected async submitDiscount(): Promise<void> {
-    await this.run(() => this.store.setOrderDiscount({
+    if (this.discBusy()) return;
+    const input = {
       percent: this.discPercent() > 0 ? this.discPercent() : undefined,
       amount: this.discPercent() > 0 ? undefined : this.discAmount(),
       reason: this.discReason().trim()
-    }));
-    this.dialog.set(null);
+    };
+    if (!this.discountNeedsApprover()) {
+      await this.run(() => this.store.setOrderDiscount(input));
+      this.dialog.set(null);
+      return;
+    }
+    const authorizer = this.authorizer();
+    if (!authorizer) return;
+    this.discBusy.set(true);
+    this.discError.set(null);
+    try {
+      await this.store.setOrderDiscountAuthorised(input, authorizer);
+      this.dialog.set(null);
+      this.authorizer.set(null);
+      this.toast.success('Discount applied.');
+    } catch (err) {
+      const e = toApiError(err);
+      this.discError.set(e.message);
+      if (e.status === 403 && e.fieldErrors['authorizer']) this.discServerAsks.set(true);
+      this.authAttempts.update((n) => n + 1);
+    } finally { this.discBusy.set(false); }
   }
 
   protected async submitTip(): Promise<void> {
