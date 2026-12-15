@@ -151,6 +151,16 @@ export class ShiftStore {
     return updated;
   }
 
+  /**
+   * Asks the sync queue to send what this device holds now and reads the shift again, so that a supervisor's details can be checked (FND-318): the discount does the same through `serverAction`.
+   * It returns when the attempt is over; whether it worked is read from `waitingToSync` (a queue that cannot be sent leaves it on). With no connection it does nothing.
+   */
+  async sendWaiting(): Promise<void> {
+    if (!this.sync.online()) return;
+    await this.sync.flush();
+    await this.load();
+  }
+
   /** Returns the closed shift when the server answered, or null when the close was queued (the screen then says it is waiting). */
   async close(shift: ShiftDto, req: CloseShiftRequest): Promise<ShiftDto | null> {
     const k = this.key();

@@ -31,7 +31,24 @@ export interface StatusPartDto {
   history: StatusDayDto[];
 }
 
-export interface StatusIncidentUpdateDto { status: IncidentStatus; message: string; atUtc: string; byName: string }
+/** How the companies were told by e-mail about one update (backend batch B5). Filled only on the operator's answers; the public page and the in-app banner never carry it. */
+export type IncidentEmailState = 'Pending' | 'Queued' | 'Skipped';
+
+export interface StatusIncidentUpdateDto {
+  status: IncidentStatus;
+  message: string;
+  atUtc: string;
+  byName: string;
+  /** Absent for an update posted before incident e-mail existed. */
+  emailState?: IncidentEmailState | null;
+  /** Companies that had at least one message queued, and companies not e-mailed (null until the worker has finished). */
+  emailedCompanies?: number | null;
+  emailSkipped?: number | null;
+  /** Messages (one for each address): accepted by a provider so far, still waiting for a try, and given up on. Counted live; null when they could not be read. */
+  emailSent?: number | null;
+  emailWaiting?: number | null;
+  emailFailed?: number | null;
+}
 
 export interface StatusIncidentDto {
   id: string;

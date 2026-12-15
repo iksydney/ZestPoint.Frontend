@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { PLATFORM_PERMISSIONS } from '../../core/models/support.model';
 import {
-  IMPACT_LABEL, INCIDENT_IMPACTS, INCIDENT_STATUSES, INCIDENT_STATUS_LABEL, IncidentImpact, IncidentStatus, LEVEL_LABEL, PublicStatusDto, StatusIncidentDto, StatusLevel
+  IMPACT_LABEL, INCIDENT_IMPACTS, INCIDENT_STATUSES, INCIDENT_STATUS_LABEL, IncidentImpact, IncidentStatus, LEVEL_LABEL, PublicStatusDto, StatusIncidentDto, StatusIncidentUpdateDto, StatusLevel
 } from '../../core/models/status.model';
 import { toApiError } from '../../core/services/api.util';
 import { PlatformStatusApi } from '../../core/services/status.services';
@@ -69,7 +69,7 @@ import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
               <p class="text-sm text-ink/70">{{ impactLabel(i.impact) }}: {{ i.parts.join(', ') }}. Started {{ i.startedAtUtc | date: 'medium' }}@if (i.resolvedAtUtc) { , resolved {{ i.resolvedAtUtc | date: 'medium' }} }</p></div>
             <zp-status-badge [tone]="i.status === 'Resolved' ? 'success' : i.impact === 'Down' ? 'danger' : 'warning'"><span data-testid="incident-row-status">{{ statusLabel(i.status) }}</span></zp-status-badge>
           </div>
-          <ol class="mt-2 space-y-1 border-t border-ink/10 pt-2 text-sm">@for (u of i.updates; track u.atUtc + u.status) { <li><span class="font-medium">{{ statusLabel(u.status) }}</span> <span class="text-ink/60">{{ u.atUtc | date: 'medium' }} &middot; {{ u.byName }}</span><br />{{ u.message }}</li> }</ol>
+          <ol class="mt-2 space-y-1 border-t border-ink/10 pt-2 text-sm">@for (u of i.updates; track u.atUtc + u.status) { <li><span class="font-medium">{{ statusLabel(u.status) }}</span> <span class="text-ink/60">{{ u.atUtc | date: 'medium' }} &middot; {{ u.byName }}</span><br />{{ u.message }}<br /><span class="text-xs text-ink/70" data-testid="update-email">{{ emailLine(u) }}</span></li> }</ol>
           @if (canPost() && i.status !== 'Resolved') {
             @if (updatingId() === i.id) {
               <form class="mt-3 space-y-2 border-t border-ink/10 pt-3" (submit)="$event.preventDefault(); sendUpdate(i)">
@@ -121,6 +121,26 @@ export class PlatformStatusComponent implements OnInit {
   protected tone(l: StatusLevel): 'success' | 'warning' | 'danger' | 'primary' { return l === 'Working' ? 'success' : l === 'Slow' ? 'warning' : l === 'Down' ? 'danger' : 'primary'; }
   protected impactLabel(i: IncidentImpact): string { return IMPACT_LABEL[i]; }
   protected statusLabel(s: IncidentStatus): string { return INCIDENT_STATUS_LABEL[s]; }
+
+  /**
+   * One plain line for how the companies were told about an update by e-mail (backend batch B5; only the operator's answers carry it, the public page never does). The server's counts are shown as they come:
+   * companies that had mail queued and companies not e-mailed (the worker's), and messages (one for each address) accepted, still waiting and given up on (counted live).
+   */
+  protected emailLine(u: StatusIncidentUpdateDto): string {
+    const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+    switch (u.emailState) {
+      case 'Pending': return 'E-mail not sent yet';
+      case 'Skipped': return 'Not e-mailed: nothing was queued (e-mail was not set up when it was due, or the update was too old to send)';
+      case 'Queued': {
+        if (u.emailedCompanies == null || u.emailSkipped == null) return 'E-mail handed to the queue; the counts are not ready yet';
+        const told = `E-mailed to ${plural(u.emailedCompanies, 'company', 'companies')}, ${u.emailSkipped} skipped`;
+        return u.emailSent == null || u.emailWaiting == null || u.emailFailed == null
+          ? `${told}; the counts of messages could not be read just now`
+          : `${told}; ${u.emailSent} sent, ${u.emailWaiting} waiting, ${u.emailFailed} failed`;
+      }
+      default: return 'Not e-mailed';
+    }
+  }
 
   private async load(): Promise<void> {
     this.loading.set(true);

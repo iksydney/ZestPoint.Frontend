@@ -54,10 +54,10 @@ export const CASHIER: Chapter = {
       list(
         '**Within the limit,** or when your role may approve voids (a supervisor, for example), nobody else is asked. If your role may approve, the window says so and the discount is recorded with your name.',
         '**Above the limit, when your role may not approve,** the window shows a box: a supervisor types their own staff code and PIN, or an administrator their e-mail and password, for this one discount, and it is recorded with their name. What they type is sent to the server and kept nowhere, and it is wiped after a try that was refused. Five wrong tries lock that PIN, for a void too.',
-        '**Without a connection,** a discount above the limit cannot be given, because a supervisor\'s details can only be checked online. The window says so; give a smaller discount or wait for the signal. A discount within the limit is still kept on the device and sent later.'
+        '**Without a connection,** a discount above the limit cannot be given, because a supervisor\'s details can only be checked online. The window says so; give a smaller discount or wait for the signal. A discount within the limit is still kept on the device and sent later. On the phone every discount needs a connection: nothing is kept for later.'
       ),
       p('The percent is worked out on the lines that can be discounted. A discount of exactly the limit is within it.'),
-      p('If your company has switched on **Use favourite items**, the items marked Favourite come first in the list of items on the till.')
+      p('If your company has switched on **Use favourite items**, the items marked Favourite come first in the list of items on the till. The phone\'s menu (the list of items you add to a bill from) does the same, each group in its old order; with no signal it uses what it last read. No other list on the phone is reordered.')
     ]),
     section('cashier-pay-waits', 'When Pay is greyed out', [
       p('The reason is written under the button. These are the ones you will meet:'),
@@ -155,7 +155,8 @@ export const CASHIER: Chapter = {
         'At the end press **End shift** and count the drawer. Type the count.',
         'ZestPoint works out what it should hold: the float, plus cash sales, less cash refunds, plus cash in, less cash out. If your count matches, you are done. If it is off by more than the company\'s limit, the shift goes to a supervisor to review.'
       ),
-      p('Without a connection (or while earlier changes of this till are still waiting to be sent), a supervisor\'s details cannot be checked, so a cash out above the limit is kept on the device with the other cash movements, because the money has already left the drawer. The window warns you. When the connection returns it is recorded as a cash out that **nobody approved**, and the managers are told.'),
+      p('Without a connection a supervisor\'s details cannot be checked, so a cash out above the limit is kept on the device with the other cash movements, because the money has already left the drawer. The window warns you. When the connection returns it is recorded as a cash out that **nobody approved**, and the managers are told.'),
+      p('If the till is online but earlier changes of this till are still waiting to be sent (a cash in, a sale), it sends them first: the window says "Sending what is waiting from this device first, so that a supervisor\'s details can be checked...", and then the supervisor\'s box appears. Only when what was waiting cannot be sent just now does the window say so and keep the cash out as above. At the top right of **Start / End of Day** the same mark as on the till says **Online** or **Offline** and how many changes are **waiting to sync**.'),
       tip('After six hours a box on whatever screen you are on asks you to end the shift or say **Still working**, and asks again every hour. **End my shift now** takes you to **Start / End of Day**. Your answer is recorded when there is a signal.')
     ]),
     section('cashier-wrong', 'When something looks wrong', [
@@ -164,7 +165,7 @@ export const CASHIER: Chapter = {
         '**The drawer is off.** Read the shift on **Start / End of Day**: every cash movement and refund is listed. Check **Payments History**.',
         '**Cannot refund or void?** A void needs a supervisor or manager. A refund needs a manager who may refund (by default not the Supervisor). That is normal.',
         '**The refund window says to start your shift?** Your company has ticked **Cash refunds need an open shift**. Press the link to **Start / End of Day**, start your shift, and refund again.',
-        '**No connection?** Cash payments on the phone are kept and sent later. Card, transfer, points and gift cards need a connection.'
+        '**No connection?** Cash payments on the phone are kept and sent later. Card and transfer need a connection too, except that the phone can type them in with no signal at a company whose payment provider only records them (see **The phone app**, **Working without a signal**). Points and gift cards always need a connection.'
       )
     ])
   ]

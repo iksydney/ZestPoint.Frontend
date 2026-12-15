@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { apiProject, e2eConnectionString } from './e2e/e2e-database';
+import { MANUAL_PROVIDER_SPECS } from './e2e/spec-stacks';
 
 /**
  * The spec that needs the record-only payment provider (`Payments__Provider: manual`, the one a real company runs on): `npx playwright test --config playwright.manual-provider.config.ts`.
@@ -15,7 +16,7 @@ const WEB_PORT = 4300;
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /offline-recorded-payment\.spec\.ts/,
+  testMatch: MANUAL_PROVIDER_SPECS,
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },

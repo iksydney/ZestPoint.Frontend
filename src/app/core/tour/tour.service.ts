@@ -7,6 +7,7 @@ import { navFor } from '../navigation/app-nav';
 import { unwrap } from '../services/api.util';
 import { AuthService } from '../services/auth.service';
 import { SessionScope } from '../services/session-scope.service';
+import { platformTourByKey, platformTourForUrl } from './platform-tours';
 import { APP_TOUR, TOURS, TourDefinition, TourStep, stepsSince, tourByKey, tourForNav } from './tours';
 
 interface TourProgressDto { key: string; version: number; skipped: boolean }
@@ -20,6 +21,8 @@ export interface ActiveTour {
 }
 
 const AUTO_KEY = 'zp.tours.auto';
+/** Where what an operator of the console has seen is kept (one entry for each operator); see platform-tours.ts. */
+const PLATFORM_SEEN_KEY = 'zp.platform.tours.';
 
 /**
  * Runs the guided tours and remembers, on the person's account, which ones they have seen (and at which version).
@@ -105,6 +108,64 @@ export class TourService {
     if (tour) this.begin(tour, tour.steps, false);
   }
 
+  // ---- the operator console's tours (platform-tours.ts): the same host and the same steps, but what an operator has seen is kept in this browser, for their account ----
+
+  /** The tour of the console screen at this address, if it has one. */
+  platformScreenTour(url: string): TourDefinition | null {
+    return platformTourForUrl(url);
+  }
+
+  /** Called when an operator lands on a console screen: starts its tour if they have not seen it (or only what changed since they did). */
+  arrivedPlatform(url: string, operator: string | null): void {
+    if (!operator || !this.autoEnabled() || this._active()) return;
+    const tour = platformTourForUrl(url);
+    const seen = this.platformSeen(operator);
+    // What was seen cannot be read (storage is blocked): nothing starts by itself, as with the company tours.
+    if (!tour || !seen) return;
+    const version = seen.get(tour.key) ?? null;
+    if (version !== null && version >= tour.version) return;
+    const steps = stepsSince(tour, version);
+    if (steps.length === 0) { this.rememberPlatform(tour, operator); return; }
+    this.platformOperator = operator;
+    this.begin(tour, steps, version !== null);
+  }
+
+  /** Starts a console tour from the beginning because the operator asked for it. */
+  startPlatform(key: string, operator: string | null): void {
+    const tour = platformTourByKey(key);
+    if (!tour || !operator) return;
+    this.platformOperator = operator;
+    this.begin(tour, tour.steps, false);
+  }
+
+  /** The operator leaves the console (or signs out): a console tour on screen is put away without being counted as seen. */
+  leavePlatform(): void {
+    const a = this._active();
+    if (a && platformTourByKey(a.tour.key)) { this._active.set(null); this.missing.set([]); }
+    this.platformOperator = null;
+  }
+
+  private platformOperator: string | null = null;
+
+  /** What this operator has seen: null when the storage cannot be read, an empty map when nothing has been seen. */
+  private platformSeen(operator: string): Map<string, number> | null {
+    try {
+      const raw = localStorage.getItem(PLATFORM_SEEN_KEY + operator);
+      if (!raw) return new Map();
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      return new Map(Object.entries(parsed).filter((e): e is [string, number] => typeof e[1] === 'number'));
+    } catch { return null; }
+  }
+
+  private rememberPlatform(tour: TourDefinition, operator: string | null): void {
+    if (!operator) return;
+    const seen = this.platformSeen(operator) ?? new Map<string, number>();
+    if ((seen.get(tour.key) ?? 0) >= tour.version) return;
+    seen.set(tour.key, tour.version);
+    try { localStorage.setItem(PLATFORM_SEEN_KEY + operator, JSON.stringify(Object.fromEntries(seen))); }
+    catch { /* not saved: the tour is offered once more */ }
+  }
+
   private begin(tour: TourDefinition, steps: readonly TourStep[], changesOnly: boolean): void {
     this.missing.set([]);
     this._active.set({ tour, steps, index: 0, changesOnly });
@@ -143,6 +204,8 @@ export class TourService {
   }
 
   private async remember(tour: TourDefinition, skipped: boolean): Promise<void> {
+    // A console tour is kept in this browser for the operator; the company's server knows nothing of it (and an operator's token is not a company's).
+    if (platformTourByKey(tour.key)) { this.rememberPlatform(tour, this.platformOperator); return; }
     const seen = new Map(this.seen() ?? []);
     if ((seen.get(tour.key) ?? 0) >= tour.version) return;
     seen.set(tour.key, tour.version);

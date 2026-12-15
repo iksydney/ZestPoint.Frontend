@@ -74,6 +74,7 @@ export class PosStore {
   private readonly _catalogOffline = signal(false);
   private readonly _catalogStatus = signal<CatalogStatus>('loading');
   private readonly _catalogProblem = signal<string | null>(null);
+  private readonly _billsProblem = signal<string | null>(null);
 
   readonly products = this._products.asReadonly();
   readonly categories = this._categories.asReadonly();
@@ -88,6 +89,8 @@ export class PosStore {
   readonly catalogStatus = this._catalogStatus.asReadonly();
   /** Why the catalogue could not be read, in words for the person; set only while `catalogStatus` is `failed`. */
   readonly catalogProblem = this._catalogProblem.asReadonly();
+  /** Why the list of open bills could not be read when the cause was not a lost connection (a server fault, a refusal); null otherwise. The list is left as it was and says so above it (FND-311). */
+  readonly billsProblem = this._billsProblem.asReadonly();
   readonly currency = computed(() => this._current()?.currencyCode ?? this._settings()?.currencyCode ?? 'USD');
 
   private branchId: string | null = null;
@@ -120,6 +123,7 @@ export class PosStore {
     this._catalogOffline.set(false);
     this._catalogStatus.set('loading');
     this._catalogProblem.set(null);
+    this._billsProblem.set(null);
     this.branchId = null;
     this.catalogAskedAt = 0;
     this.catalogReading = false;
@@ -248,13 +252,21 @@ export class PosStore {
 
     try {
       const page = await firstValueFrom(this.ordersApi.list({ branchId, openOnly: true, pageSize: 100 }));
+      if (this.scope.isCurrent(generation)) this._billsProblem.set(null);
       for (const s of page.items) {
         // A bill with unsynced local changes shows the local figures until the server has caught up.
         const l = localById.get(s.id);
         rows.set(s.id, l?.dirty ? this.billOf(l.order) : { ...s, numberPending: false, pendingSync: false });
       }
     } catch (err) {
-      if (toApiError(err).status === 0) this.sync.markOffline();
+      const e = toApiError(err);
+      if (e.status === 0) {
+        this.sync.markOffline();
+        if (this.scope.isCurrent(generation)) this._billsProblem.set(null);   // a lost connection is shown by the till's offline mark, not as a fault
+      } else if (this.scope.isCurrent(generation)) {
+        // A server fault or a refusal: the list below is only what this device holds, and the person is told so instead of seeing "No open bills." (FND-311).
+        this._billsProblem.set(`The open bills could not be read: ${e.message}`);
+      }
     }
 
     for (const r of local) {

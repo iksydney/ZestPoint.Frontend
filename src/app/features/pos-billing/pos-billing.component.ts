@@ -104,6 +104,13 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
           @if (canCreate()) { <zp-table-requests [branchId]="branches.activeId()" [online]="online()" [currency]="store.currency()" (billChanged)="tableBillAccepted($event)" /> }
           @if (giftCardsOn() && canCreate()) { <button type="button" class="btn-outline whitespace-nowrap px-3 py-1.5 text-sm" data-testid="sell-gift-card" [disabled]="readOnly() || !online()" [attr.title]="online() ? null : 'Gift cards need a connection'" (click)="openGiftSale()">Gift card</button> }
         </div>
+        <!-- The open bills could not be read and the cause was not a lost connection: one quiet line above the list, with Try again; the list below is what this device holds (FND-311). -->
+        @if (store.billsProblem(); as problem) {
+          <div class="flex flex-wrap items-center gap-2" data-testid="bills-problem-box">
+            <p class="text-sm text-ink/70" role="status" data-testid="bills-problem">{{ problem }}</p>
+            <button type="button" class="btn-ghost px-2 py-1 text-sm" data-testid="bills-retry" (click)="retryBills()">Try again</button>
+          </div>
+        }
         <ul class="space-y-1.5 max-lg:flex max-lg:gap-2 max-lg:space-y-0 max-lg:overflow-x-auto max-lg:pb-1" data-testid="bill-list">
           @for (b of store.bills(); track b.id) {
             <li class="max-lg:w-44 max-lg:shrink-0">
@@ -120,7 +127,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
                 </span>
               </button>
             </li>
-          } @empty { <li class="text-sm text-ink/70">No open bills.</li> }
+          } @empty { @if (!store.billsProblem()) { <li class="text-sm text-ink/70">No open bills.</li> } }
         </ul>
         <!-- Requests left from before voids were authorised at the till. No new ones can be made; the button goes when the list is empty. -->
         @if (canApproveVoid() && approvals().length) {
@@ -1177,6 +1184,7 @@ export class PosBillingComponent implements OnInit {
 
   /** The person asks again after the catalogue could not be read (FND-305). */
   protected retryCatalog(): void { void this.store.retryCatalog(); }
+  protected retryBills(): void { void this.store.refreshBills(); }
 
   protected async select(id: string): Promise<void> {
     this.error.set(null);

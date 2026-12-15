@@ -231,7 +231,9 @@ export const routes: Routes = [
       { path: 'email', title: 'E-mail', canActivate: [platformPermissionGuard], data: { platformPermission: PLATFORM_PERMISSIONS.EMAIL_VIEW },
         loadComponent: () => import('./features/platform/platform-email.component').then((m) => m.PlatformEmailComponent) },
       { path: 'operators', title: 'Operators', canActivate: [platformPermissionGuard], data: { platformPermission: PLATFORM_PERMISSIONS.OPERATORS_MANAGE },
-        loadComponent: () => import('./features/platform/platform-operators.component').then((m) => m.PlatformOperatorsComponent) }
+        loadComponent: () => import('./features/platform/platform-operators.component').then((m) => m.PlatformOperatorsComponent) },
+      // The operator guide: for every operator who is signed in to the console (it holds no company's data and nothing that needs a right).
+      { path: 'guide', title: 'Operator guide', loadComponent: () => import('./features/platform/guide/platform-guide.component').then((m) => m.PlatformGuideComponent) }
     ]
   },
   {

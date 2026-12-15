@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { apiProject } from './e2e/e2e-database';
+import { EMAIL_STACK_SPECS } from './e2e/spec-stacks';
 import { EMAIL_API_PORT, EMAIL_KEY, EMAIL_KEY_ID, EMAIL_WEB_PORT, emailConnectionString } from './e2e/email-e2e-stack';
 
 /**
@@ -9,7 +10,7 @@ import { EMAIL_API_PORT, EMAIL_KEY, EMAIL_KEY_ID, EMAIL_WEB_PORT, emailConnectio
  */
 export default defineConfig({
   testDir: './e2e',
-  testMatch: /platform-email\.spec\.ts/,
+  testMatch: EMAIL_STACK_SPECS,
   globalSetup: './e2e/email-global-setup.ts',
   timeout: 90_000,
   expect: { timeout: 10_000 },

@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { apiProject, e2eConnectionString } from './e2e/e2e-database';
+import { EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS } from './e2e/spec-stacks';
 
 /**
  * End-to-end tests drive the REAL stack: the Angular dev server (proxying /api) and the ASP.NET Core API against a
@@ -11,7 +12,7 @@ const WEB_PORT = 4300;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: /(platform-email|offline-recorded-payment)\.spec\.ts/, // the first changes the server-wide mail routing (playwright.email.config.ts), the second needs the record-only payment provider (playwright.manual-provider.config.ts): each runs on a stack of its own
+  testIgnore: [EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS], // the e-mail console specs change the server-wide mail routing (playwright.email.config.ts), the offline card spec needs the record-only payment provider (playwright.manual-provider.config.ts): see e2e/spec-stacks.ts; npm run e2e:all runs every configuration
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },

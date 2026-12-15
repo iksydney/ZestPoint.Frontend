@@ -88,6 +88,15 @@ interface DirectLine { key: string; name: string; qty: number; binId: string | n
         </section>
       } @else {
       @if (error()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="po-error">{{ error() }}</p> }
+      <!-- The reads the form does not need to open (the bins, the supplier's standing, the margin, the tax rates): when one fails there is one quiet line with Try again, never an empty look that says nothing (FND-310). -->
+      @if (readProblems().bins || readProblems().standing || readProblems().margin || readProblems().rates) {
+        <ul class="flex flex-col gap-1 text-sm text-ink/70" role="status" data-testid="po-read-notes">
+          @if (readProblems().bins) { <li class="flex flex-wrap items-center gap-2" data-testid="po-read-bins">The bins could not be read, so none can be chosen just now. <button type="button" class="btn-ghost px-2 py-1 text-sm" data-testid="po-read-bins-retry" (click)="retryBins()">Try again</button></li> }
+          @if (readProblems().standing) { <li class="flex flex-wrap items-center gap-2" data-testid="po-read-standing">The supplier's balance and credit limit could not be read. <button type="button" class="btn-ghost px-2 py-1 text-sm" data-testid="po-read-standing-retry" (click)="retryStanding()">Try again</button></li> }
+          @if (readProblems().margin) { <li class="flex flex-wrap items-center gap-2" data-testid="po-read-margin">The margin could not be worked out just now. <button type="button" class="btn-ghost px-2 py-1 text-sm" data-testid="po-read-margin-retry" (click)="retryMargin()">Try again</button></li> }
+          @if (readProblems().rates) { <li class="flex flex-wrap items-center gap-2" data-testid="po-read-rates">The tax rates could not be read, so type the tax on each line. <button type="button" class="btn-ghost px-2 py-1 text-sm" data-testid="po-read-rates-retry" (click)="retryRates()">Try again</button></li> }
+        </ul>
+      }
       @if (loading()) { <p class="py-8 text-center text-ink/70">Loading...</p> }
 
       <!-- Document header and meta strip -->
@@ -430,6 +439,10 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
   protected readonly standing = signal<SupplierStandingDto | null>(null);
   protected readonly analysis = signal<AnalyseDto | null>(null);
   protected readonly defaultTax = signal(0);
+  /** Which of the reads the form does not need to open has failed (FND-310). A person who may not read one (the server answers 403) is not told: that is their rights, as it always was. */
+  protected readonly readProblems = signal<{ bins: boolean; standing: boolean; margin: boolean; rates: boolean }>({ bins: false, standing: false, margin: false, rates: false });
+  private setRead(kind: 'bins' | 'standing' | 'margin' | 'rates', failed: boolean): void { this.readProblems.update((p) => (p[kind] === failed ? p : { ...p, [kind]: failed })); }
+  private failedRead(err: unknown): boolean { return toApiError(err).status !== 403; }
   private readonly taxApi = inject(TaxRatesApi);
   /** The company's tax rates, offered on each line as a quick pick. The percentage on the line is still typed and stored as it always was: the tax a supplier charged is not always the tax the shop charges. */
   private readonly rates = signal<readonly TaxRateDto[]>([]);
@@ -534,7 +547,7 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
     // The supplier's standing follows the supplier.
     effect(() => {
       const s = this.supplier();
-      untracked(() => { if (this.approverOnly()) return; if (s && this.type() !== 'StockTransfer') void this.loadStanding(s.id); else this.standing.set(null); });
+      untracked(() => { if (this.approverOnly()) return; if (s && this.type() !== 'StockTransfer') void this.loadStanding(s.id); else { this.standing.set(null); this.setRead('standing', false); } });
     }, { allowSignalWrites: true });
   }
 
@@ -566,7 +579,7 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
         // A buyer who may not see company settings (403) works with a tax of 0, typed on each line. Any other failure (no connection, a server fault) is not that: it is shown.
         if (toApiError(err).status !== 403) throw err;
       }
-      void firstValueFrom(this.taxApi.list()).then((r) => this.rates.set(r)).catch(() => undefined);   // without the list the box is simply not offered: the percentage is typed. Not awaited: the screen opens as fast as it always did
+      void this.loadRates();   // without the list the box is not offered and the percentage is typed (with one quiet line when the read failed). Not awaited: the screen opens as fast as it always did
 
       const id = this.route.snapshot.paramMap.get('id');
       if (id && id !== 'new') {
@@ -628,21 +641,37 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
 
   private async loadBins(): Promise<void> {
     const branch = this.branchId();
-    if (!branch || this.approverOnly()) { this.bins.set([]); return; }
-    try { this.bins.set(await firstValueFrom(this.binApi.list({ branchId: branch }))); } catch { this.bins.set([]); }
+    if (!branch || this.approverOnly()) { this.bins.set([]); this.setRead('bins', false); return; }
+    try { this.bins.set(await firstValueFrom(this.binApi.list({ branchId: branch }))); this.setRead('bins', false); } catch (err) { this.bins.set([]); this.setRead('bins', this.failedRead(err)); }
   }
 
   private async loadStanding(supplierId: string): Promise<void> {
-    try { this.standing.set(await firstValueFrom(this.api.standing(supplierId))); } catch { this.standing.set(null); }
+    try { this.standing.set(await firstValueFrom(this.api.standing(supplierId))); this.setRead('standing', false); } catch (err) { this.standing.set(null); this.setRead('standing', this.failedRead(err)); }
+  }
+
+  private async loadRates(): Promise<void> {
+    try { this.rates.set(await firstValueFrom(this.taxApi.list())); this.setRead('rates', false); } catch (err) { this.setRead('rates', this.failedRead(err)); }
+  }
+
+  protected retryBins(): void { void this.loadBins(); }
+  protected retryStanding(): void { const s = this.supplier(); if (s) void this.loadStanding(s.id); }
+  protected retryRates(): void { void this.loadRates(); }
+  protected retryMargin(): void { void this.runAnalysis(this.analysisPayload()); }
+
+  private analysisPayload(): { inventoryItemId: string; quantity: number; unitCost: number; discountPercent: number }[] {
+    return this.lines().filter((l) => l.qty > 0).map((l) => ({ inventoryItemId: l.itemId, quantity: l.qty, unitCost: l.cost, discountPercent: l.disc }));
+  }
+
+  private async runAnalysis(payload: { inventoryItemId: string; quantity: number; unitCost: number; discountPercent: number }[]): Promise<void> {
+    if (payload.length === 0) { this.analysis.set(null); this.setRead('margin', false); return; }
+    try { this.analysis.set(await firstValueFrom(this.api.analyse({ lines: payload }))); this.setRead('margin', false); } catch (err) { this.analysis.set(null); this.setRead('margin', this.failedRead(err)); }
   }
 
   private scheduleAnalysis(payload: { inventoryItemId: string; quantity: number; unitCost: number; discountPercent: number }[]): void {
     if (this.analysisTimer) clearTimeout(this.analysisTimer);
-    if (payload.length === 0) { this.analysis.set(null); return; }
+    if (payload.length === 0) { this.analysis.set(null); this.setRead('margin', false); return; }
     if (!this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_PURCHASE_MANAGE)) return;
-    this.analysisTimer = setTimeout(async () => {
-      try { this.analysis.set(await firstValueFrom(this.api.analyse({ lines: payload }))); } catch { this.analysis.set(null); }
-    }, 400);
+    this.analysisTimer = setTimeout(() => { void this.runAnalysis(payload); }, 400);
   }
 
   private analysisTimer: ReturnType<typeof setTimeout> | null = null;

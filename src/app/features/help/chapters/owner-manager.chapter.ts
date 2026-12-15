@@ -83,7 +83,7 @@ export const OWNER: Chapter = {
     ]),
     section('owner-loss', 'Loss prevention: pointers, never proof', [
       p('Each hour ZestPoint looks over what is already recorded (voids, discounts, refunds, cash, payments, receipts printed again, stock, tips, prices and open bills) and raises an alert for anything unusual. An alert is a pointer for you to look at. It is never proof that someone did wrong.'),
-      p('Two rules look at money taken outside the usual controls: **A payment taken with no shift open** (a payment typed in on a till with no signal by a person who had no shift, which ZestPoint keeps but leaves out of every drawer count) and **A cash out above the limit with nobody\'s approval** (cash taken out above the limit set in **Settings** on a till with no signal, where a supervisor cannot type their details). Each also sends you a notice in the bell that leads to the screen it is about.'),
+      p('Two rules look at money taken outside the usual controls: **A payment taken with no shift open** (a payment typed in on a till or a phone with no signal by a person who had no shift, which ZestPoint keeps but leaves out of every drawer count) and **A cash out above the limit with nobody\'s approval** (cash taken out above the limit set in **Settings** on a till or a phone with no signal, where a supervisor cannot type their details). Each also sends you a notice in the bell that leads to the screen it is about.'),
       steps(
         'Open **Loss Prevention**. The overview ranks people and branches by what was found, set against how much they sold, and says in words what each score is made of.',
         'Open an **alert**, look at the evidence and mark it reviewed: **no concern**, or **followed up** with a note of what you did.',

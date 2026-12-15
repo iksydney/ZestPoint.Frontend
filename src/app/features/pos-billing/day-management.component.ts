@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { CashMovementKind, ShiftDto, ShiftStatus } from '../../core/models/nav-ops.model';
@@ -14,7 +14,7 @@ import { OperationSettingsApi } from '../../core/services/ops.services';
 import { ShiftApi } from '../../core/services/nav-ops.services';
 import { ShiftStore } from '../../core/services/shift-store.service';
 import { SyncAgentService } from '../../core/services/sync-agent.service';
-import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
+import { BranchPickerComponent, SyncStatusComponent } from '../../shared/ui/ops-chrome.components';
 import { ConfirmService, DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 import { VoidAuthoriserComponent } from './void-authoriser.component';
@@ -26,12 +26,12 @@ import { VoidAuthoriserComponent } from './void-authoriser.component';
  */
 @Component({
     selector: 'zp-day-management',
-    imports: [CurrencyPipe, FormsModule, TenantTimePipe, StatusBadgeComponent, DialogComponent, BranchPickerComponent, VoidAuthoriserComponent],
+    imports: [CurrencyPipe, FormsModule, TenantTimePipe, StatusBadgeComponent, DialogComponent, BranchPickerComponent, SyncStatusComponent, VoidAuthoriserComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="no-print mb-3 flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-bold">Start / End of Day</h1>
-      <zp-branch-picker />
+      <div class="flex flex-wrap items-center gap-4"><zp-branch-picker /><zp-sync-status /></div>
     </div>
     @if (readOnly()) { <p class="sys-alert sys-alert-warning mb-3 no-print" role="status" data-testid="day-readonly">Read-only: your subscription limits this screen. You can look, but not start or close shifts.</p> }
     @if (error()) { <p class="sys-alert sys-alert-danger mb-3 no-print" role="alert" data-testid="day-error">{{ error() }}</p> }
@@ -112,8 +112,11 @@ import { VoidAuthoriserComponent } from './void-authoriser.component';
                         <p class="mb-2 text-sm text-ink/80" data-testid="move-authoriser-note">This cash out is above the limit. @if (cashOutLimit() !== null) { The limit is {{ cashOutLimit() | currency: s.currencyCode }}. } A supervisor or an administrator types their own details for it; it is recorded with their name.</p>
                         <zp-void-authoriser [clearSecret]="moveAttempts()" (changed)="moveAuthorizer.set($event)" />
                       </div>
+                    } @else if (sync.online() && !sendTried()) {
+                      <!-- Online with earlier changes still waiting: they are sent first, and the supervisor's box then appears (FND-318). -->
+                      <p class="sys-alert sys-alert-info" role="status" data-testid="move-sending">Sending what is waiting from this device first, so that a supervisor's details can be checked...</p>
                     } @else {
-                      <p class="sys-alert sys-alert-warning" role="status" data-testid="move-offline">This cash out is more than the limit, and a supervisor's details can only be checked with a connection, and while nothing else from this device is waiting to be sent. If you record it now it is kept on this device and sent when you are back online, and the server then records that nobody approved it and tells a manager.</p>
+                      <p class="sys-alert sys-alert-warning" role="status" data-testid="move-offline">This cash out is more than the limit, and a supervisor's details can only be checked with a connection, and while nothing else from this device is waiting to be sent@if (sync.online()) { (what was waiting could not be sent just now) }. If you record it now it is kept on this device and sent when you are back online, and the server then records that nobody approved it and tells a manager.</p>
                     }
                   } @else if (cashOutOverLimit()) {
                     <p class="text-sm text-ink/80" data-testid="move-holder-note">This cash out is more than the limit. You may approve it yourself, so nobody else has to. It is recorded with your name.</p>
@@ -270,6 +273,27 @@ export class DayManagementComponent implements OnInit {
     const c = this.counted();
     return s && c !== null ? sum2(c, -s.cash.expectedCash) : 0;
   });
+
+  /** True while the changes waiting on this device are being sent so that a supervisor's details can be checked, and once that has been tried and did not clear them (then the note says so). */
+  protected readonly sending = signal(false);
+  protected readonly sendTried = signal(false);
+
+  constructor() {
+    // A cash out above the limit, by a person who may not approve it, taken while earlier changes of this till still wait to be sent although the till is online (FND-318): ask the queue to send them
+    // now and wait, as the discount does, so that the supervisor's box can appear instead of a note that says the details cannot be checked.
+    effect(() => {
+      const wanted = this.moveNeedsApprover() && this.sync.online() && this.store.waitingToSync() && !this.sendTried() && !this.sending();
+      if (wanted) untracked(() => void this.sendWaiting());
+    }, { allowSignalWrites: true });
+    effect(() => { if (this.canCheckDetails()) untracked(() => this.sendTried.set(false)); }, { allowSignalWrites: true });
+  }
+
+  private async sendWaiting(): Promise<void> {
+    this.sending.set(true);
+    try { await this.store.sendWaiting(); } catch { /* the note below says it did not work; the person can still record the cash out */ }
+    // Tried is true only when the details still cannot be checked (the queue could not be sent): then the note says so and the screen does not try again by itself. When the queue went, nothing is "tried": the next time something waits, the till asks again.
+    finally { this.sending.set(false); this.sendTried.set(!this.canCheckDetails()); }
+  }
 
   ngOnInit(): void {
     void this.branches.load();

@@ -39,7 +39,7 @@ export const TROUBLESHOOTING: Chapter = {
         ['The kitchen could not make Burger. Change its quantity or take it off the bill before taking payment.', 'A station said it cannot make an item', 'Change or remove that line'],
         ['This bill was opened by Wale. Only they, a supervisor or a manager can change it or take payment on it. They can hand it over to you.', 'A bill belongs to the person who opened it', 'Ask them to hand it over to you'],
         ['This bill was changed by someone else while the payment was being taken. Check the bill and try again.', 'Two people changed the bill at the same moment', 'Open the bill again, check it and pay'],
-        ['Card and transfer: the button is off', 'The phone has no signal, or your company has not allowed that way of paying', 'Take cash, or wait for the signal. Managers can tick the ways of paying in **Settings**'],
+        ['Card or transfer will not go through, or is not offered', 'The phone has no signal (it says "Card, transfer, points and gift card payments need a connection"), or your company has not allowed that way of paying (then it is not offered)', 'Take cash, or wait for the signal. At a company whose payment provider only records card and transfer the phone can type them in with no signal: the pay screen then says it will be saved as "Recorded offline, not checked with the terminal". Managers can tick the ways of paying in **Settings**'],
         ['Start your shift (Start / End of Day) before taking payments.', 'Your company has ticked that no payment is taken without a shift, and you have none running', 'Start your shift (see the next section), then take payment'],
         ['That is more than the bill\'s balance. The bill needs 122.50 with the tip.', 'You typed a cash **Amount** that is more than the bill still needs, and the till has a connection', 'Leave the **Amount** at what is owed and type the larger sum under **Cash handed over**: the change is worked out. Without a connection the till takes the amount as typed'],
         ['A yellow message at the top: The server works this bill out as 117.50; 200.00 was taken. A manager has been told.', 'Cash taken without a connection came to a different total when the server worked the bill out again. The cash is kept whole', 'Read it and press **I have read this**. Nothing is lost: a bill that took too much has the difference owed back to the customer, one that took too little stays part paid. A manager settles it on **Sell**, **Reports**, **Offline Price Differences**']
@@ -140,6 +140,17 @@ export const TROUBLESHOOTING: Chapter = {
         'If a count is off by more than your limit, the shift waits for a supervisor to review. They see the same figures.'
       ),
       p('ZestPoint works out what a drawer should hold: the float, plus cash sales, less cash refunds, plus cash in, less cash out. It is always worked out again and frozen when the shift closes.')
+    ]),
+    section('ts-reads', 'A list or a panel says it could not be read', [
+      p('Some screens read several things from the server. When one of the extra things cannot be read, the screen says so in one quiet line with **Try again**, and the rest of the screen keeps working. It is not shown as an empty list or as a figure of nothing.'),
+      table(['What it says', 'What it means', 'What to do'], [
+        ['The open bills could not be read: (the server\'s own sentence)', 'On the till, the list of open bills is empty because the server did not answer or refused, not because no bill is open. While this line is up the till does not say "No open bills."', 'Press **Try again**. The sentence after the colon says why.'],
+        ['The bins could not be read, so none can be chosen just now.', 'On a purchase order, the bins of the branch did not come', 'Press **Try again**. The order can still be filled in.'],
+        ['The supplier\'s balance and credit limit could not be read.', 'On a purchase order, the supplier\'s standing did not come, so no credit warning is shown', 'Press **Try again** before you rely on the credit check'],
+        ['The margin could not be worked out just now.', 'On a purchase order, the panel that compares the cost with the selling price has nothing to show', 'Press **Try again**'],
+        ['The tax rates could not be read, so type the tax on each line.', 'On a purchase order, the quick choice of tax rate is missing', 'Press **Try again**, or type the tax on each line']
+      ]),
+      p('A person who is not allowed to see one of these things is not shown a line: that is a right they do not have, not a fault. A lost connection is also different: the till shows **Offline** and keeps working from what it holds.')
     ]),
     section('ts-phone-signal', 'The phone says it has no connection', [
       p('The phone tries the server every time. These sentences say what failed:'),
