@@ -682,8 +682,10 @@ export interface ReceiptDto {
   cashOwedBack?: number;
   /** The balance a manager forgave after an offline cash payment fell short: read again from the bill each time the receipt is opened, so a forgiveness made after the receipt was first opened is on it. 0 almost always. */
   shortfallForgiven?: number;
-  /** The secret of the receipt's web link: the page is /r/{shareToken}. Absent on a receipt read before links existed. */
+  /** The secret of the receipt's web link: the page is /r/{shareToken}. Absent on a receipt read before links existed; null once a manager switched the link off. */
   shareToken?: string | null;
+  /** A manager switched the receipt's link off (for good: no link expires, and a switched-off one is never made again). `shareToken` is null then. */
+  linkSwitchedOff?: boolean;
 }
 
 export interface PayRequest {

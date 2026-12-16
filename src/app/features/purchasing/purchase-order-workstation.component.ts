@@ -342,11 +342,25 @@ interface DirectLine { key: string; name: string; qty: number; binId: string | n
     </div>
 
     <!-- Sending the order to its supplier: a private web link that shows this one order without signing in -->
-    <zp-dialog [open]="!!shareLink()" title="Share this order" [wide]="true" (closed)="shareLink.set(null)">
-      @if (shareLink(); as link) {
-        <p class="mb-3 text-sm text-ink/80">Anyone you send this link to can see this order, as it would be printed, without signing in. They can see nothing else. The link stays the same for this order.</p>
+    <zp-dialog [open]="shareOpen()" title="Share this order" [wide]="true" (closed)="closeShare()">
+      @if (doc()?.linkSwitchedOff) {
+        <p class="text-sm text-ink/80" data-testid="po-link-off">The link to this order was switched off, so nobody can open it online and no new link is made. The order can still be printed from here.</p>
+      } @else if (shareLink(); as link) {
+        <p class="mb-3 text-sm text-ink/80">Anyone you send this link to can see this order, as it would be printed, without signing in. They can see nothing else. The link stays the same for this order and does not expire: it works until it is switched off.</p>
         <zp-share-links [link]="link" [message]="shareMessage()" [subject]="shareSubject()" [email]="doc()?.supplier?.email ?? null" [phone]="doc()?.supplier?.phone ?? null" qrHint="The supplier points their phone camera at this code to open the order." />
+        @if (confirmingSwitchOff()) {
+          <div class="mt-3 rounded-lg border border-ink/15 p-3 text-sm" role="group" aria-label="Switch the link off" data-testid="po-switch-off-ask">
+            <p>Anyone who holds this link will no longer be able to open the order, for good, and no new link is made for it. The order can still be printed from here. Switch the link off?</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" class="btn-primary" data-testid="po-switch-off-confirm" [disabled]="switchingOff()" (click)="switchOffLink()">{{ switchingOff() ? 'Switching off...' : 'Yes, switch it off' }}</button>
+              <button type="button" class="btn-ghost" data-testid="po-switch-off-cancel" [disabled]="switchingOff()" (click)="confirmingSwitchOff.set(false)">No, keep it</button>
+            </div>
+          </div>
+        } @else {
+          <div class="mt-3"><button type="button" class="btn-outline" data-testid="po-switch-off" (click)="confirmingSwitchOff.set(true)">Switch the link off</button></div>
+        }
       }
+      @if (switchOffProblem(); as why) { <p class="sys-alert sys-alert-danger mt-3" role="alert" data-testid="po-switch-off-problem">{{ why }}</p> }
     </zp-dialog>
     <zp-po-print-sheet [doc]="doc()" />
 
@@ -1010,7 +1024,11 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
 
   // ---- sharing the order with its supplier ----
   protected readonly shareLink = signal<string | null>(null);
+  protected readonly shareOpen = signal(false);
   protected readonly sharing = signal(false);
+  protected readonly confirmingSwitchOff = signal(false);
+  protected readonly switchingOff = signal(false);
+  protected readonly switchOffProblem = signal<string | null>(null);
   protected readonly shareSubject = computed(() => `${this.doc()?.documentNumber ?? 'Order'} from ${this.auth.tenant()?.name ?? 'us'}`);
   protected readonly shareMessage = computed(() => `${this.shareSubject()}${this.doc()?.expectedDeliveryDate ? `, expected ${this.doc()!.expectedDeliveryDate!.slice(0, 10)}` : ''}. View or print it here:`);
 
@@ -1018,12 +1036,39 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
   protected async openShare(): Promise<void> {
     const d = this.doc();
     if (!d || this.sharing()) return;
+    this.confirmingSwitchOff.set(false);
+    this.switchOffProblem.set(null);
+    // A link that was switched off is never made again: the box says so and offers no link (the server would answer 409 to a new one).
+    if (d.linkSwitchedOff) { this.shareLink.set(null); this.shareOpen.set(true); return; }
     this.sharing.set(true);
     try {
       const withLink = d.shareToken ? d : await firstValueFrom(this.api.shareLink(d.id));
-      if (withLink.shareToken) this.shareLink.set(`${window.location.origin}/po/${withLink.shareToken}`);
+      if (withLink.shareToken) { this.shareLink.set(`${window.location.origin}/po/${withLink.shareToken}`); this.shareOpen.set(true); }
     } catch (err) { this.toast.error(toApiError(err).message); }
     finally { this.sharing.set(false); }
+  }
+
+  protected closeShare(): void {
+    this.shareOpen.set(false);
+    this.shareLink.set(null);
+    this.confirmingSwitchOff.set(false);
+    this.switchOffProblem.set(null);
+  }
+
+  /** A purchasing manager switches the order's web link off for good. The order as the server now holds it replaces the one on screen (its link is gone and marked switched off); the server's sentence is shown if it refuses. */
+  protected async switchOffLink(): Promise<void> {
+    const d = this.doc();
+    if (!d || this.switchingOff()) return;
+    this.switchingOff.set(true);
+    this.switchOffProblem.set(null);
+    try {
+      const now = await firstValueFrom(this.api.switchOffLink(d.id));
+      this.doc.update((cur) => (cur && cur.id === now.id ? { ...cur, shareToken: now.shareToken ?? null, linkSwitchedOff: now.linkSwitchedOff ?? true } : cur));
+      this.shareLink.set(null);
+      this.confirmingSwitchOff.set(false);
+      this.toast.success('The link to this order is switched off.');
+    } catch (err) { this.switchOffProblem.set(toApiError(err).message); }
+    finally { this.switchingOff.set(false); }
   }
 
   protected async copyNumber(): Promise<void> {

@@ -58,8 +58,23 @@ interface NdefWriter { write(message: { records: { recordType: string; data: str
         </div>
         <div class="flex items-center gap-3 rounded-lg border border-ink/15 p-3">
           <div class="h-32 w-32 shrink-0 rounded bg-white p-1" data-testid="receipt-qr" [attr.data-link]="url" [innerHTML]="qr()" role="img" aria-label="QR code of the receipt link"></div>
-          <p class="text-ink/80">The customer points their phone camera at this code to open the receipt and keep it.</p>
+          <p class="text-ink/80">The customer points their phone camera at this code to open the receipt and keep it. The link does not expire: it works until a manager switches it off.</p>
         </div>
+        @if (canSwitchOff()) {
+          @if (confirming()) {
+            <div class="rounded-lg border border-ink/15 p-3" role="group" aria-label="Switch the link off" data-testid="receipt-switch-off-ask">
+              <p>Anyone who holds this link will no longer be able to open the receipt, for good, and no new link is made for it. The receipt can still be printed, shared as a picture or downloaded from here. Switch the link off?</p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button type="button" class="btn-primary" data-testid="receipt-switch-off-confirm" [disabled]="busy()" (click)="confirmed()">Yes, switch it off</button>
+                <button type="button" class="btn-ghost" data-testid="receipt-switch-off-cancel" (click)="confirming.set(false)">No, keep it</button>
+              </div>
+            </div>
+          } @else {
+            <button type="button" class="btn-outline" data-testid="receipt-switch-off" (click)="confirming.set(true)">Switch the link off</button>
+          }
+        }
+      } @else if (receipt().linkSwitchedOff) {
+        <p class="text-ink/70" data-testid="receipt-no-link">The link to this receipt was switched off by a manager, so nobody can open it online and no new link is made. It can still be printed, shared as a picture or downloaded.</p>
       } @else {
         <p class="text-ink/70" data-testid="receipt-no-link">This receipt has no web link yet, so it can be printed, shared as a picture or downloaded only.</p>
       }
@@ -78,6 +93,11 @@ export class ReceiptShareComponent {
   readonly askPhone = input(true);
   /** The person pressed Print; the till records the reprint and prints. */
   readonly print = output<void>();
+  /** A holder of the refund right (`pos.refund.process`) may switch the link off; the server decides again. The customer's own page never offers it. */
+  readonly canSwitchOff = input(false);
+  /** The manager answered yes to switching the link off. */
+  readonly switchOff = output<void>();
+  protected readonly confirming = signal(false);
 
   protected readonly typedPhone = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -104,6 +124,11 @@ export class ReceiptShareComponent {
   });
 
   private fileName(): string { return `receipt-${this.receipt().number}.png`; }
+
+  protected confirmed(): void {
+    this.confirming.set(false);
+    this.switchOff.emit();
+  }
 
   protected async share(): Promise<void> {
     this.busy.set(true);

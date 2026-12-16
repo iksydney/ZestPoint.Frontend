@@ -95,9 +95,9 @@ export const menuLabel = (n: NavDefinition): string => MENU_LABELS[n.key] ?? n.l
 export const NAV_HELP: Readonly<Record<string, string>> = {
   'dashboard': 'Today at a glance, and shortcuts to what you use most.',
 
-  'pos': 'The till: asks you to start your shift when you open it, then open a bill, add items, take payment and print the receipt. A discount above the company\'s limit needs a supervisor.',
+  'pos': 'The till: asks you to start your shift when you open it, then open a bill, add items, take payment and print the receipt. A discount above the company\'s limit needs a supervisor. A customer\'s lost gift card is found and replaced here with a manager\'s approval.',
   'pos.day': 'Start your shift with a float, record cash in and out (a cash out above the company\'s limit needs a supervisor), and count the drawer when you finish. The till asks you to start one when you open it.',
-  'pos.sales': 'Your own sales: the bills you served or took payment on, with their receipts to show or send and, for whoever takes payments, a refund of a payment and the slip of each refund. A bill refunded in full stays here, marked Refunded.',
+  'pos.sales': 'Your own sales: the bills you served or took payment on, with their receipts to show or send and, for whoever takes payments, a refund of a payment and the slip of each refund. A bill refunded in full stays here, marked Refunded; a bill that sold a gift card goes back whole and the card is cancelled with it.',
   'pos.bar': 'The tickets of the stations shown on Bar Orders, usually the bar, for the bar to take, make and hand over.',
   'pos.kitchen': 'The tickets of the stations shown on the Kitchen Display, on a wall screen: tick items off, bump them when ready, call one back if it was a mistake.',
   'pos.report.prep': 'How long tickets wait for someone to start them, how long they take to make, and how long the guest waits.',
@@ -120,7 +120,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'pos.report.laybys': 'Every layby: its total, what is paid, what is still owed and which are overdue.',
   'pos.backorders': 'What customers are waiting for. Put one on a bill when it can be supplied.',
   'pos.report.backorders': 'A list of sales back orders and whether they can be supplied now.',
-  'pos.report.giftcards': 'Every gift card sold and what is left on it, what the business owes the holders, cards that expired, and a lost card cancelled and issued again.',
+  'pos.report.giftcards': 'Every gift card sold and what is left on it, what the business owes the holders, cards that expired, a lost card cancelled and issued again, and a card cancelled because its sale was refunded.',
   'pos.report.loyalty': 'Loyalty points: what customers earned and spent, what is still owed to them, and who took points as payment.',
 
   'inventory': 'Stock levels at this branch, transfers, counts and weigh checks. Goods are received under Purchasing.',
@@ -151,7 +151,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'stock.report.aging': 'How long stock has been sitting.',
   'stock.report.bins': 'What is in each bin.',
   'stock.report.serials': 'Serial-numbered units and where each one is.',
-  'inventory.production': 'Batches the kitchen made: the ingredients that left stock, the portions that were added, what a portion cost, and how many came out against how many were expected.',
+  'inventory.production': 'Batches the kitchen made: the ingredients that left stock, the portions that were added, what a portion cost, and how many came out against how many were expected. A batch recorded by mistake can be undone for 30 minutes by the person who recorded it.',
   'inventory.issues': 'Stock a station asks the store for: the store hands it over, and the station confirms what arrived. What went missing on the way is shown.',
   'inventory.foodcost': 'What each dish costs against its price, the food cost you want, and a price that would reach it, applied with one button.',
   'stock.report.prep': 'What to prepare today: the par each item should have ready, less what is on hand, with what usually sells on this weekday beside it.',
@@ -196,7 +196,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'pos.printers': 'The printers your phones print to: receipts, refund slips and gift card slips, shift reports, labels, and kitchen and bar tickets for the stations you choose, for each branch or all of them.',
   'operations': 'The default tax rate, payments, favourite items, the cash-out limit, shifts (and whether cash refunds need one), layby rules and other settings for how you trade.',
   'dailysummary': 'Whether the daily summary is sent, at what time, and to whom: staff or anyone with an e-mail address or a number, for every branch or one.',
-  'messages': 'What the system has sent to your people in the app, by e-mail, SMS or WhatsApp, whether it arrived, and what is left of the paid messages.',
+  'messages': 'What the system has sent to your people in the app, by e-mail, SMS or WhatsApp, whether it arrived, when a waiting e-mail will be tried again, and what is left of the paid messages.',
   'branding': 'Your name, logo and colours, on screen and on receipts.',
   'subscription': 'Your plan, what it includes and your invoices.',
   'support': 'Ask ZestPoint for help and follow your requests.'

@@ -110,6 +110,11 @@ export class PurchasingWorkstationApi {
     return this.http.post<ApiEnvelope<WorkstationOrderDto>>(`${this.base}/orders/${id}/share-link`, {}).pipe(unwrap());
   }
 
+  /** A purchasing manager switches the order's web link off for good: the supplier's page answers "not valid" and sharing the order makes no new link (the server answers 409). Answers with the order as it now stands. */
+  switchOffLink(id: string): Observable<WorkstationOrderDto> {
+    return this.http.post<ApiEnvelope<WorkstationOrderDto>>(`${this.base}/orders/${id}/switch-off-link`, {}).pipe(unwrap());
+  }
+
   email(id: string): Observable<EmailOrderResultDto> {
     return this.http.post<ApiEnvelope<EmailOrderResultDto>>(`${this.base}/orders/${id}/email`, {}).pipe(unwrap());
   }

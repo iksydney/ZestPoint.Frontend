@@ -60,9 +60,13 @@ const SHIFT_NEEDED = /^Start your shift/;
               }
               <div>
                 <label class="app-label" [attr.for]="uid + '-amount'">Amount to refund</label>
-                <input [id]="uid + '-amount'" type="number" step="0.01" min="0" inputmode="decimal" class="app-input" data-testid="refund-amount" [attr.aria-describedby]="uid + '-left'"
+                <input [id]="uid + '-amount'" type="number" step="0.01" min="0" inputmode="decimal" class="app-input" data-testid="refund-amount" [attr.aria-describedby]="uid + '-left'" [readOnly]="giftSale()"
                        [ngModel]="amount()" (ngModelChange)="amountChanged($event)" [ngModelOptions]="{ standalone: true }" />
-                <p class="mt-1 text-xs text-ink/70" [id]="uid + '-left'" data-testid="refund-left">Up to {{ left(p) | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</p>
+                @if (giftSale()) {
+                  <p class="mt-1 text-xs text-ink/70" [id]="uid + '-left'" data-testid="refund-left">The whole payment goes back at once: {{ left(p) | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}. The gift card is cancelled with it.</p>
+                } @else {
+                  <p class="mt-1 text-xs text-ink/70" [id]="uid + '-left'" data-testid="refund-left">Up to {{ left(p) | currency: o.currencyCode : 'symbol-narrow' : '1.2-2' }}</p>
+                }
                 @if (amountProblem(p, o.currencyCode); as m) { <p class="app-error" role="alert" data-testid="refund-amount-error">{{ m }}</p> }
               </div>
               <div>
@@ -136,9 +140,10 @@ const SHIFT_NEEDED = /^Start your shift/;
                   </ul>
                 </section>
               }
-              @if (o.giftCardAmount) {
-                <p class="sys-alert sys-alert-info" role="status" data-testid="refund-gift-sale">Money taken for a gift card that was sold cannot be refunded here. If the card was lost, a manager can cancel it and issue a new one (Gift Cards).</p>
-              } @else if (rows().length === 0) {
+              @if (giftSale()) {
+                <p class="sys-alert sys-alert-info" role="status" data-testid="refund-gift-sale">This bill sold a gift card. Money taken for it goes back a whole payment at a time, and the card is cancelled with it, so its code never works again. That can be done only while nothing has been spent from the card and it has not been replaced by a new one. If some of it was spent, or the card was lost, a manager cancels it and issues a new card for what is left (Gift Cards).</p>
+              }
+              @if (rows().length === 0) {
                 <p class="text-ink/70" data-testid="refund-no-payments">No payment has been taken on this bill, so there is nothing to refund.</p>
               } @else {
                 <ul class="space-y-2" data-testid="refund-payments">
@@ -212,6 +217,8 @@ export class RefundDialogComponent {
   protected readonly online = this.sync.online;
   protected readonly mayRefund = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
   protected readonly holder = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_REFUND_PROCESS));
+  /** The bill sold a gift card: a payment on it goes back whole, with the card cancelled (the server refuses a part, a card already spent from, or one replaced). */
+  protected readonly giftSale = computed(() => (this.order()?.giftCardAmount ?? 0) > 0);
 
   protected readonly title = computed(() => {
     const o = this.order();
@@ -407,7 +414,7 @@ export class RefundDialogComponent {
       const taxShare = sum2(next.refundedTax ?? 0, -(o.refundedTax ?? 0));
       this.order.set(next);
       this.selectedId.set(null);
-      this.done.set(`Refund of ${this.money(sent, next.currencyCode)} recorded.${taxShare > 0 ? ` ${this.money(taxShare, next.currencyCode)} of it was tax.` : ''}`);
+      this.done.set(`Refund of ${this.money(sent, next.currencyCode)} recorded.${taxShare > 0 ? ` ${this.money(taxShare, next.currencyCode)} of it was tax.` : ''}${next.giftCard?.status === 'Cancelled' ? ' The gift card was cancelled: its code no longer works.' : ''}`);
       this.openSlipId.set(next.refundSlip?.id ?? null);   // the slip of this refund is shown at once, to print or share
       this.slipNotice.set(null);
       this.slipProblem.set(null);

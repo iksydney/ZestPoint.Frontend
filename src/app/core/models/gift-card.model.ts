@@ -1,3 +1,5 @@
+import { VoidAuthorizer } from './ops.model';
+
 /** Mirrors GiftCardModels.cs in the API. */
 
 export type GiftCardStatus = 'Pending' | 'Active' | 'Cancelled';
@@ -110,6 +112,16 @@ export interface GiftCardSummaryDto {
 export interface GiftCardListDto {
   cards: { items: GiftCardDto[]; total: number; page: number; pageSize: number };
   summary: GiftCardSummaryDto;
+}
+
+/**
+ * A cashier looking for the card a customer lost (`POST gift-cards/lookup`): what the customer can say about it, the branch the till is at, and a manager's own details unless the person holds the right to manage
+ * gift cards. Never stored, queued or logged by the till.
+ */
+export interface GiftCardLookupRequest {
+  search: string;
+  branchId: string;
+  authorizer?: VoidAuthorizer | null;
 }
 
 export interface GiftCardReissueDto {

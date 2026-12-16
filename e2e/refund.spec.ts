@@ -339,7 +339,7 @@ test.describe('Refunds', () => {
     await wale.context.close();
   });
 
-  test('a gift card payment goes back onto the card or is paid out in cash, a bill that sold a card cannot be refunded, and a card payment says that no money is moved', async ({ page }) => {
+  test('a gift card payment goes back onto the card or is paid out in cash, a bill that sold a card is refused while the card has been spent from (an unspent one is in gift-card-sale-refund.spec.ts), and a card payment says that no money is moved', async ({ page }) => {
     test.slow();
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
@@ -393,13 +393,23 @@ test.describe('Refunds', () => {
     await expect(page.getByTestId('bill-status')).toHaveText('Paid');
     await expect(page.getByTestId('sync-pending')).toHaveCount(0, { timeout: 30_000 });
 
-    // The bill that sold the card: the server refuses money taken for a card, so the screen says so and offers no button.
+    // The bill that sold the card (W11): money taken for a card goes back whole, and only while nothing was spent from it. Two soaps were paid with this card, so the screen offers the refund, fixed to the whole
+    // payment (the amount cannot be typed over), and the server refuses it in its own words; nothing is refunded and the card is still good. (The refund of an unspent card is gift-card-sale-refund.spec.ts.)
     await page.goto('/app/pos/my-sales');
     await page.getByTestId('filter-apply').click();
     await expect(page.getByTestId('report-table')).toContainText('Two soaps');
     await page.locator('[data-testid^="sale-refund-"]').last().click();                     // the oldest bill is the card's own
-    await expect(page.getByTestId('refund-gift-sale')).toContainText('cannot be refunded here');
-    await expect(page.getByTestId('refund-open-0')).toHaveCount(0);
+    await expect(page.getByTestId('refund-gift-sale')).toContainText('cancelled with it');
+    await expect(page.getByTestId('refund-gift-sale')).not.toContainText('cannot be refunded here');   // the old words, from before a card sale could be refunded
+    await page.getByTestId('refund-open-0').click();
+    await expect(page.getByTestId('refund-amount')).toHaveValue('5000');
+    await expect(page.getByTestId('refund-amount')).toHaveAttribute('readonly', '');
+    await expect(page.getByTestId('refund-left')).toContainText('The whole payment goes back at once');
+    await page.getByTestId('refund-reason').fill('The customer returned the card');
+    await page.getByTestId('refund-submit').click();
+    await expect(page.getByTestId('refund-problem')).toContainText('Part of this card has already been spent, so the money cannot be refunded here.');
+    await expect(page.getByTestId('refund-done')).toHaveCount(0);
+    await page.getByTestId('refund-back').click();                                            // the form is still open: back to the bill's payments, then close
     await page.getByTestId('refund-close').click();
 
     // The card payment: ZestPoint says that no money moves (a demonstration payment here).

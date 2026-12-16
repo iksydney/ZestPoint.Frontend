@@ -70,12 +70,33 @@ export const TROUBLESHOOTING: Chapter = {
         ['This PIN is temporarily locked. Ask a manager to reset it, or try again later.', 'Five wrong PINs on that person: it stays locked for 15 minutes', 'Wait 15 minutes, or have a manager reset the PIN'],
         ['The person is right but may not authorise here', 'Their role does not hold the right to approve (or to refund) at this branch', 'Use someone whose role holds it. By default a Supervisor can approve voids but cannot refund.'],
         ['At most 900.00 can still be refunded on this payment.', 'More was typed than is left on that payment, or someone has already refunded part of it', 'Type no more than the window says is left ("Up to ...")'],
-        ['Money taken for a gift card that was sold cannot be refunded here.', 'The bill sold a gift card', 'A manager cancels the card and issues a new one on **Gift Cards**'],
+        ['Part of this card has already been spent, so the money cannot be refunded here. A manager can cancel it and issue a new card for what is left (Gift Cards).', 'The bill sold a gift card, and some of the card was spent after that', 'A manager cancels the card and issues a new one for what is left on **Gift Cards**'],
+        ['This card was cancelled and its balance moved to a new card, so the money cannot be refunded here. A manager can cancel the new card instead (Gift Cards).', 'The bill sold a gift card, and the card was lost and replaced by a new one', 'A manager cancels the new card on **Gift Cards** instead'],
         ['That gift card can no longer take the money back (it was cancelled or has expired).', 'The payment was made with a card that has since been cancelled or has expired', 'Tick **Pay it out in cash instead of back onto the card**'],
         ['A refund needs a connection', 'The device is offline and a refund is recorded by the server only', 'Wait until the connection is back and press **Refund** again'],
         ['Start your shift (Start / End of Day) before refunding cash, so the cash that goes back is counted in your drawer.', 'Your company has ticked **Cash refunds need an open shift** in **Settings**, and you have no shift running. It holds back cash that goes out of a drawer: a cash payment, or a gift card paid out in cash', 'Press **Open Start / End of Day** in the refund window (or open **Sell**, **Start / End of Day**), start your shift and refund again. Card, transfer, points and gift-card-back refunds are not held back']
       ]),
       careful('Every refused attempt is recorded, with who tried, under **Refunds** in the activity log (a refused approval of a refund is **pos.refund.authorisation_refused**, and says which right was asked for). The code and PIN are never stored or logged.')
+    ]),
+    section('ts-lost-card', 'A lost gift card cannot be found or replaced', [
+      table(['What it says', 'What it means', 'What to do'], [
+        ['No card with something left on it matches that.', 'The card is cancelled, has nothing left, or what you typed does not match the number, the last four characters, or the name, phone or e-mail it was sold for', 'Try the number or the last four characters, or ask the customer what name, phone or e-mail it was given to. A cancelled card is never shown'],
+        ['The server\'s own sentence in red, and the PIN box is empty again', 'The manager\'s details were not accepted: a wrong staff code or PIN, or a person who may not manage gift cards at this branch', 'Type them again, or ask another manager who may manage gift cards. The refusal is in the activity log, under **Gift cards**'],
+        ['Finding a card needs a connection', 'The device is offline, and the manager\'s details are checked on the server', 'Wait until the connection is back and press **Lost card** again']
+      ])
+    ]),
+    section('ts-undo', 'A batch cannot be undone', [
+      table(['What it says', 'What it means', 'What to do'], [
+        ['Only the person who recorded a run can undo it.', 'Someone else recorded the batch', 'The person who recorded it presses **Undo**. If it is wrong now, put it right with a stock adjustment'],
+        ['A run can be undone within 30 minutes of recording it, and that time has passed.', 'The 30 minutes are over', 'Put it right with a stock adjustment and a note saying why'],
+        ['Some of the (item) this run made has already been sold or used, so it cannot be undone.', 'Some of the portions were sold, written off or issued', 'Put it right with a stock adjustment and a note saying why']
+      ])
+    ]),
+    section('ts-link-off', 'A link says it is not valid', [
+      table(['What the customer or supplier sees', 'Why', 'What to do'], [
+        ['This receipt link is not valid, or This link is not valid (on a purchase order)', 'A manager switched the link off for good, or the link was copied wrongly', 'A switched-off link cannot be switched on again, and pressing **Share** does not make a new one. Print the document from the screen of the business. Check a link that was copied by hand'],
+        ['The Share window says the link was switched off', 'A manager already switched it off', 'Nothing more can be shared as a link for that document. It can still be printed from the screen']
+      ])
     ]),
     section('ts-price-difference', 'A cash difference cannot be cleared', [
       p('These come from **Clear** on **Sell**, **Reports**, **Offline Price Differences**. The window stays open and shows the sentence.'),

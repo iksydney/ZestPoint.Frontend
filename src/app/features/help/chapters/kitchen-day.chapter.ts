@@ -73,7 +73,7 @@ export const KITCHEN_DAY: Chapter = {
         'A batch you send twice (a lost signal, a double press) is recorded once.',
         'If you sell more slices than were recorded as made, the sale is **never held up**. The kitchen is told once a day for that item, so the next batch gets recorded.'
       ),
-      notYet('A recorded batch **cannot be undone**. If you made a mistake, put it right with a stock adjustment and write a note saying why.'),
+      p('**Recorded one by mistake?** Press **Undo** on its row under **Recent batches**. Only the person who recorded the batch can, within 30 minutes of recording it and while all of its portions are still on the shelf. Give a reason (at least three letters): the ingredients go back into stock, the portions come off the shelf, and the batch stays in the list, marked **Undone**, with who undid it and why. An undone batch is left out of the **Production Variance Report**. If the 30 minutes have passed, or some of the portions have already been sold, written off or issued, ZestPoint says so and the batch stays as it is: put it right with a stock adjustment and a note saying why. The undo is in the activity log, under **Kitchen and production**.'),
       notYet('The phone app has no screen for batches. Record them on the website.')
     ]),
     section('kd-issues', 'Asking the store for stock', [
@@ -138,7 +138,7 @@ export const KITCHEN_DAY: Chapter = {
       p('The first four are under **Kitchen**, **Reports**. The last is under **Purchasing**, **Reports**. People who may not see costs do not see cost columns.')
     ]),
     section('kd-limits', 'What the kitchen part does not do yet', [
-      notYet('A recorded batch cannot be undone; correct it with a stock adjustment and a note.'),
+      notYet('A recorded batch can be undone only by the person who recorded it, within 30 minutes and while its portions are still on the shelf. After that, correct it with a stock adjustment and a note.'),
       notYet('The day used for alerts, and the weekday on the prep list, start and end at midnight in universal time (UTC), not at midnight in your branch, so something late at night may count as the next day.'),
       notYet('Photos of receipts from market runs and deliveries are kept but are not shown back on the website yet.'),
       notYet('**Actual Against Expected Use Report** only means something if stock takes were done in the period. Without them it cannot say what is unexplained.'),

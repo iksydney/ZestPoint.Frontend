@@ -1,5 +1,5 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
+import { ChangeDetectionStrategy, Component, LOCALE_ID, OnInit, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { MessageChannel, MessageChannelStateDto, MessageLogDto, MessageStatus, MessageUsageDto, PushPhoneDto } from '../../core/models/messaging.model';
 import { toApiError } from '../../core/services/api.util';
@@ -112,7 +112,7 @@ const PAGE = 25;
                 <zp-status-badge [tone]="m.status === 'Sent' ? 'success' : m.status === 'Failed' ? 'danger' : 'warning'">{{ m.status === 'Queued' ? 'Waiting' : m.status }}</zp-status-badge>
                 @if (m.error) { <span class="mt-1 block max-w-xs text-xs text-ink/80" data-testid="msg-error-text">{{ m.error }}</span> }
                 @if (m.note) { <span class="mt-1 block max-w-xs text-xs text-ink/70">{{ m.note }}</span> }
-                @if (m.status === 'Queued' && m.channel === 'Email' && m.attempts > 0) { <span class="mt-1 block max-w-xs text-xs text-ink/80" data-testid="msg-tries-note">Tried {{ m.attempts === 1 ? 'once' : m.attempts + ' times' }}. It is tried again by itself, a little later each time. If it still cannot go, it stops and waits here with Try again.</span> }
+                @if (m.status === 'Queued' && m.channel === 'Email' && m.attempts > 0) { <span class="mt-1 block max-w-xs text-xs text-ink/80" data-testid="msg-tries-note">Tried {{ m.attempts === 1 ? 'once' : m.attempts + ' times' }}. @if (nextTry(m); as when) { {{ when }}, and a little later each time after that. } @else { It is tried again by itself, a little later each time. } If it still cannot go, it stops and waits here with Try again.</span> }
               </td>
               <td class="text-right">@if (m.status === 'Failed' && (m.to || m.channel === 'Push')) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'msg-retry-' + m.subject" [disabled]="retrying() === m.id" (click)="retry(m)">Try again</button> }</td>
             </tr>
@@ -129,6 +129,7 @@ const PAGE = 25;
 export class MessagesComponent implements OnInit {
   private readonly api = inject(MessagesApi);
   private readonly notices = inject(NoticesStore);
+  private readonly locale = inject(LOCALE_ID);
 
   protected readonly usage = signal<MessageUsageDto | null>(null);
   protected readonly rows = signal<readonly MessageLogDto[]>([]);
@@ -152,6 +153,20 @@ export class MessagesComponent implements OnInit {
   });
 
   ngOnInit(): void { void this.reload(1); }
+
+  /**
+   * When a waiting message that has been tried will be tried again, in the person's own time: "Will try again at 14:35", with the day when it is not today, and "It is due to be tried again any moment now"
+   * when that time has come and the server has not yet run it. Null when the server sent no time (an older server, or a message that was never tried): the note then promises none.
+   */
+  protected nextTry(m: MessageLogDto): string | null {
+    if (!m.nextTryAtUtc) return null;
+    const at = new Date(m.nextTryAtUtc);
+    if (Number.isNaN(at.getTime())) return null;
+    if (at.getTime() <= Date.now()) return 'It is due to be tried again any moment now';
+    const today = new Date();
+    const sameDay = at.getFullYear() === today.getFullYear() && at.getMonth() === today.getMonth() && at.getDate() === today.getDate();
+    return `Will try again at ${formatDate(at, sameDay ? 'HH:mm' : 'd MMM, HH:mm', this.locale)}`;
+  }
 
   protected label(c: MessageChannel): string { return c === 'InApp' ? 'In the app' : c === 'Email' ? 'E-mail' : c === 'Sms' ? 'SMS' : c === 'Push' ? 'Push to phones' : 'WhatsApp'; }
 

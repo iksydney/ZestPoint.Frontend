@@ -3,9 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiEnvelope } from '../models/api.model';
 import {
-  GiftCardBalanceDto, GiftCardDto, GiftCardListDto, GiftCardReissueDto, PublicGiftCardBalanceDto, StartGiftCardSaleRequest
+  GiftCardBalanceDto, GiftCardDto, GiftCardListDto, GiftCardLookupRequest, GiftCardReissueDto, PublicGiftCardBalanceDto, StartGiftCardSaleRequest
 } from '../models/gift-card.model';
-import { OrderDto } from '../models/ops.model';
+import { OrderDto, VoidAuthorizer } from '../models/ops.model';
 import { unwrap } from './api.util';
 
 /**
@@ -43,6 +43,19 @@ export class GiftCardsApi {
 
   cancelAndReissue(id: string, reason: string): Observable<GiftCardReissueDto> {
     return this.http.post<ApiEnvelope<GiftCardReissueDto>>(`/api/v1/gift-cards/${id}/cancel-reissue`, { reason }).pipe(unwrap());
+  }
+
+  /**
+   * A cashier finds the card a customer lost, at the till: at most ten cards that are not cancelled and still hold a balance, by the number, the last four characters, or what the holder gave (name, phone, e-mail).
+   * A person who does not hold the right to manage gift cards sends a manager's own details in `authorizer`, typed for this search; a refusal is the server's sentence. The search is audited.
+   */
+  lookup(body: GiftCardLookupRequest): Observable<GiftCardDto[]> {
+    return this.http.post<ApiEnvelope<GiftCardDto[]>>('/api/v1/gift-cards/lookup', body).pipe(unwrap());
+  }
+
+  /** The same reissue as the manager's own, asked for at the till: the signed-in person holds the right to manage gift cards, or a manager's details in `authorizer` approve it (and are named as the one who cancelled the card). */
+  cancelAndReissueAuthorised(id: string, reason: string, authorizer: VoidAuthorizer | null): Observable<GiftCardReissueDto> {
+    return this.http.post<ApiEnvelope<GiftCardReissueDto>>(`/api/v1/gift-cards/${id}/cancel-reissue/authorised`, authorizer ? { reason, authorizer } : { reason }).pipe(unwrap());
   }
 
   /** The holder's own check, with no sign-in. */

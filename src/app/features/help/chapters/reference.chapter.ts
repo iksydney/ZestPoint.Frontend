@@ -34,14 +34,14 @@ export const NOT_YET: Chapter = {
         '**Selling by weight at the till:** an item can be marked as sold by a scale, but the till does not read a scale for sales yet.',
         '**No web store.** An item can be marked as listed on a web store, but there is no web store.',
         '**Loyalty points and gift cards** need a connection. They cannot be used offline. **Card and transfer** need one too, except on the phone at a company whose payment provider only records them: there they can be typed in with no signal.',
-        '**A refund gives money back and nothing else.** It needs a connection (nothing is queued). It does not put the goods back in stock (add them back on **Stock Qty Adjustments**), and the receipt is not changed and lists no refund (the customer\'s paper for a refund is its slip, which ZestPoint makes for every refund and for the money given back when a layby is cancelled, one slip for each payment that went back; a refund made before slips existed has its slip made when it is asked for, with **Make its slip** in the bill\'s refund window, or on the cancelled layby\'s row on **Laybys**). A bill that sold a gift card cannot be refunded here. Unless **Cash refunds need an open shift** is ticked in **Settings**, a cash refund made while no shift is running is counted in no drawer.',
+        '**A refund gives money back and nothing else.** It needs a connection (nothing is queued). It does not put the goods back in stock (add them back on **Stock Qty Adjustments**), and the receipt is not changed and lists no refund (the customer\'s paper for a refund is its slip, which ZestPoint makes for every refund and for the money given back when a layby is cancelled, one slip for each payment that went back; a refund made before slips existed has its slip made when it is asked for, with **Make its slip** in the bill\'s refund window, or on the cancelled layby\'s row on **Laybys**). Unless **Cash refunds need an open shift** is ticked in **Settings**, a cash refund made while no shift is running is counted in no drawer.',
         '**ZestPoint insists on a shift only for a payment.** The Point of Sale asks everyone who sells or takes orders to start a shift, on the screen. ZestPoint itself still accepts a bill or an order with no shift behind it. The one thing it refuses is a payment taken by a person with no shift running, and only while **Staff must start a shift before taking payments** is ticked in **Settings** (it is ticked for every company). A payment taken without a connection is the exception: if it arrives and the person had no shift, ZestPoint keeps it, leaves it out of every drawer count and tells the owner and the managers of the branch with a notice and a Loss Prevention alert.',
         '**Hotel room charging and an enterprise interface** are marked "coming soon" in the plans and do nothing yet.'
       )
     ]),
     section('ny-kitchen', 'The kitchen and the store', [
       list(
-        '**A recorded batch cannot be undone.** Correct it with a stock adjustment and a note.',
+        '**A recorded batch can be undone only for a short while.** The person who recorded it can undo it within 30 minutes, while its portions are still on the shelf. After that, or once some were sold or used, correct it with a stock adjustment and a note.',
         '**Expired stock stays on the count** until a person writes it off. ZestPoint warns but does not remove it.',
         '**A dish\'s food cost does not include its options or add-ons.**',
         '**The days used for kitchen alerts, and the weekday on the prep list, start at midnight in universal time (UTC),** not at midnight in your branch.',
@@ -56,7 +56,7 @@ export const NOT_YET: Chapter = {
     section('ny-messages', 'Messages and notices', [
       list(
         '**SMS and WhatsApp are not available yet.** They need a provider account. Until then a message on them fails with that reason and is never pretended to have been sent.',
-        '**E-mail** goes out only when whoever runs ZestPoint has set up its mail on the server. A message that cannot be sent is tried again by itself, a little later each time, several times over; if it still cannot go it waits on **Messages** with the reason, and **Try again** sends it once more. The Messages screen does not yet say at what time the next try will be.',
+        '**E-mail** goes out only when whoever runs ZestPoint has set up its mail on the server. A message that cannot be sent is tried again by itself, a little later each time, several times over; if it still cannot go it waits on **Messages** with the reason, and **Try again** sends it once more.',
         '**Notifications on phones** need the server to have been given a key by whoever runs ZestPoint, and work on Android only. There is no iPhone support yet.',
         '**The low-stock notice** comes once a day for each branch and lists what is low then.',
         'There are **no notices** for a layby or consignment that is due, for a kitchen ticket waiting too long, or for a bill the waiter paid themselves.',

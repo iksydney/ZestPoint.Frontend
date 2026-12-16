@@ -7,8 +7,12 @@ import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { RolesApiService, StaffApiService } from '../../core/services/staff.services';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
+import { InvitationNote, InvitationNoteComponent, invitationNote } from './invitation-note.component';
 
 type Step = 'keep' | 'choose' | 'existing' | 'new';
+
+/** One line of what was done in this window: plain words, or (for an invitation) the server's sentence with how the e-mail went. */
+interface SummaryLine { readonly text: string; readonly invitation?: InvitationNote }
 
 /**
  * "Who works at this branch?" (owner's decision, 2026-11-22). Opens right after a branch is created and from the branch's own row: a new branch is not visible to people it was not
@@ -18,7 +22,7 @@ type Step = 'keep' | 'choose' | 'existing' | 'new';
  */
 @Component({
     selector: 'zp-branch-people',
-    imports: [FormsModule, DialogComponent],
+    imports: [FormsModule, DialogComponent, InvitationNoteComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <zp-dialog [open]="open()" [title]="'Who works at ' + branchName() + '?'" [wide]="true" (closed)="finish()">
@@ -56,7 +60,7 @@ type Step = 'keep' | 'choose' | 'existing' | 'new';
               <section class="space-y-3" aria-label="Choose what to do" data-testid="bp-choose">
                 <p class="text-sm">Who will work at <strong>{{ branchName() }}</strong>? Only the people you add here see it, and you, as the owner. You can come back to this window from the branch's "Staff of this branch" button.</p>
                 @if (summary().length) {
-                  <ul class="rounded-lg bg-ink/5 px-3 py-2 text-sm" data-testid="bp-summary">@for (line of summary(); track $index) { <li data-testid="bp-summary-line">{{ line }}</li> }</ul>
+                  <ul class="space-y-1 rounded-lg bg-ink/5 px-3 py-2 text-sm" data-testid="bp-summary">@for (line of summary(); track $index) { <li data-testid="bp-summary-line">@if (line.invitation; as note) { <zp-invitation-note [note]="note" /> } @else { {{ line.text }} }</li> }</ul>
                 }
                 <div class="grid gap-2 sm:grid-cols-2">
                   <button type="button" class="btn-outline touch-target text-left" data-testid="bp-existing" (click)="goExisting()"><span class="block font-semibold">Add people who already work here</span><span class="block text-xs font-normal text-ink/70">Choose from your staff.</span></button>
@@ -141,7 +145,7 @@ export class BranchPeopleComponent {
   protected readonly data = signal<BranchStaffDto | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly summary = signal<readonly string[]>([]);
+  protected readonly summary = signal<readonly SummaryLine[]>([]);
   protected readonly search = signal('');
   protected readonly ticked = signal<ReadonlySet<string>>(new Set());
   protected readonly every = signal<ReadonlySet<string>>(new Set());
@@ -197,7 +201,7 @@ export class BranchPeopleComponent {
       try {
         this.data.set(await firstValueFrom(this.staffApi.setBranchStaff(id, { membershipIds: this.currentHere(), everyBranch: picked })));
         const names = this.limited().filter((p) => this.every().has(p.membershipId)).map((p) => p.displayName);
-        this.summary.update((s) => [...s, `Every branch again: ${names.join(', ')}.`]);
+        this.summary.update((s) => [...s, { text: `Every branch again: ${names.join(', ')}.` }]);
         this.changed.emit();
       } catch (err) { this.error.set(toApiError(err).message); this.busy.set(false); return; }
       this.busy.set(false);
@@ -225,7 +229,7 @@ export class BranchPeopleComponent {
       const added = [...after].filter((m) => !before.has(m)).map(name);
       const removed = [...before].filter((m) => !after.has(m)).map(name);
       this.data.set(saved);
-      this.summary.update((s) => [...s, ...(added.length ? [`Added: ${added.join(', ')}.`] : []), ...(removed.length ? [`Taken off: ${removed.join(', ')}.`] : [])]);
+      this.summary.update((s) => [...s, ...(added.length ? [{ text: `Added: ${added.join(', ')}.` }] : []), ...(removed.length ? [{ text: `Taken off: ${removed.join(', ')}.` }] : [])]);
       if (added.length || removed.length) this.changed.emit();
       this.step.set('choose');
     } catch (err) { this.error.set(toApiError(err).message); } finally { this.busy.set(false); }
@@ -262,7 +266,7 @@ export class BranchPeopleComponent {
       }));
       const made = said.result;
       // When an invitation was asked for, the server's own sentence says whether the e-mail went out, is waiting for another try or could not be sent: it stays in the list until the window closes.
-      this.summary.update((s) => [...s, `Created: ${made.staff.displayName} (staff code ${made.staff.staffCode}).`, ...(v.invite ? [said.message || 'The invitation was asked for. The Messages screen shows whether the e-mail went out.'] : [])]);
+      this.summary.update((s) => [...s, { text: `Created: ${made.staff.displayName} (staff code ${made.staff.staffCode}).` }, ...(v.invite ? [{ text: said.message || 'The invitation was asked for. The Messages screen shows whether the e-mail went out.', invitation: invitationNote(said.message || 'The invitation was asked for. The Messages screen shows whether the e-mail went out.', made.invitation) }] : [])]);
       this.toast.success(`${made.staff.displayName} added (staff code ${made.staff.staffCode}).`);
       this.data.set(await firstValueFrom(this.staffApi.branchStaff(id)));
       this.changed.emit();

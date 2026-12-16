@@ -203,6 +203,11 @@ export class OrdersApi {
   reprint(id: string): Observable<ReceiptDto> {
     return this.http.post<ApiEnvelope<ReceiptDto>>(`/api/v1/orders/${id}/receipt/reprint`, null).pipe(unwrap());
   }
+
+  /** A holder of the refund right (`pos.refund.process`) switches the receipt's web link off for good: the link answers "not valid" and no new one is made, however often the receipt is opened or printed. Answers with the receipt as it now stands. */
+  switchOffReceiptLink(id: string): Observable<ReceiptDto> {
+    return this.http.post<ApiEnvelope<ReceiptDto>>(`/api/v1/orders/${id}/receipt/switch-off-link`, {}).pipe(unwrap());
+  }
 }
 
 @Injectable({ providedIn: 'root' })

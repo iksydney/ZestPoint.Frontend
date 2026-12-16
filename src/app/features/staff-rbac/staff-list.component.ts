@@ -13,6 +13,7 @@ import { BranchesApiService, RolesApiService, StaffApiService } from '../../core
 import { ConfirmService, DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
+import { InvitationNote, InvitationNoteComponent, invitationNote } from './invitation-note.component';
 
 type Tone = 'success' | 'warning' | 'danger' | 'primary';
 
@@ -22,7 +23,7 @@ type Tone = 'success' | 'warning' | 'danger' | 'primary';
  */
 @Component({
     selector: 'zp-staff-list',
-    imports: [DatePipe, FormsModule, DialogComponent, SearchSelectComponent, StatusBadgeComponent],
+    imports: [DatePipe, FormsModule, DialogComponent, SearchSelectComponent, StatusBadgeComponent, InvitationNoteComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-end gap-2">
@@ -144,7 +145,7 @@ type Tone = 'success' | 'warning' | 'danger' | 'primary';
       @if (added(); as a) {
         <div class="space-y-3" data-testid="staff-added">
           <p class="text-sm"><strong>{{ a.displayName }}</strong> has been added. Give them this staff code: they need it every time they sign in.</p>
-          @if (invite(); as note) { <p class="sys-alert sys-alert-info text-sm" role="status" data-testid="invite-result">{{ note }}</p> }
+          @if (invite(); as note) { <zp-invitation-note [note]="note" /> }
           <div class="rounded-lg border border-ink/15 bg-ink/5 p-4 text-center">
             <p class="text-xs uppercase tracking-wide text-ink/70">Staff code</p>
             <p class="font-mono text-3xl font-bold tracking-wider" data-testid="staff-added-code">{{ a.staffCode }}</p>
@@ -175,7 +176,7 @@ type Tone = 'success' | 'warning' | 'danger' | 'primary';
           <span class="text-ink/70">{{ d.activeSessions }} active session(s)</span>
         </div>
         @if (devLink()) { <p class="sys-alert sys-alert-info mb-3 break-all" role="status">Development invitation link: <a [href]="devLink()" class="underline" data-testid="dev-invite-link">{{ devLink() }}</a>@if (devPin()) { <br />Development default PIN: <strong data-testid="dev-default-pin">{{ devPin() }}</strong> }</p> }
-        @if (invite(); as note) { <p class="sys-alert sys-alert-info mb-3" role="status" data-testid="invite-result">{{ note }}</p> }
+        @if (invite(); as note) { <div class="mb-3"><zp-invitation-note [note]="note" /></div> }
         @if (dError()) { <p class="sys-alert sys-alert-danger mb-3" role="alert" data-testid="detail-error">{{ dError() }}</p> }
 
         <div class="grid gap-4 md:grid-cols-2">
@@ -303,7 +304,7 @@ export class StaffListComponent {
   protected readonly added = signal<StaffDetailDto | null>(null);
   protected readonly devPin = signal<string | null>(null);
   /** What the server said about the invitation e-mail the last time one was asked for (sent, waiting for another try, or could not be sent and why). Shown as it came, never replaced by a fixed "sent". */
-  protected readonly invite = signal<string | null>(null);
+  protected readonly invite = signal<InvitationNote | null>(null);
   protected readonly sessions = signal<SessionDto[]>([]);
   protected readonly newPin = signal('');
   protected readonly cardUid = signal('');
@@ -382,7 +383,7 @@ export class StaffListComponent {
       }));
       const result = said.result;
       this.createOpen.set(false);
-      this.invite.set(v.sendInvitation ? said.message || INVITE_ASKED : null);
+      this.invite.set(v.sendInvitation ? invitationNote(said.message || INVITE_ASKED, result.invitation) : null);
       this.toast.success(`${result.staff.displayName} added (staff code ${result.staff.staffCode}).`);
       if (result.devInviteLink) { this.devLink.set(result.devInviteLink); this.devPin.set(result.devDefaultPin); this.detail.set(result.staff); this.beginEdit(result.staff); }
       else this.added.set(result.staff);
@@ -528,9 +529,9 @@ export class StaffListComponent {
       this.devLink.set(said.result.devInviteLink);
       this.devPin.set(said.result.devDefaultPin);
       // The server says whether the e-mail went out, is waiting for another try or could not be sent: the screen says the same, and stays saying it (it is not a green "sent" that may be untrue).
-      const note = said.message || INVITE_ASKED;
-      this.invite.set(note);
-      this.toast.info(note);
+      const text = said.message || INVITE_ASKED;
+      this.invite.set(invitationNote(text, said.result.invitation));
+      this.toast.info(text);
     } catch (err) {
       this.dError.set(toApiError(err).message);
     }

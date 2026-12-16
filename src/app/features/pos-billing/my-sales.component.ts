@@ -8,7 +8,7 @@ import { printReceipt } from '../../core/receipt/receipt-render';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { OrdersApi } from '../../core/services/ops.services';
-import { DialogComponent } from '../../shared/ui/feedback';
+import { DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { ReceiptShareComponent, ReceiptViewComponent } from '../../shared/ui/receipt.components';
 import { ReportViewComponent } from '../reports/report-view.component';
 import { RefundDialogComponent } from './refund-dialog.component';
@@ -45,7 +45,7 @@ import { RefundDialogComponent } from './refund-dialog.component';
       @if (receipt(); as r) {
         <div class="grid gap-4 md:grid-cols-[20rem_minmax(0,1fr)]" data-testid="sale-receipt">
           <zp-receipt-view [receipt]="r" />
-          <zp-receipt-share [receipt]="r" [showPrint]="canPrint()" (print)="reprint()" />
+          <zp-receipt-share [receipt]="r" [showPrint]="canPrint()" [canSwitchOff]="canSwitchOffLink()" (print)="reprint()" (switchOff)="switchOffLink()" />
         </div>
         @if (error()) { <p class="sys-alert sys-alert-danger mt-2" role="alert">{{ error() }}</p> }
       } @else { <p class="text-ink/70" [attr.role]="error() ? 'alert' : 'status'" data-testid="sale-receipt-wait">{{ error() ?? 'Loading...' }}</p> }
@@ -55,6 +55,7 @@ import { RefundDialogComponent } from './refund-dialog.component';
 export class MySalesComponent {
   private readonly auth = inject(AuthService);
   private readonly orders = inject(OrdersApi);
+  private readonly toast = inject(ToastService);
 
   private readonly seesAll = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_SALES_VIEW_ALL));
   /** The staff picker is offered only to people who may see everyone's sales; the server refuses anyone else who asks. */
@@ -65,6 +66,8 @@ export class MySalesComponent {
     + (this.canRefund() ? ', or to refund a payment.' : '.'));
   /** Printing again is counted on the receipt, and is for people who take payments. */
   protected readonly canPrint = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
+  /** A holder of the refund right may switch a receipt's web link off, for good. */
+  protected readonly canSwitchOffLink = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_REFUND_PROCESS));
   /** Whoever takes payments may start a refund; a person who does not hold the refund right has a manager approve it in the dialog. The server decides. */
   protected readonly canRefund = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_PAYMENT_PROCESS));
   private readonly report = viewChild(ReportViewComponent);
@@ -102,6 +105,15 @@ export class MySalesComponent {
     this.opened.set(true);
     try { this.receipt.set(await firstValueFrom(this.orders.receipt(id))); }
     catch (err) { this.error.set(toApiError(err).message); }
+  }
+
+  protected async switchOffLink(): Promise<void> {
+    if (!this.orderId) return;
+    this.error.set(null);
+    try {
+      this.receipt.set(await firstValueFrom(this.orders.switchOffReceiptLink(this.orderId)));
+      this.toast.success('The link to this receipt is switched off.');
+    } catch (err) { this.error.set(toApiError(err).message); }
   }
 
   protected async reprint(): Promise<void> {

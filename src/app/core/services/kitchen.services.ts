@@ -17,6 +17,8 @@ export class KitchenApi {
   saveBatchRecipe(itemId: string, body: SaveBatchRecipeRequest): Observable<BatchRecipeDto> { return this.http.put<ApiEnvelope<BatchRecipeDto>>(`/api/v1/inventory/items/${itemId}/batch-recipe`, body).pipe(unwrap()); }
   productionItems(branchId: string): Observable<ProductionItemDto[]> { return this.http.get<ApiEnvelope<ProductionItemDto[]>>('/api/v1/production/items', { params: new HttpParams().set('branchId', branchId) }).pipe(unwrap()); }
   productionRuns(branchId: string): Observable<ProductionRunDto[]> { return this.http.get<ApiEnvelope<ProductionRunDto[]>>('/api/v1/production/runs', { params: new HttpParams().set('branchId', branchId) }).pipe(unwrap()); }
+  /** The person who recorded a batch undoes it, within 30 minutes and while its portions are still on the shelf: the ingredients go back and the portions come off (`reason` 3 to 300 letters). The server's refusals (403 not yours, 409 too late or the portions have gone) are its own sentences. */
+  undoRun(id: string, reason: string): Observable<ProductionRunDto> { return this.http.post<ApiEnvelope<ProductionRunDto>>(`/api/v1/production/runs/${id}/undo`, { reason }).pipe(unwrap()); }
   recordRun(body: RecordRunRequest): Observable<ProductionRunDto> { return this.http.post<ApiEnvelope<ProductionRunDto>>('/api/v1/production/runs', body).pipe(unwrap()); }
 
   // ---- store issues

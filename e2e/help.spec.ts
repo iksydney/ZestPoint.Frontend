@@ -92,6 +92,28 @@ test.describe('The manual content (no browser)', () => {
     expect(text, 'the first-day chapter says how the invitation went').toContain('whether the e-mail was sent, is waiting for another try, or could not be sent');
     expect(text).toContain('Resend invite');
   });
+
+  test('the manual says what W11 built: a gift card sale is refunded whole, a lost card is replaced at the till, a link is switched off for good, a batch is undone, phone sign-ins end after 90 days and a new phone is told, and the old "cannot" limits are gone', () => {
+    const text = manualPlainText();
+    const chapter = (id: string): string => (MANUAL.find((c) => c.id === id)?.sections ?? []).map((s) => `${s.title} ${s.blocks.map(textOf).join(' ')}`).join(' ');
+    expect(text, 'a gift card sale is refunded in full, and the card goes with it').toContain('refunded in full');
+    expect(text).toContain('Lost card**, beside **Gift card**');
+    expect(text, 'the receipt and order links never expire and a manager switches them off').toContain('does not expire');
+    expect(text).toContain('whose role may refund switches it off');
+    expect(text, 'a batch recorded by mistake is undone by the person who recorded it').toContain('Undo** on its row under **Recent batches**');
+    expect(text, 'the phone ceiling').toContain('90 days after the day it began**, however often the phone is used, and a renewal does not move that day');
+    expect(text, 'the new phone notice').toContain('A new phone signed in**, with the person\'s name and the phone, marked **Warning**');
+    expect(text, 'the troubleshooting chapter carries the new refusals').toContain('Part of this card has already been spent, so the money cannot be refunded here');
+    expect(text).toContain('moved to a new card, so the money cannot be refunded here');
+    expect(text).toContain('A run can be undone within 30 minutes of recording it, and that time has passed.');
+    expect(text).toContain('Only the person who recorded a run can undo it.');
+    expect(text).toContain('No card with something left on it matches that.');
+    // What used to be listed as not built has come out of the limits.
+    const limits = chapter('not-yet');
+    expect(limits, 'the limits chapter no longer says a gift card sale cannot be refunded').not.toMatch(/gift card[^.]*cannot be refunded|cannot be refunded[^.]*gift card/i);
+    expect(limits, 'the limits chapter no longer says the next try time is not shown').not.toContain('at what time the next try will be');
+    expect(text, 'no sentence says a link cannot be switched off or withdrawn').not.toMatch(/(link|receipt|order)[^.]*cannot be (switched off|withdrawn|cancelled)/i);
+  });
 });
 
 /**

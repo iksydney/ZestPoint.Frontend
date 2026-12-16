@@ -18,6 +18,8 @@ export interface MessageLogDto {
   sentAtUtc: string | null;
   error: string | null;
   note: string | null;
+  /** When a waiting message that has been tried will be tried again (UTC). Null for a message that never went out, and for one that is sent, failed or cancelled. Older servers do not send it. */
+  nextTryAtUtc?: string | null;
 }
 
 export interface MessageChannelStateDto {

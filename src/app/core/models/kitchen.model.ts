@@ -62,6 +62,14 @@ export interface ProductionRunDto {
   recordedByName: string;
   recordedAtUtc: string;
   lines: { ingredientItemId: string; ingredientName: string; quantity: number; cost: number | null }[];
+  /** The person signed in recorded it, it is not undone, and the 30 minutes are not over. The server decides again (and checks that the portions are still on the shelf). Absent from an older server. */
+  canUndo?: boolean;
+  /** When the 30 minutes end (UTC); null once the run is undone. */
+  undoableUntilUtc?: string | null;
+  /** When and by whom a run was undone, and why: all null for a run that stands. An undone run is left out of the production report. */
+  undoneAtUtc?: string | null;
+  undoneByName?: string | null;
+  undoReason?: string | null;
 }
 
 export type StockIssueStatus = 'Requested' | 'Issued' | 'Received' | 'Cancelled';

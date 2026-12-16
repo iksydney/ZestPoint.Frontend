@@ -33,7 +33,7 @@ export const CONNECTS: Chapter = {
         '**Market runs** (**Purchasing**, then **Market Runs**) for cash buying at a market, with no supplier and no order. The stock is counted in at once so the kitchen can cook, and a manager confirms the run afterwards.'
       ),
       p('The same screen also starts three other documents: a **direct delivery** (goods that arrived with no earlier order, booked in one step), a **return to a supplier**, and a **transfer between branches**.'),
-      p('A purchase order can be shared. Open it and press **Share** to send its link to the supplier by WhatsApp, e-mail, SMS or a QR code. They see that one order without signing in.'),
+      p('A purchase order can be shared. Open it and press **Share** to send its link to the supplier by WhatsApp, e-mail, SMS or a QR code. They see that one order without signing in. The link does not expire. A person who manages purchasing can **Switch the link off** in the same window, after being asked: the supplier then sees that it is no longer valid, and no new link is made for that order. The order can still be printed.'),
       p('Buying also records what you owe. **Supplier Payments** shows what you owe each supplier and lets you record what you pay. The reports **Aged Suppliers** and **Supplier\'s Statement of Account** show it by age and by supplier.'),
       notYet('A supplier\'s credit limit warns, it does not stop you. Posting over the limit asks for a reason, and the approver can see that reason.')
     ]),
@@ -97,6 +97,7 @@ export const CONNECTS: Chapter = {
         ['A market run waits to be confirmed, or a station asks the store for stock', 'Managers who confirm market runs; people who may hand stock over (not the person who asked)', 'Something is waiting for your approval'],
         ['Stock expires soon, a station sold more portions than were recorded, or a station\'s own stock runs short', 'People at that station, and stock managers for expiry', 'Something at your station needs you'],
         ['ZestPoint finds something unusual (loss prevention)', 'People who may see loss prevention', 'A loss-prevention alert'],
+        ['A person signs in on a phone the company has not seen them use before', 'The owner and the managers who may manage staff (not the person who signed in)', 'A new phone signed in'],
         ['The plan is ending or a payment is overdue', 'People who manage the subscription', 'Your plan is ending soon'],
         ['The daily summary is ready', 'The people you chose on **Daily Summary Set-up**', 'Your daily summary is ready']
       ]),

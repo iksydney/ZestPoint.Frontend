@@ -13,12 +13,12 @@ import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-sele
 /** What each kind of activity starts with. The server matches the start of the action's name. */
 const AREAS: readonly [string, string][] = [
   ['', 'Everything'], ['auth.', 'Sign-ins and sessions'], ['pos.order', 'Bills'], ['pos.line', 'Bill items'], ['pos.payment', 'Payments'], ['pos.void', 'Voids'], ['pos.refund', 'Refunds'], ['pos.discount', 'Discounts'], ['pos.shift', 'Shifts and cash'],
-  ['pos.tips', 'Tips paid out or donated'], ['pos.receipt', 'Receipts'], ['pos.layby', 'Laybys'], ['pos.', 'Everything at the till'], ['inventory.', 'Stock'], ['purchasing.', 'Purchasing'],
+  ['pos.tips', 'Tips paid out or donated'], ['pos.receipt', 'Receipts'], ['pos.layby', 'Laybys'], ['pos.', 'Everything at the till'], ['giftcard.', 'Gift cards'], ['inventory.', 'Stock'], ['kitchen.', 'Kitchen and production'], ['purchasing.', 'Purchasing'],
   ['product.', 'Products'], ['recipe.', 'Recipes'], ['ledger.', 'Ledger'], ['customer', 'Customers'], ['staff.', 'Staff'], ['role.', 'Roles'], ['settings.', 'Settings'], ['branding.', 'Branding'],
   ['company.', 'Company'], ['branch.', 'Branches'], ['sync.operation.discarded', 'Changes discarded on a phone'], ['demo.', 'Demonstration data']
 ];
 
-/** Plain words for the actions that were added with the controls of 2026-12 (a payment with no shift, the cash-out limit, a discount or cash out a supervisor was asked to approve, favourites) and for a phone's discard record. The code stays beside them. */
+/** Plain words for the actions that were added with the controls of 2026-12 (a payment with no shift, the cash-out limit, a discount or cash out a supervisor was asked to approve, favourites), for a phone's discard record, and for the ones of 2026-12-14 (a gift card refunded, looked for or reissued at the till, a slip printed, a link switched off, a batch undone, a new phone and the 90 days). The code stays beside them. */
 const ACTION_WORDS: Readonly<Record<string, string>> = {
   'pos.payment.taken_without_shift': 'A payment was taken with no shift open',
   'pos.shift.cash_out_unauthorised': 'A cash out above the limit was recorded with nobody\'s approval',
@@ -26,7 +26,17 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   'pos.shift.cash_out_authorisation_refused': 'A supervisor\'s approval of a cash out was refused',
   'settings.favourite_items.changed': 'Use of favourite items was switched on or off',
   'settings.cash_out_limit.changed': 'The cash-out limit was changed',
-  'sync.operation.discarded': 'A phone threw away changes it could not send'
+  'sync.operation.discarded': 'A phone threw away changes it could not send',
+  'auth.phone.signed_in': 'Someone signed in on a phone (newPhone says whether it was a phone they had not used before)',
+  'auth.session.phone_ceiling': 'A phone\'s sign-in was ended because it reached its 90 days: the person signs in again',
+  'giftcard.cancelled_by_refund': 'A gift card was cancelled because the money paid for it was refunded',
+  'giftcard.looked_up': 'A customer\'s lost gift card was looked for at the till (how many were found, never a code)',
+  'giftcard.cancelled_reissued': 'A gift card was cancelled and issued again on a new card (who asked and who approved it are in the details)',
+  'giftcard.authorisation_refused': 'A manager\'s details for finding or reissuing a gift card were refused',
+  'giftcard.slip_printed': 'A gift card slip was reported printed (the card, how many copies and the printer; never the code)',
+  'kitchen.production.undone': 'A batch was undone: its ingredients went back into stock and its portions came off the shelf',
+  'pos.receipt.link_switched_off': 'The web link of a receipt was switched off for good',
+  'purchasing.order.link_switched_off': 'The web link of a purchase order was switched off for good'
 };
 
 /**

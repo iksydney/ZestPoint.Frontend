@@ -9,6 +9,7 @@ import { GiftCardsApi } from '../../core/services/gift-cards.service';
 import { CameraScannerComponent, type ScanFeedback } from '../../shared/ui/camera-scanner.component';
 import { TourService } from '../../core/tour/tour.service';
 import { GiftCardIssuedComponent } from '../customers/gift-card-issued.component';
+import { LostGiftCardComponent } from './lost-gift-card.component';
 import { TableRequestsComponent } from './table-requests.component';
 import { BarLineState, LocalOrder, OrderDto, OrderKind, OrderLineDto, PaymentMethod, ProductDto, ReceiptDto, SellingUnitDto, VoidAuthorizer, VoidRequestDto, TableDto } from '../../core/models/ops.model';
 import { discountAmountOf, discountBasis, discountExceedsLimit } from '../../core/discount-limit';
@@ -59,6 +60,9 @@ interface BillRow {
 
 const q3 = (value: number): number => Math.round(value * 1000) / 1000;
 
+/** What happened to a scanned barcode: whether something was added, what to say, and whether a question box opened first (the camera steps aside for it). */
+interface ScanResult { readonly ok: boolean; readonly text: string; readonly asked: boolean }
+
 /** One mark per state and station with its total: "5 waiting at the bar", "2 ready to collect". */
 function stateMarks(sent: readonly OrderLineDto[]): readonly { readonly state: BarLineState; readonly station: string | null; readonly quantity: number }[] {
   const order = ['Waiting', 'Preparing', 'Ready', 'Collected', 'CantMake'];
@@ -81,7 +85,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
  */
 @Component({
     selector: 'zp-pos-billing',
-    imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, DialogComponent, GiftCardIssuedComponent, TableRequestsComponent, StatusBadgeComponent, BranchPickerComponent, SyncStatusComponent, VoidAuthoriserComponent, RefundDialogComponent, ReceiptViewComponent, ReceiptShareComponent, CameraScannerComponent, SearchSelectComponent, TaxTableComponent],
+    imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, DialogComponent, GiftCardIssuedComponent, LostGiftCardComponent, TableRequestsComponent, StatusBadgeComponent, BranchPickerComponent, SyncStatusComponent, VoidAuthoriserComponent, RefundDialogComponent, ReceiptViewComponent, ReceiptShareComponent, CameraScannerComponent, SearchSelectComponent, TaxTableComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -103,6 +107,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
           @if (canCreate()) { <button type="button" class="btn-primary whitespace-nowrap px-3 py-1.5 text-sm" data-testid="new-bill" [disabled]="readOnly()" (click)="openNew()">New</button> }
           @if (canCreate()) { <zp-table-requests [branchId]="branches.activeId()" [online]="online()" [currency]="store.currency()" (billChanged)="tableBillAccepted($event)" /> }
           @if (giftCardsOn() && canCreate()) { <button type="button" class="btn-outline whitespace-nowrap px-3 py-1.5 text-sm" data-testid="sell-gift-card" [disabled]="readOnly() || !online()" [attr.title]="online() ? null : 'Gift cards need a connection'" (click)="openGiftSale()">Gift card</button> }
+          @if (giftCardsOn() && canTakePayment()) { <button type="button" class="btn-outline whitespace-nowrap px-3 py-1.5 text-sm" data-testid="lost-gift-card" [disabled]="readOnly() || !online()" [attr.title]="online() ? 'A customer lost a gift card: find it and have it replaced' : 'Finding a lost card needs a connection'" (click)="lostCardOpen.set(true)">Lost card</button> }
         </div>
         <!-- The open bills could not be read and the cause was not a lost connection: one quiet line above the list, with Try again; the list below is what this device holds (FND-311). -->
         @if (store.billsProblem(); as problem) {
@@ -615,6 +620,9 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
       </form>
     </zp-dialog>
 
+    <!-- A customer lost a gift card: found by what they remember and issued again, with a manager's details typed for it -->
+    <zp-lost-gift-card [open]="lostCardOpen()" [branchId]="branches.activeId()" [companyName]="companyName()" (closed)="lostCardOpen.set(false)" />
+
     <!-- The card that was just issued: the code, once -->
     <zp-dialog [open]="dialog() === 'giftissued'" title="Gift card issued" (closed)="closeGiftIssued()">
       @if (giftIssued(); as card) { <zp-gift-card-issued [card]="card" [companyName]="companyName()" (done)="closeGiftIssued()" /> }
@@ -737,7 +745,7 @@ type Dialog = 'unlock' | 'new' | 'serial' | 'unit' | 'customer' | 'modifiers' | 
       @if (receipt(); as r) {
         <div class="grid gap-4 md:grid-cols-[20rem_minmax(0,1fr)]">
           <zp-receipt-view [receipt]="r" />
-          <zp-receipt-share [receipt]="r" [phone]="store.current()?.customer?.phone ?? null" (print)="reprint()" />
+          <zp-receipt-share [receipt]="r" [phone]="store.current()?.customer?.phone ?? null" [canSwitchOff]="canSwitchOffLink()" (print)="reprint()" (switchOff)="switchOffReceiptLink()" />
         </div>
         @if (receiptError()) { <p class="sys-alert sys-alert-danger mt-2" role="alert">{{ receiptError() }}</p> }
       } @else { <p class="text-ink/70">{{ receiptError() ?? 'Loading...' }}</p> }
@@ -1065,6 +1073,9 @@ export class PosBillingComponent implements OnInit {
 
   // ---- gift cards ----
   protected readonly giftCardsOn = computed(() => this.auth.accessModeFor(FEATURES.LOYALTY_GIFT_CARDS) === 'full');
+  /** The person may take payments, which is what the server asks of whoever finds a lost gift card at the till. */
+  protected readonly canTakePayment = computed(() => this.auth.hasPermission(this.perms.POS_PAYMENT_PROCESS));
+  protected readonly lostCardOpen = signal(false);
   protected readonly companyName = computed(() => this.auth.branding()?.companyName ?? '');
   /** The bill sells a gift card: it holds the card and nothing else, and it is paid through the server, which makes the card when it is paid in full. */
   protected readonly giftSale = computed(() => (this.store.current()?.giftCardAmount ?? 0) > 0);
@@ -1315,12 +1326,12 @@ export class PosBillingComponent implements OnInit {
     void this.run(async () => { for (const l of lines) await this.store.removeLine(l.id); });
   }
 
-  /** A barcode already in the cached catalogue is added at once, so scanning works offline. */
+  /** A barcode already in the catalogue the till read is added at once, so scanning works offline; one that is not is asked of the server. */
   protected async scan(): Promise<void> {
     const code = this.barcode().trim();
     if (!code) return;
     this.barcode.set('');
-    const result = this.addByCode(code);
+    const result = await this.addByCode(code);
     if (!result.ok) this.toast.error(result.text);
   }
 
@@ -1328,18 +1339,41 @@ export class PosBillingComponent implements OnInit {
    * Adds what a barcode belongs to and says what happened, for the typing box (a scanner that types) and the camera alike. A product that needs a question first
    * (a serial number, how it is sold, its options) opens that box: `asked` is true then, and the camera steps aside for it.
    */
-  private addByCode(code: string): { readonly ok: boolean; readonly text: string; readonly asked: boolean } {
+  private async addByCode(code: string): Promise<ScanResult> {
+    const blocked = this.scanBlocked();
+    if (blocked) return blocked;
+    const local = this.sellByCode(code, this.store.products());
+    if (local) return local;
+    // Not among the items this till read (an item made a moment ago on another screen): the server is asked, which a till with no signal cannot do (FND-233).
+    let found: ProductDto | null;
+    try { found = await this.store.productByBarcode(code); }
+    catch (err) {
+      const e = toApiError(err);
+      if (e.status === 0) return { ok: false, text: `No item on this device has the barcode ${code}, and there is no connection to ask the server.`, asked: false };
+      return { ok: false, text: e.status === 404 && !/not sold/i.test(e.message) ? `No product has the barcode ${code}.` : e.message, asked: false };
+    }
+    const again = this.scanBlocked();   // the bill may have changed while the server was asked
+    if (again) return again;
+    return (found && this.sellByCode(code, [found])) ?? { ok: false, text: `No product has the barcode ${code}.`, asked: false };
+  }
+
+  /** Why nothing can be added by a barcode right now, or null. */
+  private scanBlocked(): ScanResult | null {
     const bill = this.store.current();
     if (!bill || this.readOnly() || !this.canEdit() || this.giftSale()) return { ok: false, text: 'Open or start a bill first.', asked: false };
     if (bill.layby || bill.consignmentSaleId) return { ok: false, text: 'This bill\'s items are fixed. Start a new bill for anything else.', asked: false };
-    const hit = this.store.products().find((p) => p.barcode === code);
+    return null;
+  }
+
+  /** Adds what the barcode belongs to among these items (an item's own barcode, or the one printed on a case, which sells that case), or null when none of them has it. */
+  private sellByCode(code: string, products: readonly ProductDto[]): ScanResult | null {
+    const hit = products.find((p) => p.barcode === code);
     if (hit) { this.pick(hit); return { ok: true, text: hit.name, asked: this.dialog() !== null }; }
-    // The barcode printed on a case sells that case.
-    for (const p of this.store.products()) {
+    for (const p of products) {
       const unit = p.sellingUnits?.find((u) => u.barcode === code);
       if (unit) { this.serialChosen = null; this.continuePick(p, unit); return { ok: true, text: `${p.name} (${unit.name})`, asked: this.dialog() !== null }; }
     }
-    return { ok: false, text: `No product has the barcode ${code}.`, asked: false };
+    return null;
   }
 
   protected openCamera(): void {
@@ -1352,8 +1386,8 @@ export class PosBillingComponent implements OnInit {
     this.cameraFeedback.set(null);
   }
 
-  protected cameraScanned(code: string): void {
-    const result = this.addByCode(code);
+  protected async cameraScanned(code: string): Promise<void> {
+    const result = await this.addByCode(code);
     this.cameraFeedback.set({ text: result.text, ok: result.ok });
     if (result.asked) this.cameraOpen.set(false);
   }
@@ -1882,6 +1916,18 @@ export class PosBillingComponent implements OnInit {
       const printed = await firstValueFrom(this.ordersApi.reprint(o.id));
       this.receipt.set(printed);
       printReceipt(printed);   // the receipt by itself, not the screen around it
+    } catch (err) { this.receiptError.set(toApiError(err).message); }
+  }
+
+  /** A holder of the refund right switches the receipt's web link off for good; the server decides again and its sentence is shown if it refuses. */
+  protected readonly canSwitchOffLink = computed(() => this.auth.hasPermission(this.perms.POS_REFUND_PROCESS));
+  protected async switchOffReceiptLink(): Promise<void> {
+    const o = this.store.current();
+    if (!o) return;
+    this.receiptError.set(null);
+    try {
+      this.receipt.set(await firstValueFrom(this.ordersApi.switchOffReceiptLink(o.id)));
+      this.toast.success('The link to this receipt is switched off.');
     } catch (err) { this.receiptError.set(toApiError(err).message); }
   }
 }

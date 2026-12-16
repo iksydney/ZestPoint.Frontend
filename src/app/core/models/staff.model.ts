@@ -145,6 +145,17 @@ export interface StaffCreatedDto {
   readonly devInviteLink: string | null;
   /** The default PIN that went out in the invitation. Same development-only exposure as devInviteLink. */
   readonly devDefaultPin: string | null;
+  /** How the invitation e-mail went, beside the sentence in the answer: null when no invitation was asked for, and absent from an older server. */
+  readonly invitation?: InvitationDto | null;
+}
+
+/** The server's words for how an invitation e-mail went: sent, queued (waiting for another try), failed (and why, on Messages) or notSetUp (this server cannot send e-mail yet). Read case-blind. */
+export type InvitationState = 'sent' | 'queued' | 'failed' | 'notSetUp';
+
+export interface InvitationDto {
+  readonly state: string;
+  /** The invitation's message in the company's Messages log. */
+  readonly messageId: string;
 }
 
 export interface UpdateStaffRequest {

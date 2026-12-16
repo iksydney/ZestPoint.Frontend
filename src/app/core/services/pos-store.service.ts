@@ -47,6 +47,9 @@ const fromServer = (o: OrderDto): LocalOrder => ({ ...o, issuedGiftCards: null, 
 /** How often an open till reads the catalogue again, and the shortest gap between two reads: a window that is focused again and again must not ask each time (FND-105.4). */
 const CATALOG_REFRESH_MS = 5 * 60_000;
 const CATALOG_MIN_GAP_MS = 30_000;
+/** The catalogue is read in pages of this many items (the server's most) until every one the branch sells has come (FND-233); a safety stop keeps a server that never says it is done from being asked for ever. */
+const CATALOG_PAGE_SIZE = 500;
+const CATALOG_MAX_PAGES = 200;
 
 export type CatalogStatus = 'loading' | 'ready' | 'failed';
 
@@ -153,7 +156,7 @@ export class PosStore {
     if (!background) this._catalogStatus.set('loading');
     try {
       const [products, categories, settings, branches] = await Promise.all([
-        firstValueFrom(this.catalogApi.products({ branchId, activeOnly: true, pageSize: 500 })),
+        this.readAllProducts(branchId),
         firstValueFrom(this.catalogApi.categories()),
         firstValueFrom(this.settingsApi.get()),
         firstValueFrom(this.branchesApi.list())
@@ -162,7 +165,7 @@ export class PosStore {
       if (this.branchId !== branchId) return;          // the till moved to another branch while this was loading: it is not that branch's catalogue
       // A server that does not say how the branch rounds (an older one) leaves the till on the standard rule, as it always was.
       const rounding = branches.find((b) => b.id === branchId)?.rounding ?? STANDARD_BRANCH_ROUNDING;
-      this._products.set(products.items);
+      this._products.set(products);
       this._categories.set(categories.filter((c) => c.isActive));
       this._settings.set(settings);
       this._rounding.set(rounding);
@@ -170,7 +173,7 @@ export class PosStore {
       this._catalogStatus.set('ready');
       this._catalogProblem.set(null);
       await Promise.all([
-        this.db.cache(`${tenant}:products`, products.items),
+        this.db.cache(`${tenant}:products`, products),
         this.db.cache(`${tenant}:categories`, categories),
         this.db.cache(`${tenant}:settings`, settings),
         this.db.cache(`${tenant}:rounding:${branchId}`, rounding)
@@ -206,6 +209,40 @@ export class PosStore {
       }
     } finally {
       if (this.scope.isCurrent(generation)) this.catalogReading = false;
+    }
+  }
+
+  /**
+   * Every item the branch sells, read page by page (`catalog/products?branchId&activeOnly=true&page=N&pageSize=500`) until the items collected reach the `total` the server gave, so a shop with more than 500
+   * items can sell the 501st (FND-233: the till read one page of 500 and stopped). The server's order is the name and then the id, so a page never repeats or drops an item; an item met twice (one added while the
+   * pages were being read) is kept once. A page that fails fails the whole read: half a catalogue is never shown or saved as if it were all of it.
+   */
+  private async readAllProducts(branchId: string): Promise<ProductDto[]> {
+    const collected = new Map<string, ProductDto>();
+    for (let page = 1; page <= CATALOG_MAX_PAGES; page++) {
+      const answer = await firstValueFrom(this.catalogApi.products({ branchId, activeOnly: true, page, pageSize: CATALOG_PAGE_SIZE }));
+      for (const p of answer.items) collected.set(p.id, p);
+      if (answer.items.length === 0 || collected.size >= answer.total) break;
+    }
+    return [...collected.values()];
+  }
+
+  /**
+   * An item whose barcode is not among those read: the server is asked (`catalog/products/barcode/{code}?branchId`), because an item made a moment ago on another screen is not in what this till read yet.
+   * What it finds is added to what the till shows and sells, so it can be tapped and added to again; the next full read holds it anyway. The server's answer that no item has that barcode (404), or that the branch does not sell it, and a lost
+   * connection are thrown as they are, for the till to word. Null only when the person signed out or moved to another branch while it was asked.
+   */
+  async productByBarcode(code: string): Promise<ProductDto | null> {
+    const branchId = this.branchId;
+    const generation = this.scope.generation;
+    try {
+      const found = await firstValueFrom(this.catalogApi.byBarcode(code, branchId ?? undefined));
+      if (!this.scope.isCurrent(generation) || this.branchId !== branchId) return null;
+      if (!this._products().some((p) => p.id === found.id)) this._products.update((list) => [...list, found]);
+      return found;
+    } catch (err) {
+      if (toApiError(err).status === 0) this.sync.markOffline();
+      throw err;
     }
   }
 

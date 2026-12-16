@@ -112,8 +112,10 @@ export interface WorkstationActionsDto {
 export interface ReceiptSummaryDto { id: string; number: number; status: ReceiptStatus; receivedAtUtc: string; receivedByName: string | null; totalValue: number | null; lineCount: number }
 
 export interface WorkstationOrderDto {
-  /** The secret of the order's web link (/po/{shareToken}) once someone has shared it. */
+  /** The secret of the order's web link (/po/{shareToken}) once someone has shared it; null once a manager switched the link off. */
   shareToken?: string | null;
+  /** The order's link was switched off (for good: no link expires, and sharing the order again makes no new one). */
+  linkSwitchedOff?: boolean;
   id: string;
   number: number;
   documentNumber: string;
