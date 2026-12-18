@@ -114,6 +114,68 @@ test.describe('The manual content (no browser)', () => {
     expect(limits, 'the limits chapter no longer says the next try time is not shown').not.toContain('at what time the next try will be');
     expect(text, 'no sentence says a link cannot be switched off or withdrawn').not.toMatch(/(link|receipt|order)[^.]*cannot be (switched off|withdrawn|cancelled)/i);
   });
+
+  test('the manual says what W12 built: goods and added stock above the second-person limit wait for another person, a bar ticket can be taken over, the table menu can carry stock notes, a recorded-offline payment says so on the receipt, an untaken order sends a notice, and the old "does not say it" limit is gone', () => {
+    const text = manualPlainText();
+    const chapter = (id: string): string => (MANUAL.find((c) => c.id === id)?.sections ?? []).map((s) => `${s.title} ${s.blocks.map(textOf).join(' ')}`).join(' ');
+    // Goods without an order, and stock added, wait for a second person.
+    expect(text, 'the sentence the screen shows when goods are sent to wait').toContain('Sent for a second person to confirm. Nothing is booked yet.');
+    expect(text, 'the waiting list has its name').toContain('Goods without an order, waiting to be confirmed');
+    expect(text, 'the person who made the booking never confirms it, and has a way out').toContain('The person who made the booking cannot confirm it**, and that includes the owner');
+    expect(text).toContain('**Another person confirms**');
+    expect(text, 'what becomes of one nobody decides').toContain('within **7 days** is **let go**');
+    expect(text, 'the limit is set in Settings').toContain('A second person must confirm more than');
+    expect(text, 'the approver of an adjustment needs both rights').toContain('You need the rights to approve stock adjustments and to approve stock takes');
+    expect(text, 'the glossary names the limit').toContain('**Second person (limit)**');
+    expect(chapter('troubleshooting'), 'the stock troubleshooting steps name goods sent for a second person').toContain('sent for a second person');
+    // The bar: taking a ticket over, and what the ready-made Supervisor cannot do (FND-335).
+    expect(text, 'the take over paragraph').toContain('**Take over.** If a person who is allowed to approve voids');
+    expect(text, 'the person who had the ticket is told').toContain('Your order was taken over');
+    expect(chapter('not-yet'), 'the Supervisor role cannot open Bar Orders').toContain('cannot open **Bar Orders**');
+    // Settings: the stock note, the days messages are kept, phones, and the stations and summary switches.
+    expect(text).toContain('Show a quiet note on the customers\' menu');
+    expect(text).toContain('Keep the words of a sent message for (days)');
+    expect(text).toContain('Do not allow screenshots or screen recordings');
+    expect(text, 'a station\'s untaken notice').toContain('**Untaken notice**');
+    expect(text, 'the daily summary switch').toContain('Send it one hour after the last shift closes');
+    // The receipt of a payment recorded offline says so; the old limit that it does not is gone.
+    expect(chapter('cashier'), 'the cashier chapter tells what the words mean').toContain('Recorded offline, not checked with the terminal');
+    const limits = chapter('not-yet');
+    expect(limits, 'the limits chapter says a receipt carries the words').toContain('says so under that payment');
+    expect(limits, 'the limits chapter no longer says a receipt does not say it').not.toContain('does not say so yet');
+    expect(chapter('phone'), 'the phone chapter no longer says a receipt does not carry the words').not.toContain('does not carry the words yet');
+    expect(limits, 'the limits chapter names what a second person can and cannot be asked about').toContain('Only goods without an order, and stock added by an adjustment, can wait for a second person');
+  });
+
+  test('the manual says what phone batch P2 left for W12: a gift card sale refunded, a lost card replaced at the till, a switched-off link, a gift slip reported, the 90 days, the screenshot block, stock above the limit, an approved stock take booked, a second person confirming, a station ticket taken over, a cash out that sends first, the receiving boxes, and what the phone still lacks', () => {
+    const text = manualPlainText();
+    const chapter = (id: string): string => (MANUAL.find((c) => c.id === id)?.sections ?? []).map((s) => `${s.title} ${s.blocks.map(textOf).join(' ')}`).join(' ');
+    // The phone chapter.
+    expect(text, 'a gift card sale is refunded whole on the phone').toContain('the whole payment goes back at once and the card is cancelled with it');
+    expect(text, 'the three reasons it is refused').toContain('was replaced by a new card, or is not issued yet');
+    expect(text, 'a lost card at the till').toContain('**Lost a gift card.**');
+    expect(text).toContain('Cancel it and issue a new one');
+    expect(text, 'a link a manager switched off').toContain('This link was switched off. The receipt can still be printed.');
+    expect(text, 'a printed gift slip is reported, never the code').toContain('never the card\'s code');
+    expect(text, 'the 90 days message').toContain('Your sign-in on this phone ended after 90 days. Sign in again.');
+    expect(text, 'the screenshot block').toContain('shows a black picture in screenshots, in screen recordings and in the list of open apps');
+    expect(text, 'stock above the second-person limit on the phone').toContain('Adding stock worth more than the company\'s second-person limit is held');
+    // The owner, the station, the cashier, the store keeper.
+    expect(text, 'an approved stock take is booked').toContain('Stock takes approved, waiting to be booked');
+    expect(text).toContain('**Book the stock**');
+    expect(text, 'a second person confirms with their own details').toContain('**Someone else confirms, with their own details**');
+    expect(text, 'the phone Station tab take over').toContain('has no Station tab and cannot do this from a phone');
+    expect(text, 'a cash out sends what waits first').toContain('first sends what is waiting from the phone');
+    expect(text, 'the receiving boxes').toContain('the delivery\'s temperature must be a number');
+    // What the phone lacks, and the old limits that are gone.
+    expect(chapter('not-yet'), 'the limits chapter says what is not on the phone').toContain('to undo a production run, to receive goods without an order');
+    expect(chapter('not-yet'), 'the three boxes that still ignore text').toContain('treat text that is not a number as nothing');
+    expect(chapter('troubleshooting'), 'the 90 days is in troubleshooting').toContain('ended after 90 days');
+    expect(chapter('troubleshooting'), 'a gift card sale not yet issued').toContain('has not been issued yet because the bill is not paid in full');
+    expect(chapter('phone'), 'the old stock limit is gone').not.toContain('or approve and reconcile a stock take');
+    expect(chapter('phone'), 'the old cash out limit is gone').not.toContain('while earlier changes of the shift are still waiting to be sent) nobody');
+    expect(text, 'no sentence says the settings have no box').not.toMatch(/(second-person limit|screenshots)[^.]*no box on the website/i);
+  });
 });
 
 /**
@@ -125,6 +187,7 @@ const TOUR_IN_MANUAL: Readonly<Record<string, { readonly section: string; readon
   'pos': { section: 'till', screen: 'The till' },
   'stock.items': { section: 'fd-items', screen: 'Items' },
   'purchasing.orders': { section: 'buying', screen: 'Purchase Orders' },
+  'purchasing.receiving': { section: 'sk-waiting', screen: 'Goods Receiving' },
   'customers': { section: 'cashier-points-cards', screen: 'Customers' },
   'stock.prices': { section: 'owner-branches', screen: 'Prices and Menus' },
   'head.report.overview': { section: 'owner-screens', screen: 'Head Office Overview' },

@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, effect, inject, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { DOCUMENT_TYPES, ReceivingQueueDto } from '../../core/models/purchasing.model';
 import { toApiError } from '../../core/services/api.util';
@@ -8,11 +8,12 @@ import { BranchContextService } from '../../core/services/branch-context.service
 import { ReceivingApi } from '../../core/services/purchasing.services';
 import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
 import { ZpIconComponent } from '../../shared/ui/zp-icon.component';
+import { WaitingBookingsComponent } from './waiting-bookings.component';
 
 /** Goods receiving: what is expected at the dock, and receipts waiting for a second person. */
 @Component({
     selector: 'zp-receiving-queue',
-    imports: [DatePipe, DecimalPipe, RouterLink, BranchPickerComponent, ZpIconComponent],
+    imports: [DatePipe, DecimalPipe, RouterLink, BranchPickerComponent, ZpIconComponent, WaitingBookingsComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="flex flex-col gap-4 font-jakarta" data-testid="receiving-queue">
@@ -36,12 +37,16 @@ import { ZpIconComponent } from '../../shared/ui/zp-icon.component';
               <td class="text-right"><a class="btn-primary" [routerLink]="['/app/purchasing/orders', o.orderId, 'receive']" [attr.data-testid]="'receive-' + o.documentNumber"><zp-icon name="inbox" [size]="16" /> Receive</a></td></tr> }
             @empty { <tr><td colspan="7" class="py-10 text-center text-ink/70">{{ loading() ? 'Loading...' : 'Nothing is waiting to be received. Approved orders appear here.' }}</td></tr> }</tbody></table></div>
       </section>
+
+      <zp-waiting-bookings [highlight]="waitingId" />
     </div>
   `
 })
 export class ReceivingQueueComponent implements OnInit {
   private readonly api = inject(ReceivingApi);
   private readonly branches = inject(BranchContextService);
+  /** The booking just sent to wait for a second person (from Goods without an order): its row is pointed out. */
+  protected readonly waitingId = inject(ActivatedRoute).snapshot.queryParamMap.get('waiting');
   protected readonly queue = signal<ReceivingQueueDto | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);

@@ -284,6 +284,38 @@ export interface ReceiveWorkstationRequest {
 
 export interface DirectReceiveRequest { order: SaveWorkstationOrderRequest; receipt: ReceiveWorkstationRequest }
 
+/**
+ * Goods booked without an order worth more than the company's second-person limit are not booked: nothing moves and the request waits, as typed, for somebody other than its maker to confirm it (the server answers
+ * 202 with this). `Expired`: nobody confirmed it within 7 days and it was let go.
+ */
+export type WaitingBookingStatus = 'Waiting' | 'Confirmed' | 'Refused' | 'Cancelled' | 'Expired';
+
+export interface WaitingBookingLineDto { inventoryItemId: string; itemName: string; acceptedQuantity: number; unitCost: number }
+
+export interface WaitingBookingDto {
+  id: string;
+  number: number;
+  branchId: string;
+  supplierName: string | null;
+  lineCount: number;
+  value: number;
+  status: WaitingBookingStatus;
+  madeByMembershipId: string;
+  madeByName: string | null;
+  madeAtUtc: string;
+  expiresAtUtc: string | null;
+  decidedByName: string | null;
+  decidedAtUtc: string | null;
+  decisionNote: string | null;
+  goodsReceiptId: string | null;
+  lines?: WaitingBookingLineDto[];
+}
+
+/** What booking goods without an order came to: booked at once (the receipt), or sent to wait for a second person (the waiting booking and the server's own sentence). */
+export type DirectBookingAnswer =
+  | { readonly kind: 'booked'; readonly receipt: GoodsReceiptDto }
+  | { readonly kind: 'waiting'; readonly booking: WaitingBookingDto; readonly message: string | null };
+
 export interface GoodsReceiptLineDto {
   id: string;
   inventoryItemId: string;

@@ -8,7 +8,7 @@ import {
   ReportDto, ReportQuery, ReviewShiftRequest, SaveAdjustmentReasonRequest, SaveItemAliasRequest, SaveStockGroupRequest, SerialStatusRequest, ShiftDto, ShiftStatus,
   StockGroupDto, StockTakeDto, StockTakeStatus, SupplierBalanceDto, SupplierPaymentDto
 } from '../models/nav-ops.model';
-import { PagedResult } from '../models/ops.model';
+import { PagedResult, VoidAuthorizer } from '../models/ops.model';
 import { unwrap } from './api.util';
 
 const q = (filter: object): HttpParams => {
@@ -116,8 +116,9 @@ export class AdjustmentApi {
     return this.http.post<ApiEnvelope<AdjustmentDto>>('/api/v1/inventory/adjustment-requests', body).pipe(unwrap());
   }
 
-  decide(id: string, approve: boolean, note: string | null): Observable<AdjustmentDto> {
-    return this.http.post<ApiEnvelope<AdjustmentDto>>(`/api/v1/inventory/adjustment-requests/${id}/decision`, { approve, note }).pipe(unwrap());
+  /** `authorizer` is another person's own details, typed on this screen, when they are the second person (never stored, never queued). Left out, the person signed in decides. */
+  decide(id: string, approve: boolean, note: string | null, authorizer?: VoidAuthorizer | null): Observable<AdjustmentDto> {
+    return this.http.post<ApiEnvelope<AdjustmentDto>>(`/api/v1/inventory/adjustment-requests/${id}/decision`, { approve, note, ...(authorizer ? { authorizer } : {}) }).pipe(unwrap());
   }
 
   cancel(id: string): Observable<AdjustmentDto> {

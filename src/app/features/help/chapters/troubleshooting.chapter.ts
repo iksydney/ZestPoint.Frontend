@@ -29,7 +29,8 @@ export const TROUBLESHOOTING: Chapter = {
     ]),
     section('ts-signed-out', 'The sign-in page came up by itself', [
       table(['What you see', 'Why', 'What to do'], [
-        ['The sign-in page appears while you were working, and what you were looking at is gone', 'Someone else signed in on this same computer, in another window of the same browser, and this window found out. It does not carry on as that person, so nothing of yours is shown to them and nothing of theirs is done in your name. Their own window is not signed out.', 'Sign in again. Changes waiting to be sent from this device are kept, as after any sign-out.']
+        ['The sign-in page appears while you were working, and what you were looking at is gone', 'Someone else signed in on this same computer, in another window of the same browser, and this window found out. It does not carry on as that person, so nothing of yours is shown to them and nothing of theirs is done in your name. Their own window is not signed out.', 'Sign in again. Changes waiting to be sent from this device are kept, as after any sign-out.'],
+        ['On the phone: "Your sign-in on this phone ended after 90 days. Sign in again."', 'A phone\'s sign-in ends 90 days after the day it began, however often the phone is used; renewing it does not move that day. A phone that was signed in before it began to keep that day says only "Your sign-in ended. Sign in again."', 'Sign in again with your staff code and PIN, or your e-mail and password. What was waiting on the phone to be sent is still there and is sent after you sign in']
       ])
     ]),
     section('ts-pay', 'I cannot take payment', [
@@ -72,17 +73,21 @@ export const TROUBLESHOOTING: Chapter = {
         ['At most 900.00 can still be refunded on this payment.', 'More was typed than is left on that payment, or someone has already refunded part of it', 'Type no more than the window says is left ("Up to ...")'],
         ['Part of this card has already been spent, so the money cannot be refunded here. A manager can cancel it and issue a new card for what is left (Gift Cards).', 'The bill sold a gift card, and some of the card was spent after that', 'A manager cancels the card and issues a new one for what is left on **Gift Cards**'],
         ['This card was cancelled and its balance moved to a new card, so the money cannot be refunded here. A manager can cancel the new card instead (Gift Cards).', 'The bill sold a gift card, and the card was lost and replaced by a new one', 'A manager cancels the new card on **Gift Cards** instead'],
+        ['The gift card on this bill has not been issued yet because the bill is not paid in full. Take the rest of the payment first.', 'The bill sold a gift card and has not been paid in full, so no card exists yet', 'Take the rest of the payment; then refund if it is still wanted'],
         ['That gift card can no longer take the money back (it was cancelled or has expired).', 'The payment was made with a card that has since been cancelled or has expired', 'Tick **Pay it out in cash instead of back onto the card**'],
         ['A refund needs a connection', 'The device is offline and a refund is recorded by the server only', 'Wait until the connection is back and press **Refund** again'],
         ['Start your shift (Start / End of Day) before refunding cash, so the cash that goes back is counted in your drawer.', 'Your company has ticked **Cash refunds need an open shift** in **Settings**, and you have no shift running. It holds back cash that goes out of a drawer: a cash payment, or a gift card paid out in cash', 'Press **Open Start / End of Day** in the refund window (or open **Sell**, **Start / End of Day**), start your shift and refund again. Card, transfer, points and gift-card-back refunds are not held back']
       ]),
+      p('On the phone the same sentences appear in the **Refund** sheet. For a bill that sold a gift card the sheet fixes the amount at the whole payment, and nothing is refunded while one of the three reasons about a sold gift card above holds.'),
       careful('Every refused attempt is recorded, with who tried, under **Refunds** in the activity log (a refused approval of a refund is **pos.refund.authorisation_refused**, and says which right was asked for). The code and PIN are never stored or logged.')
     ]),
     section('ts-lost-card', 'A lost gift card cannot be found or replaced', [
       table(['What it says', 'What it means', 'What to do'], [
         ['No card with something left on it matches that.', 'The card is cancelled, has nothing left, or what you typed does not match the number, the last four characters, or the name, phone or e-mail it was sold for', 'Try the number or the last four characters, or ask the customer what name, phone or e-mail it was given to. A cancelled card is never shown'],
         ['The server\'s own sentence in red, and the PIN box is empty again', 'The manager\'s details were not accepted: a wrong staff code or PIN, or a person who may not manage gift cards at this branch', 'Type them again, or ask another manager who may manage gift cards. The refusal is in the activity log, under **Gift cards**'],
-        ['Finding a card needs a connection', 'The device is offline, and the manager\'s details are checked on the server', 'Wait until the connection is back and press **Lost card** again']
+        ['Finding a card needs a connection', 'The device is offline, and the manager\'s details are checked on the server', 'Wait until the connection is back and press **Lost card** again'],
+        ['On the phone: No gift card that still holds money matches what you typed. Cards that were cancelled or used up are not shown.', 'The **Lost a gift card** sheet only finds cards that still hold money', 'Press **Search again** and try the number or the last four characters of the code, or the name, phone or e-mail it was sold to'],
+        ['On the phone: No connection to the server...', 'The phone has no signal. The manager\'s details are checked on the server, so nothing is kept for later and none of the details are kept', 'Try again when the signal is back']
       ])
     ]),
     section('ts-undo', 'A batch cannot be undone', [
@@ -122,6 +127,7 @@ export const TROUBLESHOOTING: Chapter = {
       steps(
         'Open the item\'s stock card and its **Activity** tab. Every movement is there: a delivery, a sale, a batch, a waste, an adjustment, a transfer.',
         'Check whether a delivery is **held**. Goods going into a secure bin do not count until a second person confirms them.',
+        'Check whether goods or an addition were **sent for a second person**. If your company has a second-person limit, goods booked without an order, and stock added by an adjustment, that are worth more than it do not count until somebody else confirms them: look on **Purchasing**, **Goods Receiving** (**Goods without an order, waiting to be confirmed**) and on **Stock**, **Adjustments** (the status **Waiting for a second person**). One that nobody confirms in 7 days is let go and never counts.',
         'Check whether a station took stock **when sent** or **when ready**. Until a bar marks drinks ready, the bottles are still on the shelf in ZestPoint.',
         'Check the **usable percent** of a recipe. Tomato at 85 takes more off the shelf than the quantity typed.',
         'Count it. Do a stock take and read **Actual Against Expected Use Report**.'

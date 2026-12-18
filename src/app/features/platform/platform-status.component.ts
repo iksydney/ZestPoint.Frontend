@@ -130,7 +130,8 @@ export class PlatformStatusComponent implements OnInit {
     const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
     switch (u.emailState) {
       case 'Pending': return 'E-mail not sent yet';
-      case 'Skipped': return 'Not e-mailed: nothing was queued (e-mail was not set up when it was due, or the update was too old to send)';
+      // The server says which of the two it was (FND-328); an answer without its sentence (an older server) keeps the general line.
+      case 'Skipped': return u.emailSkippedReason ? `Not e-mailed. ${u.emailSkippedReason}` : 'Not e-mailed: nothing was queued (e-mail was not set up when it was due, or the update was too old to send)';
       case 'Queued': {
         if (u.emailedCompanies == null || u.emailSkipped == null) return 'E-mail handed to the queue; the counts are not ready yet';
         const told = `E-mailed to ${plural(u.emailedCompanies, 'company', 'companies')}, ${u.emailSkipped} skipped`;

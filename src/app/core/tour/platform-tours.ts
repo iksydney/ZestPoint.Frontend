@@ -6,8 +6,8 @@ import type { TourDefinition } from './tours';
  * draws them is the same (zp-tour-host) and so is the rule: a change to a console screen a step points at, or to what the operator guide says about it, fixes the tour in the same change, raises
  * its `version` by one and adds a `changes` entry for people who took an earlier version.
  *
- * What an operator has seen is remembered per account (the operator's id) in the browser's own storage: the server has no place for an operator's tours yet (FND-326), so it follows the person
- * on this browser, not on every device. e2e/platform-tour.spec.ts walks every tour here on the real screens.
+ * What an operator has seen is kept on the server for their account (`/api/v1/platform/me/tours`, FND-326), so it follows the person to every browser and device. The browser's own storage is only the
+ * fallback for a server that cannot be reached; what it holds is sent up once the server can be reached. e2e/platform-tour.spec.ts walks every tour here on the real screens.
  */
 
 export const PLATFORM_EMAIL_TOUR = 'platform-email';

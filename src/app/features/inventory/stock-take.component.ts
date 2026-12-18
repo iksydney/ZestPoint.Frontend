@@ -41,7 +41,9 @@ interface Edit { counted: string; explanation: string }
     @if (readOnly()) { <p class="sys-alert sys-alert-warning mb-3" role="status">Read-only: your subscription limits this screen.</p> }
     <div class="mb-4 flex gap-1 border-b border-ink/15" role="tablist">
       <button type="button" role="tab" class="px-4 py-2 font-medium" data-testid="tab-counts" [attr.aria-selected]="tab() === 'counts'" [class]="tab() === 'counts' ? 'border-b-2 border-primary text-ink' : 'text-ink/70'" (click)="tab.set('counts')">Counts</button>
-      <button type="button" role="tab" class="px-4 py-2 font-medium" data-testid="tab-report" [attr.aria-selected]="tab() === 'report'" [class]="tab() === 'report' ? 'border-b-2 border-primary text-ink' : 'text-ink/70'" (click)="tab.set('report')">Variance report</button>
+      @if (canSeeReport()) {
+        <button type="button" role="tab" class="px-4 py-2 font-medium" data-testid="tab-report" [attr.aria-selected]="tab() === 'report'" [class]="tab() === 'report' ? 'border-b-2 border-primary text-ink' : 'text-ink/70'" (click)="tab.set('report')">Variance report</button>
+      }
     </div>
 
     @if (tab() === 'report') {
@@ -206,6 +208,8 @@ export class StockTakeComponent implements OnInit {
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly canPerform = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCKTAKE_PERFORM));
   protected readonly canApprove = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCKTAKE_APPROVE));
+  /** The variance report is the server's report route, which asks for View alone: a person who may only count or only approve (they are let into the screen by any one of the three rights) is not shown a tab that would answer 403. */
+  protected readonly canSeeReport = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCKTAKE_VIEW));
   protected readonly editable = computed(() => this.open()?.status === 'Counting' && this.canPerform() && !this.readOnly());
   protected readonly showValue = computed(() => (this.open()?.lines ?? []).some((l) => l.varianceValue !== null));
   protected readonly dirtyCount = computed(() => [...this.edits().values()].filter((e) => e.counted !== '').length);

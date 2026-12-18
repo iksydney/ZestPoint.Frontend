@@ -7,7 +7,12 @@ import { newContext } from './helpers';
  * one the server gave up on says nothing was queued; one posted before incident e-mail existed says "Not e-mailed". The public page and the banner inside the application never show it (the number of
  * companies is not for the public: the server does not send the fields there, and the page must not draw them).
  * The real server answers for the first and the public checks (its background worker is off in this run, so a new update stays "not sent yet"); the other states are made-up answers to the list's read.
+ * W12 (backend B8): an update the worker gave up on now says which of the two reasons it was (`emailSkippedReason`, FND-328), and a field with nothing to say is ABSENT from the answer, not null (FND-329): the
+ * screen reads both the same way, so counts that are missing say "not ready yet" as counts that are null did.
  */
+
+const NOT_SET_UP = 'E-mail was not set up on this server when this update was due, so no company was e-mailed.';
+const TOO_OLD = 'This update was more than 12 hours old when the mail worker reached it, so it was not e-mailed.';
 
 const OPERATOR_EMAIL = 'operator@zestpoint.e2e';
 const OPERATOR_PASSWORD = 'Operat0r-E2E-Passw0rd!';
@@ -103,7 +108,12 @@ test.describe('The incident screen says how an update was e-mailed to the compan
       incident('a4', 'Worker not finished', [update('Identified', 'D', { emailState: 'Queued', emailedCompanies: null, emailSkipped: null })]),
       incident('a5', 'Not sent yet', [update('Investigating', 'E', { emailState: 'Pending' }), update('Identified', 'F', { emailState: 'Pending' })]),
       incident('a6', 'Given up', [update('Identified', 'G', { emailState: 'Skipped' })]),
-      incident('a7', 'Before incident e-mail', [update('Identified', 'H')])
+      incident('a7', 'Before incident e-mail', [update('Identified', 'H')]),
+      incident('a8', 'Given up, not set up', [update('Identified', 'I', { emailState: 'Skipped', emailSkippedReason: NOT_SET_UP })]),
+      incident('a9', 'Given up, too old', [update('Identified', 'J', { emailState: 'Skipped', emailSkippedReason: TOO_OLD })]),
+      incident('a10', 'Given up, reason null', [update('Identified', 'K', { emailState: 'Skipped', emailSkippedReason: null })]),
+      incident('a11', 'Queued, counts absent', [update('Identified', 'L', { emailState: 'Queued' })]),
+      incident('a12', 'Counted, messages absent', [update('Identified', 'M', { emailState: 'Queued', emailedCompanies: 2, emailSkipped: 1 })])
     ];
     await op.route('**/api/v1/platform/status/incidents', async (route) => {
       if (route.request().method() !== 'GET') { await route.fallback(); return; }
@@ -119,6 +129,13 @@ test.describe('The incident screen says how an update was e-mailed to the compan
     await expect(line('a5')).toHaveText(['E-mail not sent yet', 'E-mail not sent yet']);
     await expect(line('a6')).toHaveText('Not e-mailed: nothing was queued (e-mail was not set up when it was due, or the update was too old to send)');
     await expect(line('a7')).toHaveText('Not e-mailed');
+    // Which of the two reasons it was is said in the server's own words; an answer without one keeps the general line, whether the reason is null or absent.
+    await expect(line('a8')).toHaveText(`Not e-mailed. ${NOT_SET_UP}`);
+    await expect(line('a9')).toHaveText(`Not e-mailed. ${TOO_OLD}`);
+    await expect(line('a10')).toHaveText('Not e-mailed: nothing was queued (e-mail was not set up when it was due, or the update was too old to send)');
+    // Fields the server leaves out (not null) read as "not known yet", never as zero.
+    await expect(line('a11')).toHaveText('E-mail handed to the queue; the counts are not ready yet');
+    await expect(line('a12')).toHaveText('E-mailed to 2 companies, 1 skipped; the counts of messages could not be read just now');
     await operator.context.close();
   });
 });

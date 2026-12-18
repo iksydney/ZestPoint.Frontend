@@ -46,6 +46,8 @@ export interface SummaryChannelDto { channel: string; label: string; ready: bool
 export interface DailySummarySettingsDto {
   enabled: boolean;
   sendAtMinute: number;
+  /** Send the summary one hour after the last shift of the day closes, when the day had shifts and all are closed. The chosen time stays the latest time: a day with no shift, or with a shift still open, goes then. Off unless switched on. Optional in a save: left out keeps it. */
+  sendAfterLastShiftClose?: boolean;
   lastBuiltFor: string | null;
   timeZoneId: string;
   recipients: SummaryRecipientDto[];

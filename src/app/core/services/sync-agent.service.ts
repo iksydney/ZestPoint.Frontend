@@ -12,6 +12,15 @@ const MAX_ATTEMPTS = 5;
 const RETRY_MS = 15_000;
 /** Server codes that may resolve themselves, so the operation stays queued instead of being rejected for good. */
 const TRANSIENT = new Set(['conflict', 'failed']);
+/**
+ * The server's answer to a change that another copy of it is running at that moment, or that depends on one it is still holding (backend `SyncService.InHand`, FND-302, FND-323, FND-331): a rejection with the code
+ * `conflict` and these words. The server has decided nothing about the change ("It will be answered when it is sent again."). The code alone cannot tell it from a real conflict (someone else changed the bill),
+ * which is why the words are read too. The phone reads it the same way (`isInHandAnswer`).
+ */
+export function isInHandAnswer(r: Pick<SyncOperationResultDto, 'outcome' | 'code' | 'message'>): boolean {
+  return r.outcome === 'rejected' && r.code === 'conflict' && (r.message ?? '').startsWith('This operation is already being processed.');
+}
+
 /** What the server's `Response.Success` says when nothing more was meant (backend `Response<T>.Success`). */
 const DEFAULT_SUCCESS = 'Successful';
 
@@ -199,6 +208,8 @@ export class SyncAgentService {
             progressed = true;
             // An applied operation can still carry something the person must read (a price difference on cash already taken). A repeated answer (the first never arrived) shows it too, once.
             if (this.isPriceDifference(r) && this.scope.isCurrent(generation)) this.note(r);
+          } else if (isInHandAnswer(r)) {
+            // Nothing was decided about this change: it stays exactly as it is, is sent again at the next look and is never counted as one of its five tries or shown as not accepted (FND-336).
           } else if (TRANSIENT.has(r.code ?? '') && queued.attempts + 1 < MAX_ATTEMPTS) {
             await this.db.queue.update(queued.clientOperationId, { attempts: queued.attempts + 1 });
           } else {

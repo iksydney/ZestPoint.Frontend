@@ -43,6 +43,9 @@ const yesterday = (): string => daysAgo(1);
           <span class="pb-2 text-xs text-ink/70">in {{ st.timeZoneId }}, for the day before.</span>
           <button type="button" class="btn-primary" data-testid="dss-save" [disabled]="saving()" (click)="saveWhen()">Save</button>
         </div>
+        <label class="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="dss-after-close" [checked]="afterClose()" (change)="afterClose.set(!afterClose())" />
+          <span>Send it one hour after the last shift closes.</span></label>
+        <p class="ml-6 mt-1 text-xs text-ink/70" data-testid="dss-after-close-help">When every shift of the day is closed, the summary goes one hour after the last of them closed, if that comes before the time above. The time above stays the latest time: a day with no shift, or with a shift still open, goes at that time. Off, it always goes at that time.</p>
         <p class="mt-2 text-xs text-ink/70" data-testid="dss-last">{{ st.lastBuiltFor ? 'The last day sent was ' + st.lastBuiltFor + '.' : 'Nothing has been sent yet.' }}</p>
         <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-3">
           <button type="button" class="btn-outline" data-testid="dss-build" [disabled]="building()" (click)="buildYesterday()">{{ building() ? 'Building...' : 'Build yesterday now' }}</button>
@@ -125,6 +128,7 @@ export class DailySummarySetupComponent implements OnInit {
   protected readonly branchOptions = computed<readonly SelectOption[]>(() => this.branches.branches().map((b) => ({ value: b.id, label: `${b.name} only` })));
   protected readonly enabled = signal(false);
   protected readonly time = signal('07:00');
+  protected readonly afterClose = signal(false);
   protected readonly form = signal<Form | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly formError = signal<string | null>(null);
@@ -145,6 +149,7 @@ export class DailySummarySetupComponent implements OnInit {
     this.settings.set(s);
     this.enabled.set(s.enabled);
     this.time.set(timeOf(s.sendAtMinute));
+    this.afterClose.set(!!s.sendAfterLastShiftClose);
   }
 
   private async load(): Promise<void> {
@@ -159,7 +164,7 @@ export class DailySummarySetupComponent implements OnInit {
 
   protected async saveWhen(): Promise<void> {
     this.saving.set(true);
-    try { this.apply(await firstValueFrom(this.api.saveSettings(this.enabled(), minuteOf(this.time())))); this.note.set('Saved.'); this.error.set(null); }
+    try { this.apply(await firstValueFrom(this.api.saveSettings(this.enabled(), minuteOf(this.time()), this.afterClose() !== !!this.settings()?.sendAfterLastShiftClose ? this.afterClose() : undefined))); this.note.set('Saved.'); this.error.set(null); }
     catch (err) { this.error.set(toApiError(err).message); }
     finally { this.saving.set(false); }
   }

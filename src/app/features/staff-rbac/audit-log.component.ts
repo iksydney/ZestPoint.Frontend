@@ -18,7 +18,7 @@ const AREAS: readonly [string, string][] = [
   ['company.', 'Company'], ['branch.', 'Branches'], ['sync.operation.discarded', 'Changes discarded on a phone'], ['demo.', 'Demonstration data']
 ];
 
-/** Plain words for the actions that were added with the controls of 2026-12 (a payment with no shift, the cash-out limit, a discount or cash out a supervisor was asked to approve, favourites), for a phone's discard record, and for the ones of 2026-12-14 (a gift card refunded, looked for or reissued at the till, a slip printed, a link switched off, a batch undone, a new phone and the 90 days). The code stays beside them. */
+/** Plain words for the actions that were added with the controls of 2026-12 (a payment with no shift, the cash-out limit, a discount or cash out a supervisor was asked to approve, favourites), for a phone's discard record, and for the ones of 2026-12-14 (a gift card refunded, looked for or reissued at the till, a slip printed, a link switched off, a batch undone, a new phone and the 90 days), and for those of the second-person batch (the limit, goods or stock waiting for a second person, and the other settings that came with it). The code stays beside them. */
 const ACTION_WORDS: Readonly<Record<string, string>> = {
   'pos.payment.taken_without_shift': 'A payment was taken with no shift open',
   'pos.shift.cash_out_unauthorised': 'A cash out above the limit was recorded with nobody\'s approval',
@@ -36,7 +36,19 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   'giftcard.slip_printed': 'A gift card slip was reported printed (the card, how many copies and the printer; never the code)',
   'kitchen.production.undone': 'A batch was undone: its ingredients went back into stock and its portions came off the shelf',
   'pos.receipt.link_switched_off': 'The web link of a receipt was switched off for good',
-  'purchasing.order.link_switched_off': 'The web link of a purchase order was switched off for good'
+  'purchasing.order.link_switched_off': 'The web link of a purchase order was switched off for good',
+  'settings.second_person_limit.changed': 'The second-person limit was changed',
+  'settings.table_menu_stock.changed': 'Showing stock on the table menu was switched on or off',
+  'settings.message_retention.changed': 'How long the words of sent messages are kept was changed',
+  'settings.screen_capture.changed': 'Blocking screenshots and screen recording on phones was switched on or off',
+  'purchase.direct.waiting': 'Goods booked without an order were sent for a second person to confirm',
+  'purchase.direct.confirmed': 'Goods booked without an order were confirmed by a second person and booked into stock',
+  'purchase.direct.refused': 'Goods booked without an order were turned down by a second person (nothing was booked)',
+  'purchase.direct.cancelled': 'Goods booked without an order were taken back by the person who made them',
+  'purchase.direct.expired': 'Goods booked without an order were let go: nobody confirmed them in 7 days',
+  'purchase.direct.second_person_refused': 'A second person\'s confirmation of goods booked without an order was refused',
+  'inventory.adjustment.second_person_refused': 'A second person\'s confirmation of a stock adjustment was refused',
+  'inventory.adjustment.expired': 'A stock adjustment waiting for a second person was let go: nobody confirmed it in 7 days'
 };
 
 /**

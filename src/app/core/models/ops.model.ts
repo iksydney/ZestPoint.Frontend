@@ -51,6 +51,17 @@ export interface CompanySettingsDto {
   useFavouriteItems?: boolean;
   /** Cash taken out of a drawer for MORE than this needs a supervisor's approval at the till (the amount in the company's currency). Null: no limit, as every company starts. Optional in a save: left out or null keeps it. */
   cashOutSupervisorLimit?: number | null;
+  /**
+   * Goods booked without an order and stock added by an adjustment worth MORE than this wait for a second person to confirm (the value before discount and tax, at the higher of the typed cost and the item's average cost).
+   * Null: nobody is asked, as every company starts. 0: every booking waits. Optional in a save: left out keeps it; `clearSecondPersonLimit` takes it away.
+   */
+  secondPersonLimit?: number | null;
+  /** The guests' table-ordering menu carries a quiet mark on an item that is out of stock or running low (information only). Off unless the company switches it on. Optional in a save: left out keeps it. */
+  showStockOnTableMenu?: boolean;
+  /** Days the words of a SENT message are kept; then only the words go (who, when and what became of it stay). 0 keeps them for ever, otherwise 30 to 3650. Starts at 90. Optional in a save: left out keeps it. */
+  messageBodyRetentionDays?: number;
+  /** The phone app does not allow screenshots, screen recordings or the app-switcher picture. Off unless the company switches it on. The website only holds the switch. Optional in a save: left out keeps it. */
+  blockScreenCapture?: boolean;
   /** What one loyalty point is worth when spent as money off a bill. 0: points cannot be spent. */
   pointValue?: number;
   /** The least that can be spent at once, in points, and the most of a bill (percent) that points may pay for. */
@@ -80,7 +91,7 @@ export interface CompanySettingsDto {
 }
 
 /** What a save sends. `clearCashOutSupervisorLimit` takes the cash-out limit away (a number or null in `cashOutSupervisorLimit` only keeps or sets it); with a limit in the same save the server refuses. */
-export type UpdateCompanySettingsRequest = Omit<CompanySettingsDto, 'currencyCode' | 'paymentProvider' | 'paymentProviderIsDemo' | 'barManMethodAvailable' | 'defaultTax'> & { clearCashOutSupervisorLimit?: boolean };
+export type UpdateCompanySettingsRequest = Omit<CompanySettingsDto, 'currencyCode' | 'paymentProvider' | 'paymentProviderIsDemo' | 'barManMethodAvailable' | 'defaultTax'> & { clearCashOutSupervisorLimit?: boolean; clearSecondPersonLimit?: boolean };
 
 // ---- Catalogue --------------------------------------------------------------------------------
 
@@ -373,6 +384,8 @@ export interface PaymentDto {
   owedBack?: number;
   /** The part of `refunded` that was tax. */
   refundedTax?: number;
+  /** A card or transfer that was typed in with no signal at a company whose provider only records them: nothing was checked with the terminal. Read from the payment each time a receipt is opened, here and by its web link. */
+  recordedOffline?: boolean;
 }
 
 /** How a phone reaches a printer, the language it speaks, whose handheld a built-in printer is, and what a printer is for. Mirrors the backend enums. */
@@ -432,6 +445,8 @@ export interface StationDto {
   /** Minutes a ticket may wait before the kitchen display shows it amber, then red. */
   amberMinutes: number;
   redMinutes: number;
+  /** Minutes an order may stay untaken before the people who may approve voids at the branch are told ("An order has waited N minutes at the Bar"). 0: off. Starts at 10. */
+  waitingNoticeMinutes?: number;
   groupCount: number;
   itemCount: number;
   /** Whether the signed-in person's roles work at this station (a role that lists none works at every one). */
@@ -680,6 +695,8 @@ export interface ReceiptDto {
    * made when it was first opened EXCEPT for this and `shortfallForgiven`: the server reads both again from the bill each time the receipt is opened, here and by its web link (FND-272c).
    */
   cashOwedBack?: number;
+  /** True when any payment on the bill was typed in offline and not checked with the terminal (the receipt says so beside the payment). */
+  recordedOffline?: boolean;
   /** The balance a manager forgave after an offline cash payment fell short: read again from the bill each time the receipt is opened, so a forgiveness made after the receipt was first opened is on it. 0 almost always. */
   shortfallForgiven?: number;
   /** The secret of the receipt's web link: the page is /r/{shareToken}. Absent on a receipt read before links existed; null once a manager switched the link off. */

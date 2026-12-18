@@ -48,7 +48,9 @@ export const NOT_YET: Chapter = {
         '**Photos of receipts** from market runs and deliveries are kept but not yet shown back on the website.',
         '**Actual Against Expected Use** needs stock takes in the period to say anything about what is unexplained.',
         '**Stations are limited by role, not by person.** A cook who also covers the bar needs a role that lists both stations. The ready-made Kitchen Staff and Bartender roles list no station until an admin sets them, so until then they work at every station.',
-        '**A ticket that waits past its red minutes does not remind the station.**',
+        '**A ticket that waits past its red minutes does not remind the station.** (A ticket that nobody has taken does send a notice, to the people who may approve voids, after the station\'s **Untaken notice** minutes.)',
+        '**Only goods without an order, and stock added by an adjustment, can wait for a second person,** and only above the limit you set in **Settings**. The delivery of a purchase order, a return, a transfer and stock taken away are not held by that limit. (A line going into a high-security bin has its own second key.)',
+        '**Taking over a bar ticket** is for people who may approve voids and who can open **Bar Orders**. The ready-made **Supervisor** role may approve voids but cannot open **Bar Orders**, so it cannot see a ticket to take over.',
         '**The Kitchen Display sounds only while it is open.** A new ticket of a station shown there does not ring the bar bell or float a prompt on other screens: those belong to the stations shown on Bar Orders.',        '**A role changed while someone is connected** reaches their live connection when it reconnects, within about 15 minutes. The lists they read are right at once.',
         '**Loss prevention** cannot show a supervisor only the people below them, because ZestPoint has no record of who reports to whom. Branch managers and supervisors get no loss-prevention rights by default.'
       )
@@ -59,7 +61,7 @@ export const NOT_YET: Chapter = {
         '**E-mail** goes out only when whoever runs ZestPoint has set up its mail on the server. A message that cannot be sent is tried again by itself, a little later each time, several times over; if it still cannot go it waits on **Messages** with the reason, and **Try again** sends it once more.',
         '**Notifications on phones** need the server to have been given a key by whoever runs ZestPoint, and work on Android only. There is no iPhone support yet.',
         '**The low-stock notice** comes once a day for each branch and lists what is low then.',
-        'There are **no notices** for a layby or consignment that is due, for a kitchen ticket waiting too long, or for a bill the waiter paid themselves.',
+        'There are **no notices** for a layby or consignment that is due, for a ticket that was taken and is slow, or for a bill the waiter paid themselves. (A ticket that nobody has taken does have one: see the **Untaken notice** of a station.)',
         '**Quiet hours** use the company\'s time zone, not a branch\'s.'
       )
     ]),
@@ -68,10 +70,11 @@ export const NOT_YET: Chapter = {
         '**Not tried on a real phone or a real printer yet.** It has been tested by computer and on an Android emulator, and notifications have been seen on an emulator only.',
         '**No iPhone app.**',
         '**Screen readers:** TalkBack has been checked by tests only, not on a real phone. A very pale main colour of a company is made darker where it draws words, but not where it draws a line or a switch, so those can be hard to see.',
-        '**The phone has no screens for batches, store issues or market runs.** Use the website.',
+        '**The phone has no screens for batches, store issues or market runs, to undo a production run, to receive goods without an order (nor to confirm or refuse goods that wait for a second person), or for a purchase order\'s link.** Use the website.',
+        '**The boxes of a receiving line** for how many arrived, how many were refused and the weight of the empty container still treat text that is not a number as nothing, with no message and no mark (the delivery\'s temperature and a line\'s seals count do say what is wanted).',
         '**The Station tab** cannot tick off single items or call back a ticket marked ready, and needs a signal.',
         '**Offline:** a first sign-in needs a signal; card and transfer need one (except that a company whose payment provider only records them can have them typed in on the phone with no signal), and so do points, gift cards, discounts, splitting an amount evenly, merging or moving a bill, splitting a bill and voids; a sent item cannot be corrected offline; **nothing reaches the kitchen or bar until the signal is back.**',
-        '**A card or transfer typed in with no signal on the phone** is not checked with the terminal or the bank, and a receipt made after it has been sent to ZestPoint does not say so yet. **Payments History** lists it and tells it from the others.',
+        '**A card or transfer typed in with no signal on the phone** is not checked with the terminal or the bank: ZestPoint only records that the cashier confirmed it. A receipt made after it has been sent says so under that payment ("Recorded offline, not checked with the terminal"), and **Payments History** lists it and tells it from the others.',
         '**A discount on one item above the limit** is found out by the phone only after it is sent. With no signal the phone gives no discount at all.',
         '**Printing:** nothing has been printed on a real printer; a kitchen ticket prints one at a time (or all at once with **Print all tickets**) when a waiter presses **Print ticket**, and is not recorded.',
         '**The website offline:** if you close the website while offline and open it again, it shows the sign-in screen, because signing in needs the server. The phone is different: a phone that was signed in opens locked and unlocks with the same PIN.'
@@ -111,7 +114,7 @@ export const GLOSSARY: Chapter = {
         ['**Exempt**', 'The tax rate every company has: nothing is charged on an item that holds it, and it can never be changed. It is not the same as a rate you set at 0%.'],
         ['**Float**', 'The cash you start a shift with.'],
         ['**Food cost %**', 'What a dish costs, as a share of its price without tax.'],
-        ['**Goods without an order**', 'Goods that arrived with no purchase order, booked in one step.'],
+        ['**Goods without an order**', 'Goods that arrived with no purchase order, booked in one step. Worth more than the company\'s **second-person limit**, they wait on **Goods Receiving** until somebody other than the person who booked them confirms them.'],
         ['**Hand over**', 'Give a bill to a colleague, so that they can change it and take payment.'],
         ['**Item**', 'Anything you sell or cook with, with its stock card.'],
         ['**Layby**', 'Goods held for a customer who pays them off in parts.'],
@@ -141,6 +144,7 @@ export const GLOSSARY: Chapter = {
         ['**Rounding**', 'How a branch rounds tax (on the whole bill or on each line) and the bill\'s total (to the nearest 0.05, 0.10, 0.50 or 1.00). It is set for each branch on **Branches**.'],
         ['**Sales Tax Report**', 'The tax on the sales of a period, rate by rate, with the tax that refunds gave back. It is under **Sell**, **Reports**.'],
         ['**Second key**', 'A second person\'s confirmation before goods in a secure bin count as stock.'],
+        ['**Second person (limit)**', 'The value, set in **Settings**, above which goods booked without an order, and stock added by an adjustment, are not booked until somebody other than the person who made them confirms them. Nobody is asked until you set one. One that nobody confirms in 7 days is let go.'],
         ['**Server**', 'The computer that runs ZestPoint for everyone. The website and the phone app talk to it, and it decides prices, totals and who may do what.'],
         ['**Shift**', 'One person\'s working period at a till, from a counted float to a counted drawer. Everyone who sells or takes orders starts one when they open the Point of Sale.'],
         ['**Shown on**', 'The screen that works a station\'s tickets: Bar Orders or the Kitchen Display. A station is on one only.'],

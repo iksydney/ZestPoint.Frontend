@@ -1,13 +1,14 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, catchError, map, throwError } from 'rxjs';
 import { ApiEnvelope } from '../models/api.model';
 import type { PurchaseOrderStatus } from '../models/ops.model';
 import {
-  AnalyseDto, AnalyseRequest, BinDto, BinStockRowDto, ClaimSlipDto, DirectReceiveRequest, DiscrepancyRequest, EmailOrderResultDto, GoodsReceiptDto, ItemBinDefaultDto, MoveBetweenBinsRequest,
-  PagedResult, PurchaseDocumentType, ReceiveWorkstationRequest, ReceivingManifestDto, ReceivingQueueDto, SaveBinRequest, SaveWorkstationOrderRequest, SupplierStandingDto, WorkstationListItemDto, WorkstationOrderDto
+  AnalyseDto, AnalyseRequest, BinDto, BinStockRowDto, ClaimSlipDto, DirectBookingAnswer, DirectReceiveRequest, DiscrepancyRequest, EmailOrderResultDto, GoodsReceiptDto, ItemBinDefaultDto, MoveBetweenBinsRequest,
+  PagedResult, PurchaseDocumentType, ReceiveWorkstationRequest, ReceivingManifestDto, ReceivingQueueDto, SaveBinRequest, SaveWorkstationOrderRequest, SupplierStandingDto, WaitingBookingDto, WaitingBookingStatus, WorkstationListItemDto, WorkstationOrderDto
 } from '../models/purchasing.model';
-import { unwrap } from './api.util';
+import type { VoidAuthorizer } from '../models/ops.model';
+import { toApiError, unwrap } from './api.util';
 
 const q = (filter: object): HttpParams => {
   let params = new HttpParams();
@@ -138,8 +139,38 @@ export class ReceivingApi {
     return this.http.post<ApiEnvelope<GoodsReceiptDto>>(`${this.base}/orders/${orderId}/receive`, body).pipe(unwrap());
   }
 
-  direct(body: DirectReceiveRequest): Observable<GoodsReceiptDto> {
-    return this.http.post<ApiEnvelope<GoodsReceiptDto>>(`${this.base}/direct-receipts`, body).pipe(unwrap());
+  /** Goods without an order: 200 with the receipt when they were booked, 202 with the waiting booking when they are worth more than the company's second-person limit (nothing is booked or moved until another person confirms). */
+  direct(body: DirectReceiveRequest): Observable<DirectBookingAnswer> {
+    return this.http.post<ApiEnvelope<GoodsReceiptDto | WaitingBookingDto>>(`${this.base}/direct-receipts`, body, { observe: 'response' }).pipe(
+      map((r): DirectBookingAnswer => r.status === 202
+        ? { kind: 'waiting', booking: r.body!.result as WaitingBookingDto, message: r.body!.message }
+        : { kind: 'booked', receipt: r.body!.result as GoodsReceiptDto }),
+      catchError((err: unknown) => throwError(() => toApiError(err)))
+    );
+  }
+
+  // ---- goods booked without an order that wait for a second person (purchasing.receive) ----
+
+  waiting(branchId: string | undefined, status: WaitingBookingStatus): Observable<WaitingBookingDto[]> {
+    return this.http.get<ApiEnvelope<WaitingBookingDto[]>>(`${this.base}/direct-receipts/waiting`, { params: q({ branchId, status }) }).pipe(unwrap());
+  }
+
+  waitingOne(id: string): Observable<WaitingBookingDto> {
+    return this.http.get<ApiEnvelope<WaitingBookingDto>>(`${this.base}/direct-receipts/waiting/${id}`).pipe(unwrap());
+  }
+
+  /** The second person books the goods exactly as typed. `authorizer` is another person's own details typed on this screen (never stored); left out, the person signed in confirms. Answers with the receipt. */
+  confirmWaiting(id: string, authorizer: VoidAuthorizer | null, note: string | null): Observable<GoodsReceiptDto> {
+    return this.http.post<ApiEnvelope<GoodsReceiptDto>>(`${this.base}/direct-receipts/waiting/${id}/confirm`, { ...(authorizer ? { authorizer } : {}), note }).pipe(unwrap());
+  }
+
+  refuseWaiting(id: string, reason: string): Observable<WaitingBookingDto> {
+    return this.http.post<ApiEnvelope<WaitingBookingDto>>(`${this.base}/direct-receipts/waiting/${id}/refuse`, { reason }).pipe(unwrap());
+  }
+
+  /** The maker takes it back. */
+  cancelWaiting(id: string): Observable<WaitingBookingDto> {
+    return this.http.post<ApiEnvelope<WaitingBookingDto>>(`${this.base}/direct-receipts/waiting/${id}/cancel`, {}).pipe(unwrap());
   }
 
   receipt(id: string): Observable<GoodsReceiptDto> {

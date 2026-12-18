@@ -69,6 +69,10 @@ export const FIRST_DAY: Chapter = {
         '**Till difference that needs a supervisor:** a closed shift that is off by more than this waits for a supervisor to review it.',
         '**"Expiring soon" means within (days):** the warning time for stock that goes off, unless an item has its own.',
         '**Stock adjustments above a value need approval by someone else:** tick it and set the amount.',
+        '**A second person must confirm more than:** the value above which goods booked without an order, and stock added by an adjustment, are not booked until somebody other than the person who made them confirms them. Empty means nobody is asked, which is how every company starts. Exactly the limit needs nobody, 0 holds every booking, and taking stock out is never held. **Take the limit away** and **Save** removes it. Every change is on the activity log. See **For the store keeper** and **For the manager**.',
+        '**Show a quiet note on the customers\' menu** (in **Ordering from the table**): beside an item that is out of stock or running low, the menu a guest opens from the table\'s code says "Out of stock" or "Running low". It is information only: the item is never hidden and can still be ordered, and your staff decide when the order comes in. Off until you tick it, and every change is on the activity log.',
+        '**Keep the words of a sent message for (days)** (in **Messages**): after this many days only the words of a message that was sent are removed; who it was for, when it went and what became of it stay. 0 keeps them for ever, otherwise 30 to 3650 days, and every company starts at 90. A message still waiting or one that failed keeps its words.',
+        '**Do not allow screenshots or screen recordings** (in **Phones**): when it is ticked, the ZestPoint app on an Android phone shows a black picture in screenshots, in screen recordings and in the list of open apps. A phone learns of the switch when somebody signs in on it, and, on a phone that stays signed in, when it next renews its sign-in (about every quarter of an hour while the app is in use); a phone with no signal keeps what it last knew. It does not apply to the website. Off until you tick it.',
         '**Spending loyalty points, Gift cards, Layby, Ordering from the table:** set these only if you use them. A point is worth nothing until you give it a value.'
       ),
       tip('To try ZestPoint before you set up for real, press **Load demonstration data** at the bottom of Settings. It adds sample items, stock and a supplier, all named "Demo", and **Remove demonstration data** takes them out again in one click.')
@@ -113,6 +117,7 @@ export const FIRST_DAY: Chapter = {
         'Press **Add a station**, name it, and choose how it behaves: whether a bill must wait for it before it can be paid (a bar usually does, a kitchen usually does not), and whether stock leaves when the order is sent or when the station marks it ready.',
         'Choose **Shown on**: the screen that works the station\'s tickets, **Bar Orders** or the **Kitchen Display**. A bar usually goes on Bar Orders and a kitchen on the Kitchen Display. ZestPoint starts a new station on Bar Orders if it holds payment or takes stock when ready, otherwise on the Kitchen Display, and you can change it. A station\'s tickets show on that one screen only. If your plan has no Kitchen Display, or the Kitchen Display is not open to your company right now (ZestPoint can switch a screen off for a company), every station\'s tickets show on Bar Orders whatever you choose, and the list says so beside the station; your choice is kept for when it is open again.',
         'Set the minutes after which a ticket turns amber and then red on the kitchen display.',
+        'Set the **Untaken notice**: the minutes an order sent to the station may wait with nobody taking it before the people at that branch who may approve voids are sent a notice, once for each order (0 turns it off; every station starts at 10, and the most is 240).',
         'One station is the **default**. It takes whatever has no station of its own.'
       ),
       p('A station is never deleted, only switched off. A station with open tickets cannot be switched off.'),
@@ -201,9 +206,9 @@ export const FIRST_DAY: Chapter = {
       p('Your shelves already hold stock. ZestPoint needs to be told, once, so that its figures start right. There are four ways, and any of them is recorded.'),
       table(['Way', 'Best when', 'Where'], [
         ['**An opening quantity in the items file**', 'You are adding many items at once', '**Stock**, **Items**, **Add many from a file**: fill the **Opening quantity** and **Cost** columns and say which branch the stock is at'],
-        ['**Goods without an order**', 'You want the stock valued at what you paid', '**Purchasing**, **Purchase Orders**, then **Goods without an order** (goods with no earlier order); receive it as usual'],
+        ['**Goods without an order**', 'You want the stock valued at what you paid', '**Purchasing**, **Purchase Orders**, then **Goods without an order** (goods with no earlier order); receive it as usual. If you set a second-person limit, goods worth more than it wait for somebody else to confirm them on **Goods Receiving**'],
         ['**A stock take**', 'You will count it all anyway', '**Stock**, **Reports**, **Stock Take Report**: **New stock take**, count, **Submit for review**, **Approve**, **Reconcile**'],
-        ['**An adjustment**', 'A few items', '**Stock**, **Adjustments**: choose the item, **Add**, and a reason']
+        ['**An adjustment**', 'A few items', '**Stock**, **Adjustments**: choose the item, **Add**, and a reason. Adding stock worth more than the second-person limit waits for somebody else to confirm it']
       ]),
       careful('Every one of these is recorded with who did it and why. Stock in ZestPoint changes only through a delivery, a sale, a batch, a waste, an adjustment, a transfer or a stock take.')
     ]),
@@ -221,7 +226,7 @@ export const FIRST_DAY: Chapter = {
     section('fd-later', 'When you are up and running', [
       p('These are worth setting up once you are trading:'),
       list(
-        '**Daily Summary Set-up** (**Admin**, **Set-up**): who is sent yesterday\'s figures each morning, and at what time.',
+        '**Daily Summary Set-up** (**Admin**, **Set-up**): who is sent yesterday\'s figures each morning, and at what time. A switch, **Send it one hour after the last shift closes**, sends them earlier than that time on a day when every shift has closed; the time you set stays the latest, and a day with no shift, or with one still open, goes at that time.',
         '**Prices and Menus** (**Head Office**, **Set-up**): a price for each branch, price lists and changes planned for a date.',
         '**Messages** (**Admin**, **Set-up**): see what ZestPoint sent your people, and send yourself a test.',
         '**Loss prevention** (**Head Office**, **Reports**): the rules that find unusual voids, discounts and cash differences.',

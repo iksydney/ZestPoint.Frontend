@@ -114,7 +114,7 @@ export const APP_NAV: readonly NavDefinition[] = [
   report('stock.report.out', 'Out of Stock Report', 'inventory/reports/out-of-stock', 'stock', REPORTS.outOfStock, P.INVENTORY_REPORT_OUT_OF_STOCK, FEATURES.INVENTORY, '7', 'box'),
   { key: 'stock.report.reorder', label: 'Stock Re-Order Report', route: '/app/inventory/reports/re-order', icon: 'truck', permission: P.INVENTORY_REPORT_REORDER, feature: FEATURES.INVENTORY, group: 'stock', kind: 'screen', shortcut: '8',
     data: { report: REPORTS.reorder }, load: () => import('../../features/inventory/reorder.component').then((m) => m.ReorderComponent) },
-  { key: 'stock.report.stocktake', label: 'Stock Take Report', route: '/app/inventory/reports/stock-take', icon: 'clipboard', permission: P.INVENTORY_STOCKTAKE_VIEW, feature: FEATURES.INVENTORY, group: 'stock', kind: 'screen', shortcut: '9', needsBranch: true,
+  { key: 'stock.report.stocktake', label: 'Stock Take Report', route: '/app/inventory/reports/stock-take', icon: 'clipboard', permission: [P.INVENTORY_STOCKTAKE_VIEW, P.INVENTORY_STOCKTAKE_PERFORM, P.INVENTORY_STOCKTAKE_APPROVE], feature: FEATURES.INVENTORY, group: 'stock', kind: 'screen', shortcut: '9', needsBranch: true,
     data: { report: REPORTS.stockTake }, load: () => import('../../features/inventory/stock-take.component').then((m) => m.StockTakeComponent) },
   report('stock.report.value', 'Stock Value Report', 'inventory/reports/stock-value', 'stock', REPORTS.stockValue, P.INVENTORY_REPORT_VALUE, FEATURES.INVENTORY, 'v', 'wallet'),
   report('stock.report.history', 'Items History Report', 'inventory/reports/items-history', 'stock', REPORTS.itemsHistory, P.INVENTORY_REPORT_HISTORY, FEATURES.INVENTORY, 'h', 'clock'),

@@ -998,7 +998,7 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
     this.busy.set(true);
     this.directError.set(null);
     try {
-      const receipt = await firstValueFrom(this.receiving.direct({
+      const answer = await firstValueFrom(this.receiving.direct({
         order: { ...this.request(), documentType: 'DirectConsignment', idempotencyKey: null },
         receipt: {
           idempotencyKey: this.receiptKey, invoiceRef: this.invoiceRef().trim() || null,
@@ -1009,8 +1009,14 @@ export class PurchaseOrderWorkstationComponent implements OnInit {
         }
       }));
       this.directOpen.set(false);
+      if (answer.kind === 'waiting') {
+        // Worth more than the company's second-person limit: nothing is booked and no stock has moved. It waits on Goods Receiving, where another person confirms it.
+        this.toast.success('Sent for a second person to confirm. Nothing is booked yet.');
+        await this.router.navigate(['/app/purchasing/receiving'], { queryParams: { waiting: answer.booking.id } });
+        return;
+      }
       this.toast.success('Goods booked into stock.');
-      await this.router.navigate(['/app/purchasing/receipts', receipt.id]);
+      await this.router.navigate(['/app/purchasing/receipts', answer.receipt.id]);
     } catch (err) {
       const e = toApiError(err);
       const first = Object.values(e.fieldErrors)[0]?.[0];

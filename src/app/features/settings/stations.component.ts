@@ -7,12 +7,13 @@ import { StationDto, StationScreen } from '../../core/models/ops.model';
 import { FEATURES } from '../../core/models/rbac.model';
 import { toApiError, unwrap } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
+import { BranchContextService } from '../../core/services/branch-context.service';
 import { StationsService } from '../../core/services/stations.service';
 import { STATION_SCREEN_LABEL, defaultStationScreen } from '../../core/station-screens';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
 
 /** `screenChosen`: the person has picked the screen by hand, so ticking the two switches no longer moves it (on a new station it follows them until then). */
-interface StationForm { id: string | null; name: string; screen: StationScreen; screenChosen: boolean; holdsPayment: boolean; stockWhenReady: boolean; isDefault: boolean; isActive: boolean; sortOrder: number; amberMinutes: number; redMinutes: number }
+interface StationForm { id: string | null; name: string; screen: StationScreen; screenChosen: boolean; holdsPayment: boolean; stockWhenReady: boolean; isDefault: boolean; isActive: boolean; sortOrder: number; amberMinutes: number; redMinutes: number; waitingNoticeMinutes: number }
 
 /**
  * Preparation stations (owner's decision, 2026-11-15): the places orders are prepared: the bar, the kitchen, a grill. Each stock group
@@ -45,7 +46,7 @@ interface StationForm { id: string | null; name: string; screen: StationScreen; 
         <div class="overflow-x-auto">
           <table class="app-table min-w-[46rem]" data-testid="station-list">
             <caption class="sr-only">Preparation stations</caption>
-            <thead><tr><th>Name</th><th>Shown on</th><th>Holds payment</th><th>Stock leaves</th><th>Amber / red</th><th class="text-right">Groups</th><th class="text-right">Items</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Shown on</th><th>Holds payment</th><th>Stock leaves</th><th>Amber / red</th><th>Untaken notice</th><th class="text-right">Groups</th><th class="text-right">Items</th><th>Status</th><th></th></tr></thead>
             <tbody>
               @for (s of stations(); track s.id) {
                 <tr [attr.data-testid]="'station-row-' + s.name" [class.opacity-60]="!s.isActive">
@@ -57,11 +58,12 @@ interface StationForm { id: string | null; name: string; screen: StationScreen; 
                   <td>{{ s.holdsPayment ? 'Until ready' : 'No' }}</td>
                   <td>{{ s.stockWhenReady ? 'When ready' : 'When sent' }}</td>
                   <td class="whitespace-nowrap">{{ s.amberMinutes }} / {{ s.redMinutes }} min</td>
+                  <td class="whitespace-nowrap" [attr.data-testid]="'station-waiting-' + s.name">{{ waitingLabel(s) }}</td>
                   <td class="text-right">{{ s.groupCount }}</td><td class="text-right">{{ s.itemCount }}</td>
                   <td>{{ s.isActive ? 'In use' : 'Switched off' }}</td>
                   <td class="text-right"><button type="button" class="btn-ghost text-sm" [attr.data-testid]="'station-edit-' + s.name" [disabled]="readOnly()" (click)="open(s)">Edit</button></td>
                 </tr>
-              } @empty { <tr><td colspan="9" class="py-8 text-center text-ink/70">{{ loading() ? 'Loading...' : '' }}</td></tr> }
+              } @empty { <tr><td colspan="10" class="py-8 text-center text-ink/70">{{ loading() ? 'Loading...' : '' }}</td></tr> }
             </tbody>
           </table>
         </div>
@@ -97,6 +99,9 @@ interface StationForm { id: string | null; name: string; screen: StationScreen; 
               @if (fieldError('redMinutes')) { <p class="app-error" role="alert" data-testid="station-red-error">{{ fieldError('redMinutes') }}</p> }</div>
           </div>
           <p class="-mt-1 text-xs text-ink/70">On the kitchen display a ticket turns amber, then red, after waiting this long since it was sent.</p>
+          <div class="max-w-xs"><label class="app-label" for="st-waiting">Tell the supervisors when an order stays untaken for (minutes)</label><input id="st-waiting" type="number" min="0" max="240" step="1" class="app-input" data-testid="station-waiting" [ngModel]="f.waitingNoticeMinutes" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ waitingNoticeMinutes: +$event })" />
+            @if (fieldError('waitingNoticeMinutes')) { <p class="app-error" role="alert" data-testid="station-waiting-error">{{ fieldError('waitingNoticeMinutes') }}</p> }</div>
+          <p class="-mt-1 text-xs text-ink/70" data-testid="station-waiting-help">When an order has been sent to this station and nobody has taken it for this long, the people who may approve voids at that branch get a notice (once for each order). 0 switches the notice off. Every station starts at 10.</p>
           <label class="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="station-active" [checked]="f.isActive" (change)="patch({ isActive: !f.isActive })" /> In use (a station is never deleted)</label>
           @if (dialogError()) { <p class="sys-alert sys-alert-danger" role="alert" data-testid="station-error">{{ dialogError() }}</p> }
           <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="form.set(null)">Cancel</button><button type="submit" class="btn-primary" data-testid="station-save" [disabled]="busy()">{{ busy() ? 'Saving...' : 'Save' }}</button></div>
@@ -110,6 +115,7 @@ export class StationsComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly stationsService = inject(StationsService);
+  private readonly branches = inject(BranchContextService);
 
   protected readonly stations = signal<readonly StationDto[]>([]);
   protected readonly loading = signal(false);
@@ -139,6 +145,7 @@ export class StationsComponent implements OnInit {
   protected fieldError = (name: string): string | null => this.fieldErrors()[name]?.[0] ?? null;
   protected patch(p: Partial<StationForm>): void { this.form.update((f) => (f ? { ...f, ...p } : f)); }
   protected screenLabel = (s: StationScreen): string => STATION_SCREEN_LABEL[s];
+  protected waitingLabel = (s: StationDto): string => ((s.waitingNoticeMinutes ?? 10) === 0 ? 'Off' : `${s.waitingNoticeMinutes ?? 10} min`);
 
   /** A new station is offered the screen its behaviour suggests (a bar holds payment or takes stock when ready; anything else is a kitchen) until the person picks one. */
   protected setSwitch(p: Partial<StationForm>): void {
@@ -154,7 +161,11 @@ export class StationsComponent implements OnInit {
   private async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
-    try { this.stations.set(await firstValueFrom(this.http.get<ApiEnvelope<StationDto[]>>('/api/v1/stations').pipe(unwrap()))); }
+    try {
+      await this.branches.load();
+      const branchId = this.branches.activeId();      // the screen each station is judged to show on is the one at the branch the person is working at (FND-191)
+      this.stations.set(await firstValueFrom(this.http.get<ApiEnvelope<StationDto[]>>('/api/v1/stations', branchId ? { params: { branchId } } : {}).pipe(unwrap())));
+    }
     catch (err) { this.error.set(toApiError(err).message); }
     finally { this.loading.set(false); }
   }
@@ -162,8 +173,8 @@ export class StationsComponent implements OnInit {
   protected open(s: StationDto | null): void {
     this.dialogError.set(null);
     this.fieldErrors.set({});
-    this.form.set(s ? { id: s.id, name: s.name, screen: s.screen, screenChosen: true, holdsPayment: s.holdsPayment, stockWhenReady: s.stockWhenReady, isDefault: s.isDefault, isActive: s.isActive, sortOrder: s.sortOrder, amberMinutes: s.amberMinutes, redMinutes: s.redMinutes }
-      : { id: null, name: '', screen: defaultStationScreen(false, false), screenChosen: false, holdsPayment: false, stockWhenReady: false, isDefault: false, isActive: true, sortOrder: this.stations().length, amberMinutes: 10, redMinutes: 20 });
+    this.form.set(s ? { id: s.id, name: s.name, screen: s.screen, screenChosen: true, holdsPayment: s.holdsPayment, stockWhenReady: s.stockWhenReady, isDefault: s.isDefault, isActive: s.isActive, sortOrder: s.sortOrder, amberMinutes: s.amberMinutes, redMinutes: s.redMinutes, waitingNoticeMinutes: s.waitingNoticeMinutes ?? 10 }
+      : { id: null, name: '', screen: defaultStationScreen(false, false), screenChosen: false, holdsPayment: false, stockWhenReady: false, isDefault: false, isActive: true, sortOrder: this.stations().length, amberMinutes: 10, redMinutes: 20, waitingNoticeMinutes: 10 });
   }
 
   protected async save(): Promise<void> {
@@ -173,7 +184,7 @@ export class StationsComponent implements OnInit {
     this.busy.set(true);
     this.dialogError.set(null);
     this.fieldErrors.set({});
-    const body = { name: f.name.trim(), screen: f.screen, holdsPayment: f.holdsPayment, stockWhenReady: f.stockWhenReady, isDefault: f.isDefault, isActive: f.isActive, sortOrder: f.sortOrder, amberMinutes: f.amberMinutes, redMinutes: f.redMinutes };
+    const body = { name: f.name.trim(), screen: f.screen, holdsPayment: f.holdsPayment, stockWhenReady: f.stockWhenReady, isDefault: f.isDefault, isActive: f.isActive, sortOrder: f.sortOrder, amberMinutes: f.amberMinutes, redMinutes: f.redMinutes, waitingNoticeMinutes: f.waitingNoticeMinutes };
     try {
       await firstValueFrom((f.id ? this.http.put<ApiEnvelope<StationDto>>(`/api/v1/stations/${f.id}`, body) : this.http.post<ApiEnvelope<StationDto>>('/api/v1/stations', body)).pipe(unwrap()));
       this.form.set(null);

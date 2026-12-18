@@ -63,7 +63,7 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="bar-queue">
             @for (o of shownQueue(); track o.id) {
               <zp-bar-order-card [order]="o" side="bar" [me]="bar.myId()" [now]="bar.now()" [busy]="busy()" [showStation]="stationNames().length > 1"
-                                 (take)="run(bar.take($event))" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
+                                 [canTakeOver]="canTakeOver()" (take)="run(bar.take($event))" (takeOver)="run(bar.takeOver($event), 'Taken over. The order is yours now.')" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
                                  (cantMake)="refuse($event)" />
             } @empty {
               @if (noStationHere()) {
@@ -130,6 +130,8 @@ export class BarOrdersComponent implements OnInit {
   protected readonly shownHistory = computed(() => this.history().filter((o) => !this.station() || o.stationName === this.station()));
   protected readonly canConfigure = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.SETTINGS_COMPANY_MANAGE));
   protected readonly canSetUp = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_STATIONS_MANAGE));
+  /** A person who may approve voids (a supervisor) may take over an order somebody else has taken. */
+  protected readonly canTakeOver = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_VOID_APPROVE));
   /** No station is shown on this screen: say where to change that, instead of a queue that looks as if nothing is ordered. */
   protected readonly noStationHere = computed(() => this.stations.loaded() && !this.stations.list().some((s) => s.screenInEffect === 'BarOrders'));
 

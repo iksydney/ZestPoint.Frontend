@@ -19,7 +19,7 @@ export const OWNER: Chapter = {
         '**Anything unusual.** Open **Head Office**, **Reports**, **Loss Prevention** and look at the alerts.',
         '**What waits for you.** Stock adjustments, stock takes, purchase orders, shifts and market runs wait for someone to approve them. Your bell and, if you use the phone app, its **Owner** part tell you (the owner finds it under **More**, then **More of ZestPoint**).'
       ),
-      tip('To look before the first morning, open **Daily Summary Set-up**: **Build yesterday now** makes the summary of yesterday at once, and **Or an earlier day** builds any day that is over, up to a year back. A day that already has a summary is left as it was.'),
+      tip('To look before the first morning, open **Daily Summary Set-up**: **Build yesterday now** makes the summary of yesterday at once, and **Or an earlier day** builds any day that is over, up to a year back. A day that already has a summary is left as it was. To have it sent sooner on a day when every shift has closed, tick **Send it one hour after the last shift closes**.'),
       shot('daily-summary', 'The daily summary: yesterday, built once and kept.', 'The Daily Summary screen, with a list of days on the left and the figures of one day on the right: sales, money taken by cash, card and transfer, shifts, voids and discounts, stock and best sellers.')
     ]),
     section('owner-screens', 'The screens an owner uses', [
@@ -57,13 +57,18 @@ export const OWNER: Chapter = {
       list(
         '**A purchase order** that someone posted: open it on **Purchasing**, **Purchase Orders** and press **Approve** or **Send back** with a reason.',
         '**A stock adjustment** above the limit you set in Settings, and **a stock take** sent for review: on **Stock**, **Adjustments** and **Stock Take Report**.',
+        '**Goods booked without an order, and stock added by an adjustment, worth more than the second-person limit** (set in **Settings**, **A second person for large bookings**): nothing is booked and no stock moves until somebody other than the person who made it confirms it. Goods wait on **Purchasing**, **Goods Receiving**, **Goods without an order, waiting to be confirmed**; an adjustment waits on **Stock**, **Adjustments**. One that nobody confirms in 7 days is let go: it is never booked.',
         '**A shift** that ended with a cash difference over your limit: on **Sell**, **Start / End of Day**.',
         '**A market run**: on **Purchasing**, **Market Runs**, **Confirm** it or query it with a question the buyer must answer.',
         '**A cash difference from an offline till**: on **Sell**, **Reports**, **Offline Price Differences**, press **Clear** and say why. See the next section.',
         '**A loss-prevention alert**: mark it reviewed. You cannot review an alert about yourself.'
       ),
       p('A person who may approve purchase orders but not manage them sees, under **Purchase Orders**, only the orders that wait for their approval and the ones they approved. They can read them, approve them or send them back, and do nothing else with them.'),
-      tip('On the phone app, the **Owner** part has **Waiting for your approval**, with a count, for stock adjustments, stock takes and purchase orders.')
+      tip('On the phone app, the **Owner** part has **Waiting for your approval**, with a count, for stock adjustments, stock takes and purchase orders. All of it needs a signal.'),
+      list(
+        '**A stock take that was approved is not yet in the stock.** On the phone, under **Stock takes approved, waiting to be booked**, the owner (or a manager who may approve and see stock takes) presses **Look at what differs** and then **Book the stock**. The phone asks first. Booking puts the differences into the stock with your name on them, and it cannot be undone. On the website the same step is **Reconcile**.',
+        '**An adjustment that adds stock above the second-person limit** says so on the phone\'s approvals screen and has **Confirm**, not **Approve**. The person who asked for it cannot confirm it. Another person presses **Someone else confirms, with their own details** and types their own staff code and PIN (or e-mail and password), which are used once and never saved. Turning it down needs a reason of at least three letters. If nobody confirms it within 7 days it lapses and the stock never changes.'
+      )
     ]),
     section('owner-price-differences', 'Cash an offline till took that does not match: Offline Price Differences', [
       p('A till with no connection works a bill out itself and takes the cash. When the bill reaches ZestPoint, ZestPoint works it out again, and **its total is the one that counts**. All the cash the till took is kept and the sale is never lost. If the till charged more than ZestPoint\'s total, the bill is paid at ZestPoint\'s total and the part above is **owed back to the customer**. If it charged less, the bill stays part paid and the rest is **still to collect**. A branch that rounds the bill\'s total, or a price or a rate that changed while the till was offline, is how this happens.'),
@@ -155,6 +160,8 @@ export const MANAGER: Chapter = {
         ['**A shift with a cash difference**', 'Review it and sign it off. You cannot review a shift you counted yourself (the owner may).', '**Sell**, **Start / End of Day**'],
         ['**A purchase order**', 'Approve or send back with a reason.', '**Purchasing**, **Purchase Orders**'],
         ['**A stock adjustment or stock take**', 'Approve or reject.', '**Stock**'],
+        ['**Goods booked without an order**, worth more than the second-person limit', '**Confirm** them, or **Turn down** with a reason of at least three characters. You cannot confirm goods you booked yourself, even as the owner: another person types their own staff code and PIN (or e-mail and password) with **Another person confirms**. You need the right to receive goods.', '**Purchasing**, **Goods Receiving**'],
+        ['**Stock added by an adjustment**, worth more than the second-person limit', '**Confirm** it, or **Turn down** with a reason of at least three characters. You cannot confirm one you asked for yourself, even as the owner. You need the rights to approve stock adjustments and to approve stock takes. Taking stock away is never held for this.', '**Stock**, **Adjustments**'],
         ['**A market run**', 'Confirm it, or query it with a question. You must not be the buyer.', '**Purchasing**, **Market Runs**'],
         ['**A cash difference from an offline till**', 'Press **Clear** and say why. An excess is recorded as paid back out of your open shift. Forgiving a shortfall is for the owner or a general manager.', '**Sell**, **Reports**, **Offline Price Differences**'],
         ['**A tip paid out**', 'Record what is paid to a person or given away. It cannot be more than what is held, and what is held falls when a bill with a tip is refunded. If the signal is lost while you record it, press again: it is recorded once.', '**Sell**, **Tips**']

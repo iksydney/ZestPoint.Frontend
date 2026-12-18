@@ -24,7 +24,9 @@ export const KITCHEN_STAFF: Chapter = {
       ),
       p('**All day** shows what is still to make across every ticket added up: how many burgers, how many fries.'),
       p('A ticket turns **amber** and then **red** as it waits. How many minutes that takes is set on the station by a manager.'),
+      p('**Take over.** If a person who is allowed to approve voids (a supervisor or a manager) opens **Bar Orders** and sees a ticket that someone else has taken, a **Take over** button shows under the name of the person preparing it. Pressing it makes the ticket theirs, and the person who had it is told "Your order was taken over". It shows only on a ticket that has been taken and not yet marked ready, and only to people who can approve voids: for everyone else the ticket stays with whoever took it, as before. Every take-over is written in the Activity log.'),
       shot('kitchen-display', 'The kitchen display: the station\'s tickets, oldest first, with what is still to make.', 'The Kitchen display screen showing the Kitchen station\'s tickets side by side, each with a table, the items to make, a Start button and a Bump button, and an All day summary above.'),
+      notYet('The ready-made **Supervisor** role may approve voids but cannot open **Bar Orders**, so a supervisor on that role cannot see a ticket to take it over. Give the person a role that can also work the bar\'s orders, or ask the owner to change the role.'),
       careful('Marking a ticket **ready** can be called back by mistake for 30 minutes with **Recall**, unless the waiter has already collected it, or your station is set to take stock when an order is ready (the bar usually is). Stock has moved by then, and a button does not undo it: ask a supervisor to void what was a mistake.')
     ]),
     section('ks-stock-when', 'When does stock leave?', [
@@ -32,6 +34,7 @@ export const KITCHEN_STAFF: Chapter = {
     ]),
     section('ks-phone', 'Working a station from your phone', [
       p('If your role works at a station, the phone app has a **Station** tab. It lists your station\'s tickets in three groups: **Being made by you**, **Waiting** and **Being made by someone else**. You can take a ticket, mark it ready and say what cannot be made. A new ticket sounds the alert and buzzes. It needs a signal.'),
+      p('**Take over.** A person who may approve voids sees **Take over** on a ticket that another person is preparing. The phone asks first, then the ticket is theirs and the person who had it is told. It is not offered on a ticket nobody has taken, and not to anyone else. The Station tab is shown only to people whose role may work the bar\'s orders, so the ready-made **Supervisor** role, which may approve voids but not work the bar, has no Station tab and cannot do this from a phone: give the person a role that can do both.'),
       notYet('The phone cannot tick off single items, and cannot call back a ticket that was marked ready. Use the website\'s Kitchen Display for those. The phone has no screen for batches, store issues or market runs.')
     ]),
     section('ks-store', 'Asking the store for stock', [
@@ -82,6 +85,23 @@ export const STORE_KEEPER: Chapter = {
       tip('If an item has a **shelf life** on its stock card, ZestPoint fills the expiry date for you from the day it arrives. A delivery with no lot code you typed gets the lot of the day it came.'),
       careful('You cannot receive an order you raised yourself. The owner may, and a delivery with no earlier order has none to raise.')
     ]),
+    section('sk-waiting', 'Goods booked without an order, waiting for a second person', [
+      p('Goods that come with no order (**Purchasing**, **Purchase Orders**, document type **Direct Consignment In**: the goods without an order of this manual) are booked straight away unless they are worth more than the company\'s **second-person limit**, which is set in **Admin**, **Set-up**, **Settings**, in the part **A second person for large bookings**. Above it, nothing is booked yet: ZestPoint says "Sent for a second person to confirm. Nothing is booked yet." and the booking waits on **Goods Receiving**, in the list **Goods without an order, waiting to be confirmed**. The people who may receive goods are told. Stock does not move until a second person confirms.'),
+      p('The value ZestPoint compares with the limit is the higher of the cost typed and the item\'s average cost, times the quantity accepted, added up over the lines. A value exactly equal to the limit needs nobody. A limit of 0 makes every booking wait. If no limit is set, no booking waits.'),
+      steps(
+        'Open **Purchasing**, **Goods Receiving** and look at **Goods without an order, waiting to be confirmed**. **Show** chooses between **Waiting**, **Confirmed**, **Turned down**, **Taken back** and **Let go**.',
+        'Press **Lines** to see what was booked: the quantity, the item and its cost.',
+        'To book it, press **Confirm**, add a note if you like, and press **Confirm and book**. The goods go into stock exactly as they were typed, a goods received note is made, and the person who booked them is told. A link to the note then shows on the row.',
+        'To refuse it, press **Turn down**, type why (3 to 500 characters), and press **Turn it down**. Nothing is booked, and the person who booked it is told why.'
+      ),
+      list(
+        '**The person who made the booking cannot confirm it**, and that includes the owner. Their row shows **Another person confirms** and **Take it back** instead. With **Another person confirms**, somebody else types their own staff code and PIN, or their own e-mail and password, in the box; ZestPoint checks them, keeps nothing of them, and confirms the booking in that person\'s name. That person must be allowed to receive goods at the branch.',
+        '**Take it back** cancels the booking: nothing is booked.',
+        'A booking that nobody confirms or turns down within **7 days** is **let go**: it is never booked, and the person who made it is told, so that they book it again if the goods are really there.',
+        'Goods that wait are written in the **Activity log** at each step: waiting, confirmed, turned down, taken back, let go.'
+      ),
+      tip('A bin marked **High security** is a different rule (**Giving the second key**, below): that one holds one line of a delivery, whatever it is worth. Waiting for a second person because of its value applies to goods booked with no order.')
+    ]),
     section('sk-problems', 'When something is wrong with a delivery', [
       list(
         '**Damaged or wrong goods.** Put their number under **Turned away**. They are recorded as a problem. You can attach photos, and a **claim slip** with its own number can be issued for the supplier.',
@@ -124,7 +144,7 @@ export const STORE_KEEPER: Chapter = {
     section('sk-labels', 'Labels and counting', [
       list(
         '**Labels.** **Stock**, **Labels** prints shelf and barcode labels for items. A label printer must be set up first (**Admin**, **Set-up**, **Printers**).',
-        '**Counting.** A stock take is counted on **Stock**, **Reports**, **Stock Take Report**, or on the phone, where counting works even without a signal. Someone else approves it.',
+        '**Counting.** A stock take is counted on **Stock**, **Reports**, **Stock Take Report**, or on the phone, where counting works even without a signal. Someone else approves it. A person whose role may only approve a count can still open the screen: they find the count that was submitted and approve it. The **Variance report** tab shows only to those who may view counts, and **New stock take** only to those who may make them.',
         '**Looking up.** On the phone, the **Stock** tab looks an item up by name or by scanning its barcode.'
       ),
       notYet('Expired stock stays on the count until someone writes it off. ZestPoint warns about it but does not remove it.')

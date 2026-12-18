@@ -68,7 +68,7 @@ test.describe('The operator guide', () => {
       }
     }
     // What is not built is said so, in the chapter, as notes of that kind.
-    await expect(page.getByTestId('guide-section-email-limits').getByTestId('note-limit')).toHaveCount(4);
+    await expect(page.getByTestId('guide-section-email-limits').getByTestId('note-limit')).toHaveCount(3);
 
     // A contents entry goes to its section and the address keeps it.
     await page.getByTestId('guide-toc-email-vault').click();

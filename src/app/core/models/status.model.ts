@@ -41,7 +41,9 @@ export interface StatusIncidentUpdateDto {
   byName: string;
   /** Absent for an update posted before incident e-mail existed. */
   emailState?: IncidentEmailState | null;
-  /** Companies that had at least one message queued, and companies not e-mailed (null until the worker has finished). */
+  /** Only with `emailState` Skipped, on the operator's answers: the server's own sentence for why no company was e-mailed (e-mail was not set up when the update was due, or the update was more than 12 hours old when the worker reached it). */
+  emailSkippedReason?: string | null;
+  /** Companies that had at least one message queued, and companies not e-mailed (absent until the worker has finished: the server leaves a field with no value out, so read these with `== null`, never `=== null`). */
   emailedCompanies?: number | null;
   emailSkipped?: number | null;
   /** Messages (one for each address): accepted by a provider so far, still waiting for a try, and given up on. Counted live; null when they could not be read. */

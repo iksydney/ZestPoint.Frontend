@@ -16,6 +16,9 @@ export interface ReceiptRow {
   readonly testId?: string;
 }
 
+/** What a payment typed in with no signal says on the paper (the phone says the same). */
+export const RECORDED_OFFLINE_NOTE = 'Recorded offline, not checked with the terminal';
+
 export const money = (value: number, currency: string): string => {
   try { return new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value); }
   catch { return `${currency} ${value.toFixed(2)}`; }
@@ -82,7 +85,11 @@ export function receiptRows(r: ReceiptDto): ReceiptRow[] {
   if (r.roundingAdjustment) rows.push({ kind: 'pair', left: 'Rounding', right: signed(r.roundingAdjustment, r.currencyCode), testId: 'receipt-rounding' });
   if (r.tip > 0) rows.push({ kind: 'pair', left: 'Tip', right: m(r.tip) });
   rows.push({ kind: 'total', left: 'TOTAL', right: m(r.total), testId: 'receipt-total' });
-  for (const p of r.payments) rows.push({ kind: 'pair', left: `${p.method === 'GiftCard' ? 'Gift card' : p.method}${p.isDemo ? ' (DEMO)' : ''}`, right: m(p.amount) });
+  for (const p of r.payments) {
+    rows.push({ kind: 'pair', left: `${p.method === 'GiftCard' ? 'Gift card' : p.method}${p.isDemo ? ' (DEMO)' : ''}`, right: m(p.amount) });
+    // Typed in with no signal at a company whose provider only records card and transfer payments: the paper says that nothing was checked with the terminal (as the phone's does).
+    if (p.recordedOffline) rows.push({ kind: 'indent', left: RECORDED_OFFLINE_NOTE, testId: 'receipt-recorded-offline' });
+  }
   if (r.change > 0) rows.push({ kind: 'pair', left: 'Change', right: m(r.change) });
   // An offline till that took more cash than the bill came to owes the difference back; a manager may have forgiven a shortfall. Frozen with the receipt, as the server issued it.
   if ((r.cashOwedBack ?? 0) > 0) rows.push({ kind: 'pair', left: 'Cash owed back to the customer', right: m(r.cashOwedBack!), testId: 'receipt-owed-back' });

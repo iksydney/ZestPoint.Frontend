@@ -57,8 +57,8 @@ export class PlatformShellComponent {
   constructor() {
     // Signed out in another tab: this one has nothing left to show either.
     this.platform.onRemoteSignOut = () => void this.router.navigate(['/platform/login']);
-    // A screen's tour starts by itself the first time an operator opens it; what they have seen is kept for their account in this browser.
-    const arrived = (): void => this.tour.arrivedPlatform(this.url(), this.platform.session()?.id ?? null);
+    // A screen's tour starts by itself the first time an operator opens it; what they have seen is kept for their account on the server.
+    const arrived = (): void => void this.tour.arrivedPlatform(this.url(), this.platform.session()?.id ?? null);
     const sub = this.router.events.subscribe((e) => { if (e instanceof NavigationEnd) { this.url.set(e.urlAfterRedirects); arrived(); } });
     arrived();
     inject(DestroyRef).onDestroy(() => { this.platform.onRemoteSignOut = null; sub.unsubscribe(); this.tour.leavePlatform(); });

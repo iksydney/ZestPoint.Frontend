@@ -32,8 +32,9 @@ export class DailySummaryApi {
     return this.http.get<ApiEnvelope<DailySummarySettingsDto>>(this.setup).pipe(unwrap());
   }
 
-  saveSettings(enabled: boolean, sendAtMinute: number): Observable<DailySummarySettingsDto> {
-    return this.http.put<ApiEnvelope<DailySummarySettingsDto>>(this.setup, { enabled, sendAtMinute }).pipe(unwrap());
+  /** `sendAfterLastShiftClose` goes only when the person changed it (left out, the server keeps what it has). */
+  saveSettings(enabled: boolean, sendAtMinute: number, sendAfterLastShiftClose?: boolean): Observable<DailySummarySettingsDto> {
+    return this.http.put<ApiEnvelope<DailySummarySettingsDto>>(this.setup, { enabled, sendAtMinute, ...(sendAfterLastShiftClose === undefined ? {} : { sendAfterLastShiftClose }) }).pipe(unwrap());
   }
 
   saveRecipient(id: string | null, body: SaveSummaryRecipientRequest): Observable<SummaryRecipientDto> {

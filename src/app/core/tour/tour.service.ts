@@ -21,7 +21,10 @@ export interface ActiveTour {
 }
 
 const AUTO_KEY = 'zp.tours.auto';
-/** Where what an operator of the console has seen is kept (one entry for each operator); see platform-tours.ts. */
+/**
+ * Where what an operator of the console had seen was kept before the server had a place for it (one entry for each operator); see platform-tours.ts. It is now only the fallback for a server that cannot be
+ * reached, and what it holds is sent to the server once, when the server can be reached (FND-326).
+ */
 const PLATFORM_SEEN_KEY = 'zp.platform.tours.';
 
 /**
@@ -108,7 +111,7 @@ export class TourService {
     if (tour) this.begin(tour, tour.steps, false);
   }
 
-  // ---- the operator console's tours (platform-tours.ts): the same host and the same steps, but what an operator has seen is kept in this browser, for their account ----
+  // ---- the operator console's tours (platform-tours.ts): the same host and the same steps, but what an operator has seen is kept on the server for their account (`/api/v1/platform/me/tours`, FND-326) ----
 
   /** The tour of the console screen at this address, if it has one. */
   platformScreenTour(url: string): TourDefinition | null {
@@ -116,17 +119,18 @@ export class TourService {
   }
 
   /** Called when an operator lands on a console screen: starts its tour if they have not seen it (or only what changed since they did). */
-  arrivedPlatform(url: string, operator: string | null): void {
+  async arrivedPlatform(url: string, operator: string | null): Promise<void> {
     if (!operator || !this.autoEnabled() || this._active()) return;
     const tour = platformTourForUrl(url);
-    const seen = this.platformSeen(operator);
-    // What was seen cannot be read (storage is blocked): nothing starts by itself, as with the company tours.
-    if (!tour || !seen) return;
+    if (!tour) return;
+    this.platformOperator = operator;
+    const seen = await this.loadPlatform(operator);
+    // Neither the server nor this browser's storage can say what was seen, or the operator has gone from the console meanwhile: nothing starts by itself, as with the company tours.
+    if (!seen || this.platformOperator !== operator || this._active()) return;
     const version = seen.get(tour.key) ?? null;
     if (version !== null && version >= tour.version) return;
     const steps = stepsSince(tour, version);
-    if (steps.length === 0) { this.rememberPlatform(tour, operator); return; }
-    this.platformOperator = operator;
+    if (steps.length === 0) { void this.rememberPlatform(tour, false); return; }
     this.begin(tour, steps, version !== null);
   }
 
@@ -143,12 +147,58 @@ export class TourService {
     const a = this._active();
     if (a && platformTourByKey(a.tour.key)) { this._active.set(null); this.missing.set([]); }
     this.platformOperator = null;
+    this.platformSeenMap = null;
+    this.platformLoadedFor = null;
+    this.platformLoading = null;
   }
 
   private platformOperator: string | null = null;
+  /** What the operator in the console has seen, read once for them (null until read, and when nothing could say). */
+  private platformSeenMap: Map<string, number> | null = null;
+  private platformLoadedFor: string | null = null;
+  private platformLoading: Promise<Map<string, number> | null> | null = null;
 
-  /** What this operator has seen: null when the storage cannot be read, an empty map when nothing has been seen. */
-  private platformSeen(operator: string): Map<string, number> | null {
+  /**
+   * What this operator has seen, from the server. A server that cannot be reached is not allowed to start a tour the operator may already have taken: this browser's own record (kept by an earlier version of the console, or by
+   * a try that could not reach the server) is read instead, and when that cannot be read either the answer is null. What this browser holds is sent up the first time the server can be reached, and then taken out of the browser.
+   */
+  private loadPlatform(operator: string): Promise<Map<string, number> | null> {
+    if (this.platformLoadedFor !== operator || !this.platformLoading) {
+      this.platformLoadedFor = operator;
+      this.platformSeenMap = null;
+      this.platformLoading = this.readPlatform(operator);
+    }
+    return this.platformLoading;
+  }
+
+  private async readPlatform(operator: string): Promise<Map<string, number> | null> {
+    const browser = this.browserSeen(operator);
+    let seen: Map<string, number>;
+    try {
+      const rows = await firstValueFrom(this.http.get<ApiEnvelope<TourProgressDto[]>>('/api/v1/platform/me/tours').pipe(unwrap()));
+      seen = new Map(rows.map((r) => [r.key, r.version]));
+    } catch {
+      if (this.platformLoadedFor !== operator) return null;
+      this.platformSeenMap = browser;
+      return browser;
+    }
+    if (this.platformLoadedFor !== operator) return null;
+    if (browser && browser.size > 0) {
+      // One time only: the progress this browser holds goes to the server (the larger version wins there), and the browser's own record is cleared once the server has taken or refused every entry.
+      let settled = true;
+      for (const [key, version] of browser) {
+        if ((seen.get(key) ?? 0) >= version) continue;
+        try { await firstValueFrom(this.http.put<ApiEnvelope<TourProgressDto>>(`/api/v1/platform/me/tours/${encodeURIComponent(key)}`, { version, skipped: false }).pipe(unwrap())); seen.set(key, version); }
+        catch (err) { const status = (err as { status?: number }).status ?? 0; if (status === 0 || status >= 500) settled = false; }
+      }
+      if (settled) { try { localStorage.removeItem(PLATFORM_SEEN_KEY + operator); } catch { /* storage may be blocked */ } }
+    }
+    this.platformSeenMap = seen;
+    return seen;
+  }
+
+  /** This browser's own record of what an operator has seen: null when the storage cannot be read, an empty map when nothing was kept. */
+  private browserSeen(operator: string): Map<string, number> | null {
     try {
       const raw = localStorage.getItem(PLATFORM_SEEN_KEY + operator);
       if (!raw) return new Map();
@@ -157,13 +207,19 @@ export class TourService {
     } catch { return null; }
   }
 
-  private rememberPlatform(tour: TourDefinition, operator: string | null): void {
+  private async rememberPlatform(tour: TourDefinition, skipped: boolean): Promise<void> {
+    const operator = this.platformOperator;
     if (!operator) return;
-    const seen = this.platformSeen(operator) ?? new Map<string, number>();
+    const seen = new Map(this.platformSeenMap ?? this.browserSeen(operator) ?? []);
     if ((seen.get(tour.key) ?? 0) >= tour.version) return;
     seen.set(tour.key, tour.version);
-    try { localStorage.setItem(PLATFORM_SEEN_KEY + operator, JSON.stringify(Object.fromEntries(seen))); }
-    catch { /* not saved: the tour is offered once more */ }
+    if (this.platformOperator === operator) this.platformSeenMap = seen;
+    try { await firstValueFrom(this.http.put<ApiEnvelope<TourProgressDto>>(`/api/v1/platform/me/tours/${encodeURIComponent(tour.key)}`, { version: tour.version, skipped }).pipe(unwrap())); }
+    catch {
+      // The server could not be reached: this browser keeps it, and sends it up the next time the server can be reached.
+      try { localStorage.setItem(PLATFORM_SEEN_KEY + operator, JSON.stringify(Object.fromEntries(seen))); }
+      catch { /* not saved: the tour is offered once more */ }
+    }
   }
 
   private begin(tour: TourDefinition, steps: readonly TourStep[], changesOnly: boolean): void {
@@ -204,8 +260,8 @@ export class TourService {
   }
 
   private async remember(tour: TourDefinition, skipped: boolean): Promise<void> {
-    // A console tour is kept in this browser for the operator; the company's server knows nothing of it (and an operator's token is not a company's).
-    if (platformTourByKey(tour.key)) { this.rememberPlatform(tour, this.platformOperator); return; }
+    // A console tour is kept on the server for the operator, through the operator's own routes (an operator's token is not a company's, and the company's tour routes know nothing of it).
+    if (platformTourByKey(tour.key)) { await this.rememberPlatform(tour, skipped); return; }
     const seen = new Map(this.seen() ?? []);
     if ((seen.get(tour.key) ?? 0) >= tour.version) return;
     seen.set(tour.key, tour.version);

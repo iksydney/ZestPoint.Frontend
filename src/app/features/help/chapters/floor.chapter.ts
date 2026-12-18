@@ -95,6 +95,7 @@ export const CASHIER: Chapter = {
     section('cashier-receipt', 'The receipt', [
       p('After payment, press **Receipt**. It shows the lines, discounts, the tax by rate (the net, the tax and the gross of each rate, then the totals), any **Rounding**, the tip, how it was paid, the change and any points earned. You can print it, or send it to the customer by WhatsApp, e-mail, SMS, your device\'s share options, a QR code the customer scans, or as a picture to download. The customer\'s copy is a web page that opens from its link without signing in. The link does not expire: it works until a manager whose role may refund switches it off. That manager sees **Switch the link off** in the receipt window, under the QR code. After asking once more, ZestPoint stops the link working for good: the customer then sees that it is no longer valid, and no new link is made, however often the receipt is opened or printed. The receipt can still be printed, shared as a picture or downloaded by anyone who is signed in. Nobody else is offered the button, and the switch-off is in the activity log, under **Receipts**.'),
       p('A receipt that was issued before tax rates shows its one tax line, as it always did. A company whose rates are all 0%, with nothing exempt, has no tax lines on its receipts.'),
+      p('A card or transfer that the phone typed in with no signal, at a company whose payment provider only records them, has the words "Recorded offline, not checked with the terminal" under its payment line on the receipt, on the screen, on paper and in the customer\'s link. It means ZestPoint only has the cashier\'s word that it was confirmed. The phone says it before the payment has been sent, and the receipt still says it after the payment has been sent.'),
       shot('receipt-tax', 'A receipt with the tax by rate and a Rounding line.', 'A receipt listing the items, a tax summary table with the net, the tax and the gross of each rate, a Rounding line, the total and how it was paid.'),
       p('To find a receipt again, open **Sell**, **My Sales**: every bill you served or took payment on, today\'s first. **Receipt** on a row opens it. Printing a receipt again is recorded. A bill that was refunded in full stays in the list, marked **Refunded**.')
     ]),
@@ -159,6 +160,7 @@ export const CASHIER: Chapter = {
       ),
       p('Without a connection a supervisor\'s details cannot be checked, so a cash out above the limit is kept on the device with the other cash movements, because the money has already left the drawer. The window warns you. When the connection returns it is recorded as a cash out that **nobody approved**, and the managers are told.'),
       p('If the till is online but earlier changes of this till are still waiting to be sent (a cash in, a sale), it sends them first: the window says "Sending what is waiting from this device first, so that a supervisor\'s details can be checked...", and then the supervisor\'s box appears. Only when what was waiting cannot be sent just now does the window say so and keep the cash out as above. At the top right of **Start / End of Day** the same mark as on the till says **Online** or **Offline** and how many changes are **waiting to sync**.'),
+      p('**On the phone** it is the same. With a signal, a cash out above the limit first sends what is waiting from the phone (a shift start, an earlier cash out) and then asks for the supervisor\'s details; before, it could be kept as a cash out that nobody approved just because earlier changes were still waiting. If what is waiting cannot be sent, the cash out is kept behind it and a manager is told that nobody approved it.'),
       tip('After six hours a box on whatever screen you are on asks you to end the shift or say **Still working**, and asks again every hour. **End my shift now** takes you to **Start / End of Day**. Your answer is recorded when there is a signal.')
     ]),
     section('cashier-wrong', 'When something looks wrong', [
@@ -221,7 +223,8 @@ export const WAITER: Chapter = {
         '**Decline** needs a reason, which the guest sees.',
         '**Done** answers a call for a waiter or the bill.'
       ),
-      careful('Nothing reaches the kitchen or the bar until you press **Send**.')
+      careful('Nothing reaches the kitchen or the bar until you press **Send**.'),
+      p('If your company has switched on **Show a quiet note on the customers\' menu** (**Admin**, **Set-up**, **Settings**), the guest\'s menu says "Out of stock" or "Running low" beside such an item. It is only information: the guest can still ask for the item, and you decide when the order comes in whether it can be made.')
     ]),
     section('waiter-pay', 'Getting the bill paid', [
       steps(

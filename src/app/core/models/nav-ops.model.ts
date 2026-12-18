@@ -175,7 +175,8 @@ export interface SaveStockGroupRequest { name: string; code: string | null; desc
 // ---- Adjustments -------------------------------------------------------------------------------
 
 export type StockMovementKind = 'Adjustment' | 'Waste' | 'Spillage' | 'Breakage';
-export type AdjustmentStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+/** `Expired`: a request that needed a second person and waited 7 days with nobody confirming it; stock stayed as it was. */
+export type AdjustmentStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled' | 'Expired';
 
 export interface AdjustmentReasonDto { readonly id: string; readonly code: string; readonly name: string; readonly movementType: string; readonly isActive: boolean }
 export interface SaveAdjustmentReasonRequest { code: string; name: string; movementType: StockMovementKind; isActive: boolean }
@@ -202,6 +203,10 @@ export interface AdjustmentDto {
   readonly decidedAtUtc: string | null;
   readonly decisionNote: string | null;
   readonly dateCreated: string;
+  /** Stock added above the company's second-person limit: it waits (Pending) for somebody other than its maker to confirm it, and nothing moves until then. Absent on an older server. */
+  readonly needsSecondPerson?: boolean;
+  /** When a request that needs a second person is let go if nobody has confirmed it (7 days after it was made). */
+  readonly expiresAtUtc?: string | null;
 }
 
 export interface CreateAdjustmentRequest {

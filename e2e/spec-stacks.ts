@@ -5,4 +5,4 @@
  * `npm run e2e:all` runs every configuration; `e2e/playwright-configurations.spec.ts` fails when a spec would be run by none of them or by two.
  */
 export const EMAIL_STACK_SPECS = /platform-email(-[a-z-]+)?\.spec\.ts$/;
-export const MANUAL_PROVIDER_SPECS = /offline-recorded-payment\.spec\.ts$/;
+export const MANUAL_PROVIDER_SPECS = /(offline-recorded-payment|recorded-offline-shown)\.spec\.ts$/;

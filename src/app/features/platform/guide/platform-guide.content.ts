@@ -22,7 +22,7 @@ export const EMAIL_CHAPTER: Chapter = {
       p('ZestPoint sends e-mail of its own: replies to support tickets, a new-ticket alert and a late-reply alert for the support team, demo requests, plan notices to companies, sign-in links for people, a notice when an e-mail setting is changed, and incident notices. All of it goes out through one **provider**: a mail account or a mail service that you set up on the **E-mail** screen.'),
       p('Only administrators see **E-mail** in the top bar. Support leads and support agents do not. A company\'s own e-mail (its invitations and its orders to suppliers) is not set up here: it is on that company\'s own **Messages** screen.'),
       p('The screen has two tabs. **Providers** is where you set mail up. **Delivery** is where you see what became of it.'),
-      tip('The **Tour of this screen** button at the top right walks through the screen in about a minute. It starts by itself the first time you open the screen, and you can take it again whenever you like.')
+      tip('The **Tour of this screen** button at the top right walks through the screen in about a minute. It starts by itself the first time you open the screen, and you can take it again whenever you like. Which tours you have taken is kept for your account, so it follows you to another browser or device.')
     ]),
     section('email-kinds', 'The kinds of provider', [
       p('You choose a kind when you add a provider, and the form then asks for exactly what that kind needs: the list of kinds and their boxes comes from the server, so a new kind appears here without the screen being changed.'),
@@ -100,13 +100,13 @@ export const EMAIL_CHAPTER: Chapter = {
         ['E-mail not sent yet', 'The update is saved and is waiting for the server\'s next mail run. Nothing is lost if the server is busy: it is picked up again.'],
         ['E-mailed to N companies, M skipped; K sent, W waiting, F failed', 'N companies were written to and M had no usable address. Then, counted from the queue as it is now: K messages were taken by a provider, W are still waiting for a try and F gave up.'],
         ['Not e-mailed', 'The update was posted before incident e-mails existed. Nothing is sent for it afterwards.'],
-        ['Not e-mailed: nothing was queued', 'The server could not send mail when the update was due, or the update had waited more than 12 hours, so no message was made.']
+        ['Not e-mailed. E-mail was not set up on this server when this update was due, so no company was e-mailed.', 'The server could not send mail when the update was due, so no message was made for it.'],
+        ['Not e-mailed. This update was more than 12 hours old when the mail worker reached it, so it was not e-mailed.', 'The update had waited more than 12 hours before the worker got to it, so no message was made.']
       ]),
       p('These counts are for operators. The public status page and the banner inside the application never show them, or how many companies there are.')
     ]),
     section('email-limits', 'What is not here yet', [
       notYet('This guide has one chapter, **E-mail**. The other screens of the console (companies, plans, support, status, customers, people and operators) are not described in it yet, and only the **E-mail** screen has a tour.'),
-      notYet('Which tours you have taken is kept in the browser you took them in, for your account. The server has no place for it yet, so a tour you have taken here is offered again in another browser.'),
       notYet('This guide can be read on this screen only. There is no printable version of it yet.'),
       notYet('The server\'s mail mode (live, allow-list or off) and its credential keys are set in the server\'s own settings. The **E-mail** screen shows them and works with them but cannot change them.')
     ])

@@ -94,6 +94,8 @@ interface BasketLine { key: string; productId: string; name: string; unitPrice: 
                       <p class="font-semibold">{{ item.name }}</p>
                       @if (item.description) { <p class="text-sm opacity-80">{{ item.description }}</p> }
                       @if (item.available) { <p class="text-sm font-medium">{{ item.price | currency: m.currencyCode : 'symbol-narrow' : '1.2-2' }}</p> } @else { <p class="text-sm">Not available now</p> }
+                      @if (item.stockMark === 'out') { <p class="text-xs opacity-80" data-testid="tp-stock-mark" data-mark="out">Out of stock. You can still ask for it; staff will tell you if it cannot be made.</p> }
+                      @else if (item.stockMark === 'low') { <p class="text-xs opacity-80" data-testid="tp-stock-mark" data-mark="low">Running low</p> }
                     </div>
                     @if (item.available && m.acceptingOrders) {
                       <button type="button" class="self-center rounded px-3 py-1.5 text-sm font-semibold" [style.background]="m.primaryColor || '#0f172a'" [style.color]="m.onPrimaryColor || '#fff'"

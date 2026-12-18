@@ -106,6 +106,9 @@ import { parseLimit } from '../../core/cash-out-limit';
           <p class="text-sm text-ink/80">Customers scan the code on their table, see the items you have put on the customer menu (on each item's stock card) and send an order that your staff accept or decline. Nothing reaches the kitchen or the bill without a member of staff.</p>
           <label class="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="table-needs-bill" [checked]="!!v.tableOrderingNeedsOpenBill" (change)="patch({ tableOrderingNeedsOpenBill: !v.tableOrderingNeedsOpenBill })" />
             <span>Only when the table already has a bill open. A code photographed and used from somewhere else then does nothing.</span></label>
+          <label class="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="table-stock-marks" [checked]="!!v.showStockOnTableMenu" (change)="patch({ showStockOnTableMenu: !v.showStockOnTableMenu })" />
+            <span>Show a quiet note on the customers' menu beside an item that is out of stock or running low.</span></label>
+          <p class="ml-6 text-xs text-ink/70" data-testid="table-stock-marks-help">Information only: the item is never hidden and can still be ordered, and your staff decide when the order comes in. "Out of stock" means nothing can be made at that branch now; "Running low" means what is left is at or below the re-order level on the item's stock card. Off, the menu says nothing about stock. Every change of this switch is on the activity log.</p>
         </section>
 
         <section class="app-card space-y-3" data-testid="giftcard-section"><h2 class="font-semibold">Gift cards</h2>
@@ -146,6 +149,39 @@ import { parseLimit } from '../../core/cash-out-limit';
           </div>
         </section>
 
+        <section class="app-card space-y-3" data-testid="second-person-section"><h2 class="font-semibold">A second person for large bookings</h2>
+          <p class="text-sm text-ink/80">Goods booked without a purchase order, and stock added by an adjustment, can be held until a second person confirms them: nothing is booked and no stock moves until then. Say the value above which that happens. The person who made the booking can never confirm it, the owner included; another person types their own staff code and PIN, or an administrator their e-mail and password, at the maker's screen. A booking nobody confirms in 7 days is let go.</p>
+          <div class="max-w-xs"><label class="app-label" for="s-sp">A second person must confirm more than ({{ v.currencyCode }})</label>
+            <input id="s-sp" type="text" inputmode="decimal" autocomplete="off" class="app-input" data-testid="second-person-limit" placeholder="Nobody is asked" [ngModel]="secondText()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="secondText.set($event)" />
+            <p class="mt-1 text-xs text-ink/70" data-testid="second-person-limit-help">Empty means nobody is asked, as every company starts. Exactly the limit needs nobody; 0 holds every booking. The value counts before discount and tax, at the higher of the cost typed and the item's average cost. Taking stock out is never held. Whole amounts or two decimals, up to 100,000,000.</p>
+            @if (secondProblem(); as problem) { <p class="app-error" role="alert" data-testid="second-person-limit-error">{{ problem }}</p> }
+            @else if (fe()['secondPersonLimit']) { <p class="app-error" role="alert" data-testid="second-person-limit-error">{{ fe()['secondPersonLimit'] }}</p> }
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-sm">
+            @if (v.secondPersonLimit !== null && v.secondPersonLimit !== undefined) {
+              <span data-testid="second-person-limit-now">Now: more than {{ v.secondPersonLimit }} {{ v.currencyCode }} waits for a second person.</span>
+              <button type="button" class="btn-outline touch-target" data-testid="second-person-limit-clear" [disabled]="secondText().trim() === ''" (click)="secondText.set('')">Take the limit away</button>
+            } @else { <span data-testid="second-person-limit-now">Now: nobody is asked.</span> }
+            @if (secondWillClear()) { <span class="text-ink/80" role="status" data-testid="second-person-limit-pending">The limit will be taken away when you save.</span> }
+          </div>
+        </section>
+
+        <section class="app-card space-y-3" data-testid="retention-section"><h2 class="font-semibold">Messages</h2>
+          <p class="text-sm text-ink/80">ZestPoint keeps every message it sends for you (invitations, receipts, summaries, notices). After the days below only the words of a message that was sent are removed: who it was for, when it went and what became of it stay. A message still waiting or one that failed keeps its words, because it can still go or be tried again.</p>
+          <div class="max-w-xs"><label class="app-label" for="s-mr">Keep the words of a sent message for (days)</label>
+            <input id="s-mr" type="number" min="0" max="3650" step="1" class="app-input" data-testid="message-retention-days" [ngModel]="v.messageBodyRetentionDays ?? 90" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ messageBodyRetentionDays: $event === null || $event === '' ? undefined : +$event })" />
+            <p class="mt-1 text-xs text-ink/70" data-testid="message-retention-help">0 keeps them for ever. Otherwise 30 to 3650 days. Every company starts at 90.</p>
+            @if (retentionProblem(); as problem) { <p class="app-error" role="alert" data-testid="message-retention-error">{{ problem }}</p> }
+            @else if (fe()['messageBodyRetentionDays']) { <p class="app-error" role="alert" data-testid="message-retention-error">{{ fe()['messageBodyRetentionDays'] }}</p> }
+          </div>
+        </section>
+
+        <section class="app-card space-y-2" data-testid="screen-capture-section"><h2 class="font-semibold">Phones</h2>
+          <label class="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="block-screen-capture" [checked]="!!v.blockScreenCapture" (change)="patch({ blockScreenCapture: !v.blockScreenCapture })" />
+            <span>Do not allow screenshots or screen recordings in the ZestPoint app on Android phones, and blank the app's picture in the list of open apps.</span></label>
+          <p class="ml-6 text-xs text-ink/70" data-testid="block-screen-capture-help">A phone learns of the switch when it next opens the app. It does not apply to this website. Off unless you switch it on. Every change of this switch is on the activity log.</p>
+        </section>
+
         <section class="app-card space-y-3"><h2 class="font-semibold">Pour variance thresholds (percent of expected stock)</h2>
           <div class="grid gap-3 sm:grid-cols-3">
             <div><label class="app-label" for="s-w">Warning from</label><input id="s-w" type="number" min="0" class="app-input" data-testid="var-warn" [ngModel]="v.varianceWarnPercent" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ varianceWarnPercent: +$event })" /></div>
@@ -154,7 +190,7 @@ import { parseLimit } from '../../core/cash-out-limit';
           </div>
           @if (fe()['varianceWarnPercent']) { <p class="app-error" role="alert" data-testid="var-error">{{ fe()['varianceWarnPercent'] }}</p> }</section>
 
-        <div class="flex items-center gap-3"><button type="submit" class="btn-primary" data-testid="settings-save" [disabled]="saving() || !!limitProblem()">Save settings</button><span class="text-sm text-ink/70" role="status" data-testid="settings-msg">{{ msg() }}</span></div>
+        <div class="flex items-center gap-3"><button type="submit" class="btn-primary" data-testid="settings-save" [disabled]="saving() || !!limitProblem() || !!secondProblem() || !!retentionProblem()">Save settings</button><span class="text-sm text-ink/70" role="status" data-testid="settings-msg">{{ msg() }}</span></div>
       </form>
 
       <section class="app-card mt-8 space-y-2"><h2 class="font-semibold">Demonstration data</h2>
@@ -180,6 +216,19 @@ export class OperationsSettingsComponent implements OnInit {
   protected readonly limitProblem = computed(() => { const p = this.limitParsed(); return p.kind === 'bad' ? p.message : null; });
   /** The box was emptied while the company has a limit: saving takes it away (the server is asked to, in so many words). */
   protected readonly limitWillClear = computed(() => this.limitParsed().kind === 'none' && this.s()?.cashOutSupervisorLimit != null);
+  /** The same for the second-person limit (goods without an order and stock added by an adjustment above it wait for a second person). */
+  protected readonly secondText = signal('');
+  private readonly secondParsed = computed(() => parseLimit(this.secondText()));
+  protected readonly secondProblem = computed(() => { const p = this.secondParsed(); return p.kind === 'bad' ? p.message : null; });
+  protected readonly secondWillClear = computed(() => this.secondParsed().kind === 'none' && this.s()?.secondPersonLimit != null);
+  /** How long the words of a sent message are kept: 0 (for ever) or 30 to 3650 whole days. */
+  protected readonly retentionProblem = computed(() => {
+    const days = this.s()?.messageBodyRetentionDays;
+    if (days === undefined) return null;
+    return Number.isInteger(days) && (days === 0 || (days >= 30 && days <= 3650)) ? null : 'Type 0 to keep the words for ever, or a whole number of days from 30 to 3650.';
+  });
+  /** The settings as the server last said them: a save sends only what the person changed among the newer settings (a screen that did not touch one leaves it as it was). */
+  private loaded: CompanySettingsDto | null = null;
   protected readonly demoMsg = signal('');
   protected readonly fe = signal<Readonly<Record<string, string>>>({});
   private readonly taxApi = inject(TaxRatesApi);
@@ -210,6 +259,8 @@ export class OperationsSettingsComponent implements OnInit {
   /** Takes the settings the server sent and shows its cash-out limit in the box. */
   private take(settings: CompanySettingsDto): void {
     this.s.set(settings);
+    this.loaded = settings;
+    this.secondText.set(settings.secondPersonLimit === null || settings.secondPersonLimit === undefined ? '' : String(settings.secondPersonLimit));
     this.limitText.set(settings.cashOutSupervisorLimit === null || settings.cashOutSupervisorLimit === undefined ? '' : String(settings.cashOutSupervisorLimit));
   }
 
@@ -218,9 +269,21 @@ export class OperationsSettingsComponent implements OnInit {
     if (!v) return;
     const limit = this.limitParsed();
     if (limit.kind === 'bad') { this.msg.set(limit.message); return; }
+    const second = this.secondParsed();
+    if (second.kind === 'bad') { this.msg.set(second.message); return; }
+    if (this.retentionProblem()) { this.msg.set(this.retentionProblem()!); return; }
     // The cash-out limit goes as a number to set it, as a request to take it away when the box was emptied (a number or null alone only keeps or sets it), and not at all when there was none and there is none.
-    const { cashOutSupervisorLimit: had, ...rest } = v;
-    const body: UpdateCompanySettingsRequest = { ...rest, ...(limit.kind === 'ok' ? { cashOutSupervisorLimit: limit.value } : had !== null && had !== undefined ? { clearCashOutSupervisorLimit: true } : {}) };
+    // The four settings of the second-person batch go only when they changed (left out means kept, so a person who did not touch one never sends it): the second-person limit as a number to set it or as a request to
+    // take it away, the table-menu stock marks, the days the words of a sent message are kept, and the screen-capture switch.
+    const { cashOutSupervisorLimit: had, secondPersonLimit: hadSecond, showStockOnTableMenu, messageBodyRetentionDays, blockScreenCapture, ...rest } = v;
+    const was = this.loaded;
+    const changed: Partial<UpdateCompanySettingsRequest> = {
+      ...(second.kind === 'ok' ? (second.value !== (hadSecond ?? null) ? { secondPersonLimit: second.value } : {}) : hadSecond !== null && hadSecond !== undefined ? { clearSecondPersonLimit: true } : {}),
+      ...(showStockOnTableMenu !== undefined && showStockOnTableMenu !== was?.showStockOnTableMenu ? { showStockOnTableMenu } : {}),
+      ...(messageBodyRetentionDays !== undefined && messageBodyRetentionDays !== was?.messageBodyRetentionDays ? { messageBodyRetentionDays } : {}),
+      ...(blockScreenCapture !== undefined && blockScreenCapture !== was?.blockScreenCapture ? { blockScreenCapture } : {})
+    };
+    const body: UpdateCompanySettingsRequest = { ...rest, ...changed, ...(limit.kind === 'ok' ? { cashOutSupervisorLimit: limit.value } : had !== null && had !== undefined ? { clearCashOutSupervisorLimit: true } : {}) };
     this.saving.set(true);
     this.fe.set({});
     this.msg.set('');

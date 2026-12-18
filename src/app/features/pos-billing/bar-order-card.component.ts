@@ -89,6 +89,9 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
             }
           } @else if (o.status === 'Taken') {
             <p class="mt-3 text-sm text-ink/80" data-testid="bar-taken-by">{{ o.takenByName }} is preparing this.</p>
+            @if (canTakeOver()) {
+              <button type="button" class="btn-outline touch-target mt-2 w-full" data-testid="bar-take-over" [disabled]="busy()" (click)="takeOver.emit(o.id)">Take over</button>
+            }
           }
         } @else {
           <p class="mt-2 text-sm text-ink/80" data-testid="bar-progress">{{ progress() }}</p>
@@ -110,7 +113,11 @@ export class BarOrderCardComponent {
   /** Show which station the ticket is for (when the company has more than one). */
   readonly showStation = input(false);
 
+  /** The person may approve voids (`pos.void.approve`): a ticket somebody else has taken then offers Take over. The server decides again. */
+  readonly canTakeOver = input(false);
+
   readonly take = output<string>();
+  readonly takeOver = output<string>();
   readonly release = output<string>();
   readonly ready = output<string>();
   readonly cantMake = output<CantMakeRequest>();

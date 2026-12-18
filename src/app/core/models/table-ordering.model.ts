@@ -10,6 +10,8 @@ export interface PublicMenuItemDto {
   price: number | null;
   available: boolean;
   hasPicture: boolean;
+  /** Only when the company switched stock marks on (Settings, Operations): `out` (nothing can be made at the branch now) or `low` (what is left is at or below the stock card's re-order level). Absent otherwise. Information only: the item is never hidden and can still be ordered. */
+  stockMark?: 'out' | 'low' | null;
   options: PublicMenuOptionDto[];
 }
 

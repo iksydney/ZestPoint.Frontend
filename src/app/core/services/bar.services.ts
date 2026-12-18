@@ -65,6 +65,8 @@ export class BarOrdersApi {
 
   take(id: string): Observable<BarOrderDto> { return this.post(`/api/v1/bar-orders/${id}/take`); }
   release(id: string): Observable<BarOrderDto> { return this.post(`/api/v1/bar-orders/${id}/release`); }
+  /** A supervisor (a holder of `pos.void.approve`) takes over a ticket somebody else has taken: it becomes theirs and the person who had it is told "Your order was taken over". */
+  takeOver(id: string): Observable<BarOrderDto> { return this.post(`/api/v1/bar-orders/${id}/take-over`); }
   ready(id: string): Observable<BarOrderDto> { return this.post(`/api/v1/bar-orders/${id}/ready`); }
 
   /** No item ids means every item still waiting on the order. */
@@ -334,6 +336,7 @@ export class BarStore {
 
   take(id: string): Promise<string | null> { return this.act(this.api.take(id), id); }
   release(id: string): Promise<string | null> { return this.act(this.api.release(id)); }
+  takeOver(id: string): Promise<string | null> { return this.act(this.api.takeOver(id)); }
   ready(id: string): Promise<string | null> { return this.act(this.api.ready(id)); }
   cantMake(id: string, itemIds: string[], reason: string, parts: { itemId: string; quantity: number }[] = []): Promise<string | null> { return this.act(this.api.cantMake(id, itemIds, reason, parts)); }
   acknowledge(id: string): Promise<string | null> { return this.act(this.api.acknowledge(id)); }

@@ -17,6 +17,8 @@ import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
 import { EntitledActionDirective } from '../../shared/directives/entitled-action.directive';
+import { VoidAuthoriserComponent } from '../pos-billing/void-authoriser.component';
+import { VoidAuthorizer } from '../../core/models/ops.model';
 
 const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'each' };
 
@@ -26,7 +28,7 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
  */
 @Component({
     selector: 'zp-adjustments',
-    imports: [EntitledActionDirective, DecimalPipe, FormsModule, TenantTimePipe, DialogComponent, StatusBadgeComponent, BranchPickerComponent, SearchSelectComponent, ItemSelectComponent],
+    imports: [EntitledActionDirective, DecimalPipe, FormsModule, TenantTimePipe, DialogComponent, StatusBadgeComponent, BranchPickerComponent, SearchSelectComponent, ItemSelectComponent, VoidAuthoriserComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -62,7 +64,7 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
 
       <section aria-label="Adjustment history">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="text-lg font-semibold">History</h2>
-          <label class="flex items-center gap-2 text-sm">Show <select class="app-input w-auto py-1" data-testid="adjust-filter" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); loadHistory()"><option value="">All</option><option value="Pending">Waiting for approval</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="Cancelled">Cancelled</option></select></label></div>
+          <label class="flex items-center gap-2 text-sm">Show <select class="app-input w-auto py-1" data-testid="adjust-filter" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); loadHistory()"><option value="">All</option><option value="Pending">Waiting for approval</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="Cancelled">Cancelled</option><option value="Expired">Let go (nobody confirmed)</option></select></label></div>
         @if (error()) { <p class="sys-alert sys-alert-danger mb-2" role="alert">{{ error() }}</p> }
         <div class="app-card overflow-x-auto p-0"><table class="app-table" data-testid="adjust-history">
           <thead><tr><th>#</th><th>When</th><th>Item</th><th>Reason</th><th class="text-right">Change</th><th class="text-right">Result</th>@if (showValue()) { <th class="text-right">Value</th> }<th>Status</th><th>By</th><th></th></tr></thead>
@@ -72,11 +74,14 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
               <td class="font-medium">{{ a.itemName }}<span class="block text-xs font-normal text-ink/60">{{ a.note }}</span></td><td>{{ a.reasonName }}</td>
               <td class="text-right" [class.text-danger]="a.quantityDelta < 0">{{ a.quantityDelta | number: '1.0-4' }} {{ a.unit }}</td><td class="text-right">{{ a.resultingQuantity | number: '1.0-4' }}</td>
               @if (showValue()) { <td class="text-right">{{ a.estimatedValue === null ? '' : (a.estimatedValue | number: '1.2-2') }}</td> }
-              <td><zp-status-badge [tone]="tone(a.status)">{{ a.status === 'Pending' ? 'Waiting for approval' : a.status }}</zp-status-badge>@if (a.decisionNote) { <span class="block text-xs text-ink/60">{{ a.decisionNote }}</span> }</td>
+              <td><zp-status-badge [tone]="tone(a.status)" [attr.data-testid]="'adj-status-' + a.number">{{ statusText(a) }}</zp-status-badge>
+                @if (a.status === 'Pending' && a.needsSecondPerson && a.expiresAtUtc) { <span class="block text-xs text-ink/60" [attr.data-testid]="'adj-until-' + a.number">until {{ a.expiresAtUtc | tenantTime }}</span> }
+                @if (a.decisionNote) { <span class="block text-xs text-ink/60">{{ a.decisionNote }}</span> }</td>
               <td class="text-xs">{{ a.requestedByName }}@if (a.decidedByName) { <span class="block text-ink/60">decided: {{ a.decidedByName }}</span> }</td>
               <td class="whitespace-nowrap text-right">
                 @if (a.status === 'Pending' && !readOnly()) {
-                  @if (canApprove() && a.requestedByMembershipId !== me()) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'adj-approve-' + a.number" (click)="startDecision(a, true)">Approve</button><button type="button" class="btn-ghost px-2 py-1 text-sm" [attr.data-testid]="'adj-reject-' + a.number" (click)="startDecision(a, false)">Reject</button> }
+                  @if (canApprove() && a.requestedByMembershipId !== me()) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'adj-approve-' + a.number" (click)="startDecision(a, true)">{{ a.needsSecondPerson ? 'Confirm' : 'Approve' }}</button><button type="button" class="btn-ghost px-2 py-1 text-sm" [attr.data-testid]="'adj-reject-' + a.number" (click)="startDecision(a, false)">{{ a.needsSecondPerson ? 'Turn down' : 'Reject' }}</button> }
+                  @else if (canApprove() && a.needsSecondPerson) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'adj-other-' + a.number" (click)="startDecision(a, true)">Another person confirms</button> }
                   @if (a.requestedByMembershipId === me()) { <button type="button" class="btn-ghost px-2 py-1 text-sm" (click)="cancel(a)">Cancel</button> }
                 }
               </td></tr>
@@ -84,12 +89,20 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
       </section>
     }
 
-    <zp-dialog [open]="!!deciding()" [title]="(deciding()?.approve ? 'Approve' : 'Reject') + ' adjustment #' + (deciding()?.adj?.number ?? '')" (closed)="deciding.set(null)">
+    <zp-dialog [open]="!!deciding()" [title]="(deciding()?.adj?.needsSecondPerson ? (deciding()?.approve ? 'Confirm' : 'Turn down') : (deciding()?.approve ? 'Approve' : 'Reject')) + ' adjustment #' + (deciding()?.adj?.number ?? '')" (closed)="deciding.set(null)">
       @if (deciding(); as d) {
-        <p class="mb-2 text-sm">{{ d.adj.itemName }}: {{ d.adj.quantityDelta | number: '1.0-4' }} {{ d.adj.unit }} ({{ d.adj.reasonName }}). {{ d.approve ? 'Stock changes as soon as you approve.' : 'Stock stays as it is.' }}</p>
+        <p class="mb-2 text-sm">{{ d.adj.itemName }}: {{ d.adj.quantityDelta | number: '1.0-4' }} {{ d.adj.unit }} ({{ d.adj.reasonName }}). {{ d.approve ? 'Stock changes as soon as ' + (d.adj.needsSecondPerson ? 'it is confirmed.' : 'you approve.') : 'Stock stays as it is.' }}</p>
+        @if (d.adj.needsSecondPerson) {
+          <p class="mb-2 text-sm text-ink/80" data-testid="decision-second-note">This adds stock above the company's limit, so a second person must confirm it. {{ d.adj.requestedByName ?? 'The person who asked for it' }} cannot, whoever they are.</p>
+          @if (d.adj.requestedByMembershipId !== me()) {
+            <label class="mb-2 flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="decision-other" [checked]="someoneElse()" (change)="someoneElse.set(!someoneElse())" /> <span>Somebody else is confirming it: they type their own details below.</span></label>
+          }
+          @if (needsOther()) { <div class="mb-2"><zp-void-authoriser role="manager" [clearSecret]="attempts()" (changed)="authorizer.set($event)" /></div> }
+        }
         <label class="app-label" for="dec-note">Note @if (!d.approve) { (required) }</label><input id="dec-note" class="app-input" data-testid="decision-note" maxlength="500" [ngModel]="decisionNote()" (ngModelChange)="decisionNote.set($event)" />
+        @if (decisionError()) { <p class="app-error mt-2" role="alert" data-testid="decision-error">{{ decisionError() }}</p> }
         <div class="mt-3 flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="deciding.set(null)">Cancel</button>
-          <button type="button" class="btn-primary" data-testid="decision-confirm" [disabled]="saving() || (!d.approve && decisionNote().trim().length < 3)" (click)="decide()">{{ d.approve ? 'Approve' : 'Reject' }}</button></div>
+          <button type="button" class="btn-primary" data-testid="decision-confirm" [disabled]="saving() || (!d.approve && decisionNote().trim().length < 3) || (needsOther() && !authorizer())" (click)="decide()">{{ d.adj.needsSecondPerson ? (d.approve ? 'Confirm' : 'Turn down') : (d.approve ? 'Approve' : 'Reject') }}</button></div>
       }
     </zp-dialog>
 
@@ -126,6 +139,17 @@ export class AdjustmentsComponent implements OnInit {
   protected readonly note = signal('');
   protected readonly deciding = signal<{ adj: AdjustmentDto; approve: boolean } | null>(null);
   protected readonly decisionNote = signal('');
+  /** Another person's own details, typed in the decision box for the one who confirms (never stored). */
+  protected readonly authorizer = signal<VoidAuthorizer | null>(null);
+  protected readonly someoneElse = signal(false);
+  /** Wipes the typed PIN or password after a refusal, so it is typed again. */
+  protected readonly attempts = signal(0);
+  protected readonly decisionError = signal<string | null>(null);
+  /** The person who asked for it can never be the one who confirms it: their screen takes somebody else's details. Somebody else's screen may too, when another person is confirming. */
+  protected readonly needsOther = computed(() => {
+    const d = this.deciding();
+    return !!d && !!d.adj.needsSecondPerson && (d.adj.requestedByMembershipId === this.me() || this.someoneElse());
+  });
   protected readonly reasonsOpen = signal(false);
   protected readonly newReason = signal('');
   protected readonly newReasonType = signal<StockMovementKind>('Adjustment');
@@ -164,6 +188,7 @@ export class AdjustmentsComponent implements OnInit {
   ngOnInit(): void { void this.branches.load(); }
 
   protected unit = (u: StockUnit): string => UNIT[u];
+  protected statusText = (a: AdjustmentDto): string => (a.status === 'Pending' ? (a.needsSecondPerson ? 'Waiting for a second person' : 'Waiting for approval') : a.status === 'Expired' ? 'Let go: nobody confirmed it' : a.status);
   protected tone = (s: AdjustmentStatus): 'success' | 'warning' | 'danger' | 'primary' => (s === 'Approved' ? 'success' : s === 'Pending' ? 'warning' : s === 'Rejected' ? 'danger' : 'primary');
   protected pickItem(id: string): void { this.itemId.set(id); this.qty.set(null); this.formMessage.set(null); }
 
@@ -201,7 +226,9 @@ export class AdjustmentsComponent implements OnInit {
         countedQuantity: this.mode() === 'count' ? this.qty() : null, note: this.note().trim() || null, idempotencyKey: this.key
       }));
       this.key = crypto.randomUUID();
-      this.formMessage.set(result.status === 'Approved' ? 'Done. Stock was updated.' : 'Submitted. Stock changes only once somebody else approves it.');
+      this.formMessage.set(result.status === 'Approved' ? 'Done. Stock was updated.'
+        : result.needsSecondPerson ? `Sent for a second person to confirm. Stock does not change until someone else confirms it${result.expiresAtUtc ? ' (it is let go if nobody does within 7 days)' : ''}.`
+        : 'Submitted. Stock changes only once somebody else approves it.');
       this.qty.set(null); this.note.set('');
       await this.reload();
     } catch (err) { this.formError.set(toApiError(err).message); } finally { this.saving.set(false); }
@@ -209,6 +236,9 @@ export class AdjustmentsComponent implements OnInit {
 
   protected startDecision(adj: AdjustmentDto, approve: boolean): void {
     this.decisionNote.set('');
+    this.authorizer.set(null);
+    this.someoneElse.set(false);
+    this.decisionError.set(null);
     this.deciding.set({ adj, approve });
   }
 
@@ -217,11 +247,18 @@ export class AdjustmentsComponent implements OnInit {
     if (!d) return;
     this.saving.set(true);
     try {
-      await firstValueFrom(this.api.decide(d.adj.id, d.approve, this.decisionNote().trim() || null));
+      this.decisionError.set(null);
+      await firstValueFrom(this.api.decide(d.adj.id, d.approve, this.decisionNote().trim() || null, this.needsOther() ? this.authorizer() : null));
       this.deciding.set(null);
-      this.toast.success(d.approve ? 'Approved. Stock updated.' : 'Rejected. Stock unchanged.');
+      this.authorizer.set(null);
+      this.toast.success(d.approve ? (d.adj.needsSecondPerson ? 'Confirmed. Stock updated.' : 'Approved. Stock updated.') : (d.adj.needsSecondPerson ? 'Turned down. Stock unchanged.' : 'Rejected. Stock unchanged.'));
       await this.reload();
-    } catch (err) { this.error.set(toApiError(err).message); this.deciding.set(null); } finally { this.saving.set(false); }
+    } catch (err) {
+      const e = toApiError(err);
+      // A second person's refusal (the wrong PIN, somebody who may not confirm, the maker themselves) is said in the box, which stays open, and the typed secret is wiped; anything else is said above the list as before.
+      if (d.adj.needsSecondPerson) { this.decisionError.set(e.message); this.attempts.update((n) => n + 1); void this.loadHistory(); }
+      else { this.error.set(e.message); this.deciding.set(null); }
+    } finally { this.saving.set(false); }
   }
 
   protected async cancel(a: AdjustmentDto): Promise<void> {
