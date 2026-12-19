@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { SaveStockGroupRequest, StockGroupDto } from '../../core/models/nav-ops.model';
+import { findGroupNameClash, groupNameKey } from '../../core/stock-group-names';
 import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { toApiError, ApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
@@ -86,6 +87,15 @@ const blank = (): SaveStockGroupRequest => ({ name: '', code: null, description:
         <div><label class="app-label" for="g-desc">Description</label><input id="g-desc" class="app-input" maxlength="300" [ngModel]="form().description" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ description: $event || null })" /></div>
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" [checked]="form().isActive" (change)="patch({ isActive: !form().isActive })" /> Active</label>
         @if (dialogError()) { <p class="sys-alert sys-alert-danger" role="alert">{{ dialogError() }}</p> }
+        @if (similar(); as s) {
+          <div class="sys-alert sys-alert-warning" role="alert" data-testid="group-similar">
+            <p>This looks like '{{ s.name }}'{{ s.isActive ? '' : ', which is switched off' }}. {{ editingId() ? 'Save it anyway?' : 'Create it anyway?' }}</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" class="btn-outline" data-testid="group-save-anyway" [disabled]="saving()" (click)="save(true)">{{ editingId() ? 'Save it anyway' : 'Create it anyway' }}</button>
+              <button type="button" class="btn-ghost" data-testid="group-change-name" (click)="similar.set(null)">Change the name</button>
+            </div>
+          </div>
+        }
         <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" (click)="dialog.set(null)">Cancel</button><button type="submit" class="btn-primary" data-testid="group-save" zpAction="inventory.groups.manage" [disabled]="saving() || !form().name.trim()">Save group</button></div>
       </form>
     </zp-dialog>
@@ -122,11 +132,15 @@ export class StockGroupsComponent implements OnInit {
   protected readonly editingId = signal<string | null>(null);
   protected readonly form = signal<SaveStockGroupRequest>(blank());
   protected readonly reassigning = signal<StockGroupDto | null>(null);
+  /** The group the typed name only looks like, when the company's owner is being asked "Create it anyway?" (FND-160); null otherwise. */
+  protected readonly similar = signal<StockGroupDto | null>(null);
   protected readonly target = signal('');
   private readonly fieldErrors = signal<Readonly<Record<string, readonly string[]>>>({});
 
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly canManage = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_GROUPS_MANAGE));
+  /** The signed-in person is the company's owner: the server's own record of it (`membership.isOwner` of the session), not a guess from their rights. Only they may save a group under a look-alike name. */
+  private readonly isOwner = computed(() => this.auth.session()?.membership.isOwner ?? false);
   protected readonly parents = computed(() => this.groups().filter((g) => g.id !== this.editingId() && g.isActive));
   protected readonly targets = computed(() => this.groups().filter((g) => g.id !== this.reassigning()?.id && g.isActive));
   protected readonly parentOptions = computed<readonly SelectOption[]>(() => this.parents().map((p) => ({ value: p.id, label: p.name })));
@@ -149,7 +163,10 @@ export class StockGroupsComponent implements OnInit {
   }
 
   protected fe = (name: string): string | null => this.fieldErrors()[name]?.[0] ?? null;
-  protected patch(p: Partial<SaveStockGroupRequest>): void { this.form.update((f) => ({ ...f, ...p })); }
+  protected patch(p: Partial<SaveStockGroupRequest>): void {
+    if ('name' in p) this.similar.set(null); // a new name has not been asked about yet
+    this.form.update((f) => ({ ...f, ...p }));
+  }
 
   protected async load(): Promise<void> {
     this.loading.set(true);
@@ -164,15 +181,36 @@ export class StockGroupsComponent implements OnInit {
     this.form.set(g ? { name: g.name, code: g.code, description: g.description, parentId: g.parentId, sortOrder: g.sortOrder, isActive: g.isActive, stationId: g.stationId ?? null, salesAccountId: g.salesAccountId ?? null, purchaseAccountId: g.purchaseAccountId ?? null } : blank());
     this.fieldErrors.set({});
     this.dialogError.set(null);
+    this.similar.set(null);
     this.dialog.set('edit');
   }
 
-  protected async save(): Promise<void> {
+  /**
+   * The group a typed name only LOOKS like (not the same name), or null. Asked of the owner alone, before anything is sent, among every group (switched-off ones too); a group that keeps its own name is not compared,
+   * as the server does not compare it. Anyone else is sent straight to the server, which refuses a look-alike in its own words.
+   */
+  private async lookAlike(name: string): Promise<StockGroupDto | null> {
+    if (!this.isOwner() || !groupNameKey(name)) return null;
+    const own = this.groups().find((g) => g.id === this.editingId());
+    if (own && own.name.trim().toLowerCase() === name.trim().toLowerCase()) return null;
+    const clash = findGroupNameClash(name, await firstValueFrom(this.api.list(true)), this.editingId());
+    return clash && !clash.identical ? clash.group : null;
+  }
+
+  /** `anyway` is true only from the owner's button under "This looks like X"; the Save group button never sends it. */
+  protected async save(anyway = false): Promise<void> {
     this.saving.set(true);
     this.fieldErrors.set({});
     this.dialogError.set(null);
     try {
-      await firstValueFrom(this.api.save(this.editingId(), { ...this.form(), name: this.form().name.trim() }));
+      const name = this.form().name.trim();
+      if (!anyway) {
+        this.similar.set(null);
+        const like = await this.lookAlike(name);
+        if (like) { this.similar.set(like); return; }
+      }
+      await firstValueFrom(this.api.save(this.editingId(), { ...this.form(), name, ...(anyway && this.similar() ? { confirmSimilar: true } : {}) }));
+      this.similar.set(null);
       this.dialog.set(null);
       this.toast.success('Group saved.');
       await this.load();

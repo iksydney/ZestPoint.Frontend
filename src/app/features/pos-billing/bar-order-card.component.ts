@@ -53,7 +53,13 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
 
         @if (side() === 'bar') {
           @if (o.status === 'New') {
-            <button type="button" class="btn-primary touch-target mt-3 w-full" data-testid="bar-take" [disabled]="busy()" (click)="take.emit(o.id)">Take order</button>
+            @if (canWork()) {
+              <button type="button" class="btn-primary touch-target mt-3 w-full" data-testid="bar-take" [disabled]="busy()" (click)="take.emit(o.id)">Take order</button>
+            } @else {
+              <p class="mt-3 text-sm text-ink/80" data-testid="bar-not-taken">Nobody has taken this yet. Someone who works the bar's orders takes it.</p>
+            }
+          } @else if (o.status === 'Taken' && isMine() && !canWork()) {
+            <p class="mt-3 text-sm text-ink/80" data-testid="bar-yours-cannot-work">You hold this ticket, but you cannot make it, hand it back or send it: that needs the right to work the bar's orders. A manager who has that right can take it over from you.</p>
           } @else if (o.status === 'Taken' && isMine()) {
             @if (refusing()) {
               <form class="mt-3 space-y-2 rounded-lg border border-ink/15 p-2" (submit)="$event.preventDefault(); submitCantMake()" data-testid="bar-cant-form">
@@ -112,6 +118,9 @@ export class BarOrderCardComponent {
   readonly busy = input(false);
   /** Show which station the ticket is for (when the company has more than one). */
   readonly showStation = input(false);
+
+  /** The person works the bar's orders (`pos.bar_order.fulfil`): only then does a ticket offer Take order, Ready, Can't make and Hand back. A person who may only approve voids (the seeded Supervisor, FND-335) is offered none of them; the server refuses them anyway. */
+  readonly canWork = input(true);
 
   /** The person may approve voids (`pos.void.approve`): a ticket somebody else has taken then offers Take over. The server decides again. */
   readonly canTakeOver = input(false);

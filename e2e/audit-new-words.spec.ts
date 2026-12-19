@@ -21,6 +21,9 @@ const NEW_ACTIONS: readonly (readonly [string, string])[] = [
   ['purchasing.order.link_switched_off', 'The web link of a purchase order was switched off for good']
 ];
 
+/** W13, FND-342: actions the server writes for orders and goods received start `purchase.`; the kind Purchasing used to look for `purchasing.` only and found none of them. */
+const PURCHASE_ACTIONS: readonly string[] = ['purchase.order.created', 'purchase.goods.received', 'purchase.direct.waiting'];
+
 const row = (action: string, n: number) => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, occurredAtUtc: '2026-12-14T10:00:00Z', actorName: 'Sade Owner', actorMembershipId: null, action, entityType: 'Test', entityId: null,
   detailsJson: '{"made":"up"}', ipAddress: null
@@ -30,7 +33,7 @@ test.describe('The Activity log says the new kinds of activity in plain words (W
   test('each new action has its words beside its code, and its kind of activity filters to it', async ({ page }) => {
     test.setTimeout(120_000);
     await ownerInApp(page);
-    const all = [...NEW_ACTIONS.map(([a], i) => row(a, i + 1)), row('something.new.unknown', 99)];
+    const all = [...NEW_ACTIONS.map(([a], i) => row(a, i + 1)), ...PURCHASE_ACTIONS.map((a, i) => row(a, 50 + i)), row('something.new.unknown', 99)];
     const asked: string[] = [];
     await page.route(/\/api\/v1\/audit(\?.*)?$/, async (route) => {
       const filter = new URL(route.request().url()).searchParams.get('action') ?? '';
@@ -66,6 +69,7 @@ test.describe('The Activity log says the new kinds of activity in plain words (W
     await pick('Kitchen and production', 'kitchen.', ['kitchen.production.undone'], ['giftcard.looked_up']);
     await pick('Sign-ins and sessions', 'auth.', ['auth.phone.signed_in', 'auth.session.phone_ceiling'], ['giftcard.looked_up']);
     await pick('Receipts', 'pos.receipt', ['pos.receipt.link_switched_off'], ['purchasing.order.link_switched_off']);
-    await pick('Purchasing', 'purchasing.', ['purchasing.order.link_switched_off'], ['pos.receipt.link_switched_off']);
+    // Purchasing asks for the start both names share, so it finds a purchase order's link and an order, the goods received and goods waiting for a second person, and none of the till's actions.
+    await pick('Purchasing', 'purchas', ['purchasing.order.link_switched_off', ...PURCHASE_ACTIONS], ['pos.receipt.link_switched_off', 'giftcard.looked_up']);
   });
 });

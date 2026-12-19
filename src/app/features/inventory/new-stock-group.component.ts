@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { StockGroupDto } from '../../core/models/nav-ops.model';
 import { findGroupNameClash, groupNameKey } from '../../core/stock-group-names';
 import { ApiError, toApiError } from '../../core/services/api.util';
+import { AuthService } from '../../core/services/auth.service';
 import { StockGroupApi } from '../../core/services/nav-ops.services';
 import { StationsService } from '../../core/services/stations.service';
 import { DialogComponent } from '../../shared/ui/feedback';
@@ -12,8 +13,9 @@ import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-sele
  * A small window that floats over a form (the stock card) so a person who finds no fitting stock group can make one without leaving it.
  * It asks only for the name, the parent group and where the group's items are prepared; everything else takes the defaults of Stock Group
  * Maintenance. Before anything is sent the name is compared with every group the form knows (see `core/stock-group-names.ts`): a name
- * that is the same or looks the same is not sent, and the person is shown the existing group and may use it instead. The server applies
- * the same rule and is the authority, so a refusal it still gives (a group made meanwhile by someone else) is shown in its own words.
+ * that is the same or looks the same is not sent, and the person is shown the existing group and may use it instead. The company's OWNER, and nobody else, is also
+ * asked "This looks like X. Create it anyway?" when the name only looks like another group's (not when it is the same name): their yes sends `confirmSimilar: true` and the server,
+ * which honours it for the owner alone, makes the group (FND-160). The server applies the same rule and is the authority, so a refusal it still gives (a group made meanwhile by someone else) is shown in its own words.
  */
 @Component({
     selector: 'zp-new-stock-group',
@@ -30,10 +32,16 @@ import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-sele
           @if (nameMissing()) { <p id="ng-name-problem" class="app-error" role="alert" data-testid="ng-name-error">{{ name().trim() ? 'Type a name with at least one letter or number.' : 'Type a name.' }}</p> }
           @else if (clash(); as c) {
             <div id="ng-name-problem" class="sys-alert sys-alert-warning mt-2" role="alert" data-testid="ng-clash">
-              <p>{{ clashText() }}</p>
-              @if (c.group.isActive) {
-                <button type="button" class="btn-outline mt-2" data-testid="ng-use-existing" (click)="useExisting(c.group)">Use '{{ c.group.name }}'</button>
-              }
+              @if (mayCreateAnyway()) { <p data-testid="ng-similar">This looks like '{{ c.group.name }}'{{ c.group.isActive ? '' : ', which is switched off' }}. Create it anyway?</p> }
+              @else { <p>{{ clashText() }}</p> }
+              <div class="mt-2 flex flex-wrap gap-2">
+                @if (c.group.isActive) {
+                  <button type="button" class="btn-outline" data-testid="ng-use-existing" (click)="useExisting(c.group)">Use '{{ c.group.name }}'</button>
+                }
+                @if (mayCreateAnyway()) {
+                  <button type="button" class="btn-outline" data-testid="ng-create-anyway" [disabled]="saving()" (click)="save(true)">Create it anyway</button>
+                }
+              </div>
             </div>
           }
         </div>
@@ -54,6 +62,7 @@ import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-sele
 export class NewStockGroupComponent {
   private readonly api = inject(StockGroupApi);
   private readonly stations = inject(StationsService);
+  private readonly auth = inject(AuthService);
 
   readonly open = input.required<boolean>();
   /** Every group the form knows, switched-off ones too: a similar name is looked for among all of them. */
@@ -75,6 +84,10 @@ export class NewStockGroupComponent {
   protected readonly serverError = signal<string | null>(null);
 
   protected readonly clash = computed(() => findGroupNameClash(this.name(), this.groups()));
+  /** The signed-in person is the company's owner: the server's own record of it (`membership.isOwner` of the session), not a guess from their rights. Only they may create a group under a look-alike name. */
+  private readonly isOwner = computed(() => this.auth.session()?.membership.isOwner ?? false);
+  /** The owner is asked "Create it anyway?" for a name that only LOOKS like another group's; the same name is never offered it (the server refuses it whoever asks). */
+  protected readonly mayCreateAnyway = computed(() => this.isOwner() && (this.clash()?.identical === false));
   /** Shown only once Create was pressed on an empty name: the box is not scolded while the person is still deciding. */
   protected readonly nameMissing = computed(() => this.attempted() && !groupNameKey(this.name()));
   protected readonly problem = computed(() => this.nameMissing() || !!this.clash());
@@ -127,17 +140,20 @@ export class NewStockGroupComponent {
 
   protected useExisting(group: StockGroupDto): void { this.existingChosen.emit(group); }
 
-  protected async save(): Promise<void> {
+  /** `createAnyway` is true only from the owner's button under "This looks like X"; the Create group button never sends it. */
+  protected async save(createAnyway = false): Promise<void> {
     if (this.saving()) return;
     this.attempted.set(true);
     this.serverError.set(null);
-    // A missing, the same or a similar name is never sent: the message under the box says which group it clashes with.
-    if (!groupNameKey(this.name()) || this.clash()) { document.getElementById('ng-name')?.focus(); return; }
+    // A missing, the same or a similar name is never sent, except a similar one the owner has said to create anyway: the message under the box says which group it clashes with.
+    const confirmed = createAnyway && this.mayCreateAnyway();
+    if (!groupNameKey(this.name()) || (this.clash() && !confirmed)) { document.getElementById('ng-name')?.focus(); return; }
     this.saving.set(true);
     try {
       const made = await firstValueFrom(this.api.save(null, {
         name: this.name().trim(), code: null, description: null, parentId: this.parentId(), sortOrder: 0, isActive: true,
-        stationId: this.stationId(), salesAccountId: null, purchaseAccountId: null
+        stationId: this.stationId(), salesAccountId: null, purchaseAccountId: null,
+        ...(confirmed ? { confirmSimilar: true } : {})
       }));
       this.created.emit(made);
     } catch (err) {

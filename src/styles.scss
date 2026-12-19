@@ -78,9 +78,13 @@ body { background-color: rgb(var(--canvas-rgb)); color: rgb(var(--ink-rgb)); fon
   .app-hint { @apply mt-1 text-xs text-ink/70; }
   .app-error { @apply mt-1 text-sm text-danger; }
   .app-badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
-  .app-badge-success { @apply bg-success/15 text-success; }
-  .app-badge-warning { @apply bg-warning/15 text-warning; }
-  .app-badge-danger { @apply bg-danger/15 text-danger; }
+  /*
+   * The status badges: the words are in the ink colour (the one colour chosen for reading on the panel and the canvas in every theme) and the status is the border and the wash. The words in the status colour over a 15% wash of itself read at 4.1:1
+   * for success on the light set, under the 4.5:1 of Article 8 (FND-315); the status colours still pass on the plain panel (e2e/theme.spec.ts), which is where they are used as text without a wash.
+   */
+  .app-badge-success { @apply border border-success/60 bg-success/15 text-ink; }
+  .app-badge-warning { @apply border border-warning/60 bg-warning/15 text-ink; }
+  .app-badge-danger { @apply border border-danger/60 bg-danger/15 text-ink; }
   .app-badge-primary { @apply bg-primary/15 text-ink; }
   .app-table { @apply w-full text-left text-sm; }
   .app-table th { @apply border-b border-ink/15 px-3 py-2 font-semibold text-ink/80; }

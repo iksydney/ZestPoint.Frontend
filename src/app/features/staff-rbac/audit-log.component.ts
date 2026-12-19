@@ -8,15 +8,26 @@ import { ApiEnvelope } from '../../core/models/api.model';
 import { AuditLogDto } from '../../core/models/staff.model';
 import { toApiError, unwrap } from '../../core/services/api.util';
 import { AuditApiService } from '../../core/services/staff.services';
+import { AUDIT_AREAS } from './audit-areas';
 import { SearchSelectComponent, SelectOption } from '../../shared/ui/search-select.component';
 
-/** What each kind of activity starts with. The server matches the start of the action's name. */
-const AREAS: readonly [string, string][] = [
-  ['', 'Everything'], ['auth.', 'Sign-ins and sessions'], ['pos.order', 'Bills'], ['pos.line', 'Bill items'], ['pos.payment', 'Payments'], ['pos.void', 'Voids'], ['pos.refund', 'Refunds'], ['pos.discount', 'Discounts'], ['pos.shift', 'Shifts and cash'],
-  ['pos.tips', 'Tips paid out or donated'], ['pos.receipt', 'Receipts'], ['pos.layby', 'Laybys'], ['pos.', 'Everything at the till'], ['giftcard.', 'Gift cards'], ['inventory.', 'Stock'], ['kitchen.', 'Kitchen and production'], ['purchasing.', 'Purchasing'],
-  ['product.', 'Products'], ['recipe.', 'Recipes'], ['ledger.', 'Ledger'], ['customer', 'Customers'], ['staff.', 'Staff'], ['role.', 'Roles'], ['settings.', 'Settings'], ['branding.', 'Branding'],
-  ['company.', 'Company'], ['branch.', 'Branches'], ['sync.operation.discarded', 'Changes discarded on a phone'], ['demo.', 'Demonstration data']
-];
+/**
+ * A stock group saved under a name that only looks like another group's carries that group's name in its details (`similarTo`, FND-160): the company owner was asked "Create it anyway?" and said yes. The action's code is the same as for any other group
+ * (`inventory.group.created`, `inventory.group.updated`), so the words are chosen by the details and an entry without `similarTo` has none, as before.
+ */
+const SIMILAR_GROUP_WORDS: Readonly<Record<string, (similarTo: string) => string>> = {
+  'inventory.group.created': (s) => `A stock group was made under a name that only looks like '${s}': the owner said to create it anyway`,
+  'inventory.group.updated': (s) => `A stock group was renamed to a name that only looks like '${s}': the owner said to save it anyway`
+};
+
+function similarWords(a: AuditLogDto): string | null {
+  const words = SIMILAR_GROUP_WORDS[a.action];
+  if (!words || !a.detailsJson) return null;
+  try {
+    const similarTo = (JSON.parse(a.detailsJson) as { similarTo?: unknown }).similarTo;
+    return typeof similarTo === 'string' && similarTo ? words(similarTo) : null;
+  } catch { return null; }
+}
 
 /** Plain words for the actions that were added with the controls of 2026-12 (a payment with no shift, the cash-out limit, a discount or cash out a supervisor was asked to approve, favourites), for a phone's discard record, and for the ones of 2026-12-14 (a gift card refunded, looked for or reissued at the till, a slip printed, a link switched off, a batch undone, a new phone and the 90 days), and for those of the second-person batch (the limit, goods or stock waiting for a second person, and the other settings that came with it). The code stays beside them. */
 const ACTION_WORDS: Readonly<Record<string, string>> = {
@@ -84,7 +95,7 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
         <tbody>
           @for (a of items(); track a.id) {
             <tr><td class="whitespace-nowrap text-xs">{{ a.occurredAtUtc | date: 'medium' }}</td><td>{{ a.actorName ?? 'System' }}</td>
-              <td class="text-xs">@if (words(a.action); as w) { <span class="block font-sans text-sm font-semibold" data-testid="audit-words">{{ w }}</span> }<span class="font-mono">{{ a.action }}</span></td><td class="text-xs">{{ a.entityType }}</td>
+              <td class="text-xs">@if (words(a); as w) { <span class="block font-sans text-sm font-semibold" data-testid="audit-words">{{ w }}</span> }<span class="font-mono">{{ a.action }}</span></td><td class="text-xs">{{ a.entityType }}</td>
               <td class="max-w-md text-xs text-ink/80">
                 <button type="button" class="block w-full text-left" [class.truncate]="opened() !== a.id" [attr.aria-expanded]="opened() === a.id" [title]="opened() === a.id ? 'Show less' : 'Show all of it'" (click)="opened.set(opened() === a.id ? null : a.id)">{{ a.detailsJson ?? '' }}</button>
               </td></tr>
@@ -107,8 +118,8 @@ export class AuditLogComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly areas = AREAS;
-  protected readonly words = (action: string): string | null => ACTION_WORDS[action] ?? null;
+  protected readonly areas = AUDIT_AREAS;
+  protected readonly words = (a: AuditLogDto): string | null => ACTION_WORDS[a.action] ?? similarWords(a);
   protected readonly pageSize = 25;
   protected readonly action = signal('');
   protected readonly actor = signal('');

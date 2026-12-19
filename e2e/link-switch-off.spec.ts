@@ -154,7 +154,7 @@ test.describe('A shared link is switched off for good (W11)', () => {
     expect(refused.status).toBe(403);
     await context.close();
 
-    await openActivityLog(page, 'purchasing.');
+    await openActivityLog(page, 'purchas');   // the kind Purchasing asks the server for the start both of its names share (FND-342)
     const table = page.getByTestId('audit-table');
     await expect(table).toContainText('purchasing.order.link_switched_off');
     await expect(table.getByTestId('audit-words').filter({ hasText: 'The web link of a purchase order was switched off for good' }).first()).toBeVisible();

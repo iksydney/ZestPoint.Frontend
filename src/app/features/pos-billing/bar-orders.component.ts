@@ -35,7 +35,7 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
           <p class="text-sm text-ink/80">Orders attendants send arrive here. Take one, make it, then tell the attendant it is ready. Stock is deducted when you mark it ready. Stations set to the Kitchen Display are not listed here.</p>
         </div>
         <div class="flex items-center gap-3">
-          @if (bar.enabled()) { <span class="app-badge" [class]="bar.liveState() === 'live' ? 'app-badge-success' : 'app-badge-warning'" data-testid="bar-screen-live">{{ bar.liveState() === 'live' ? 'Live' : 'Reconnecting' }}</span> }
+          @if (bar.enabled() && canWork()) { <span class="app-badge" [class]="bar.liveState() === 'live' ? 'app-badge-success' : 'app-badge-warning'" data-testid="bar-screen-live">{{ bar.liveState() === 'live' ? 'Live' : 'Reconnecting' }}</span> }
           <zp-branch-picker />
         </div>
       </div>
@@ -49,6 +49,13 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
         </section>
       } @else {
         @if (bar.error()) { <p class="sys-alert sys-alert-warning" role="alert">{{ bar.error() }}</p> }
+        @if (!canWork()) {
+          <div class="sys-alert sys-alert-info flex flex-wrap items-center justify-between gap-2" role="status" data-testid="bar-look-note">
+            <p>You may look at the tickets and take one over from the person who is preparing it. Taking, making and handing over a ticket is for people who may work the bar's orders. This list is read when you open the screen and after what you do here; it does not update by itself.</p>
+            <button type="button" class="btn-outline px-3 py-1 text-sm" data-testid="bar-look-refresh" (click)="refreshAll()">Refresh</button>
+          </div>
+          @if (lookError()) { <p class="sys-alert sys-alert-warning" role="alert" data-testid="bar-look-error">{{ lookError() }}</p> }
+        }
 
         @if (stationNames().length > 1) {
           <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Station" data-testid="bar-stations">
@@ -59,11 +66,11 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
         }
 
         <section aria-label="Queue">
-          <h2 class="mb-2 font-semibold">Queue <span class="font-normal text-ink/70">({{ bar.waiting().length }} waiting, {{ bar.queue().length - bar.waiting().length }} being prepared)</span></h2>
+          <h2 class="mb-2 font-semibold">Queue <span class="font-normal text-ink/70" data-testid="bar-queue-count">({{ waitingCount() }} waiting, {{ queue().length - waitingCount() }} being prepared)</span></h2>
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="bar-queue">
             @for (o of shownQueue(); track o.id) {
               <zp-bar-order-card [order]="o" side="bar" [me]="bar.myId()" [now]="bar.now()" [busy]="busy()" [showStation]="stationNames().length > 1"
-                                 [canTakeOver]="canTakeOver()" (take)="run(bar.take($event))" (takeOver)="run(bar.takeOver($event), 'Taken over. The order is yours now.')" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
+                                 [canWork]="canWork()" [canTakeOver]="canTakeOver()" (take)="run(bar.take($event))" (takeOver)="run(bar.takeOver($event), 'Taken over. The order is yours now.')" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
                                  (cantMake)="refuse($event)" />
             } @empty {
               @if (noStationHere()) {
@@ -81,7 +88,7 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
         <section class="app-card overflow-hidden p-0" aria-label="Last 24 hours">
           <div class="flex items-center justify-between gap-2 px-4 py-3">
             <h2 class="font-semibold">Last 24 hours</h2>
-            <button type="button" class="btn-ghost px-2 py-1 text-sm" (click)="loadHistory()">Refresh</button>
+            <button type="button" class="btn-ghost px-2 py-1 text-sm" (click)="refreshAll()">Refresh</button>
           </div>
           @if (historyError()) { <p class="sys-alert sys-alert-danger mx-4 mb-3" role="alert">{{ historyError() }}</p> }
           <div class="overflow-x-auto">
@@ -125,8 +132,19 @@ export class BarOrdersComponent implements OnInit {
   protected readonly busy = signal(false);
   /** The station shown, by name; null shows them all. The filter appears when more than one station has sent a ticket. */
   protected readonly station = signal<string | null>(null);
-  protected readonly stationNames = computed(() => [...new Set([...this.bar.queue(), ...this.history()].map((o) => o.stationName).filter((n): n is string => !!n))].sort());
-  protected readonly shownQueue = computed(() => this.bar.queue().filter((o) => !this.station() || o.stationName === this.station()));
+  /** The person works the bar's orders (`pos.bar_order.fulfil`). Without it the screen is open to them through the right to approve voids alone (the seeded Supervisor, FND-335): they look at the tickets and may take one over, and are offered no other button. */
+  protected readonly canWork = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL));
+  /** What a person who may only look is shown: the queue, read by this screen when it opens, when the branch changes, after what they do here and when they press Refresh. */
+  private readonly looked = signal<readonly BarOrderDto[]>([]);
+  protected readonly lookError = signal<string | null>(null);
+  /**
+   * The queue this person is shown. A person who works the bar has the store's queue, kept up to date by the live feed. A person who may only look is not counted by the store
+   * (no bell, no pop-up prompts, no sound, no floating panel) and gets no live notice from the server yet (FND-343), so a list of their own is read here and is as old as the last read.
+   */
+  protected readonly queue = computed(() => (this.canWork() ? this.bar.queue() : this.looked()));
+  protected readonly waitingCount = computed(() => this.queue().filter((o) => o.status === 'New').length);
+  protected readonly stationNames = computed(() => [...new Set([...this.queue(), ...this.history()].map((o) => o.stationName).filter((n): n is string => !!n))].sort());
+  protected readonly shownQueue = computed(() => this.queue().filter((o) => !this.station() || o.stationName === this.station()));
   protected readonly shownHistory = computed(() => this.history().filter((o) => !this.station() || o.stationName === this.station()));
   protected readonly canConfigure = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.SETTINGS_COMPANY_MANAGE));
   protected readonly canSetUp = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.POS_STATIONS_MANAGE));
@@ -141,7 +159,7 @@ export class BarOrdersComponent implements OnInit {
       this.bar.changes();
       this.branches.activeId();
       const on = this.bar.enabled();
-      untracked(() => { if (on) void this.loadHistory(); });
+      untracked(() => { if (on) { void this.loadHistory(); void this.loadLooked(); } });
     }, { allowSignalWrites: true });
   }
 
@@ -162,6 +180,20 @@ export class BarOrdersComponent implements OnInit {
     } catch (err) { this.historyError.set(toApiError(err).message); } finally { this.loading.set(false); }
   }
 
+  /** The queue for a person who may only look (see `queue`). A person who works the bar has the store's, and nothing is read here for them. */
+  protected async loadLooked(): Promise<void> {
+    if (this.canWork()) return;
+    const branch = this.branches.activeId();
+    if (!branch) return;
+    try {
+      this.looked.set((await firstValueFrom(this.api.list(branch, false, 'bar'))).filter(onBarScreen));
+      this.lookError.set(null);
+    } catch (err) { this.lookError.set(toApiError(err).message); }
+  }
+
+  /** The two lists again: the last 24 hours and, for a person who may only look, the queue. */
+  protected async refreshAll(): Promise<void> { await Promise.all([this.loadHistory(), this.loadLooked()]); }
+
   /** "Can't make": the sentence the server refuses with goes into the box (which stays open with the numbers typed), not into a message that comes and goes. */
   protected async refuse(e: CantMakeRequest): Promise<void> {
     this.busy.set(true);
@@ -178,6 +210,7 @@ export class BarOrdersComponent implements OnInit {
       const problem = await action;
       if (problem) this.toast.error(problem);
       else if (done) this.toast.success(done);
+      if (!this.canWork()) await this.refreshAll(); // nothing tells them what changed: read the lists again after what they did
     } finally { this.busy.set(false); }
   }
 

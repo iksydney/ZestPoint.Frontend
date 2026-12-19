@@ -131,7 +131,7 @@ test.describe('The manual content (no browser)', () => {
     // The bar: taking a ticket over, and what the ready-made Supervisor cannot do (FND-335).
     expect(text, 'the take over paragraph').toContain('**Take over.** If a person who is allowed to approve voids');
     expect(text, 'the person who had the ticket is told').toContain('Your order was taken over');
-    expect(chapter('not-yet'), 'the Supervisor role cannot open Bar Orders').toContain('cannot open **Bar Orders**');
+    expect(chapter('not-yet'), 'the Supervisor role opens Bar Orders to take a ticket over and then cannot work it').toContain('The ready-made **Supervisor** role opens **Bar Orders** to look at the tickets and take one over');
     // Settings: the stock note, the days messages are kept, phones, and the stations and summary switches.
     expect(text).toContain('Show a quiet note on the customers\' menu');
     expect(text).toContain('Keep the words of a sent message for (days)');
@@ -145,6 +145,27 @@ test.describe('The manual content (no browser)', () => {
     expect(limits, 'the limits chapter no longer says a receipt does not say it').not.toContain('does not say so yet');
     expect(chapter('phone'), 'the phone chapter no longer says a receipt does not carry the words').not.toContain('does not carry the words yet');
     expect(limits, 'the limits chapter names what a second person can and cannot be asked about').toContain('Only goods without an order, and stock added by an adjustment, can wait for a second person');
+  });
+
+  test('the manual says what W13 built: a supervisor who does not work the bar finds Bar Orders and can take a ticket over, the owner is asked Create it anyway for a look-alike group, Purchasing in the Activity log covers both names, and the old "cannot open Bar Orders" limit is gone', () => {
+    const text = manualPlainText();
+    const chapter = (id: string): string => (MANUAL.find((c) => c.id === id)?.sections ?? []).map((s) => `${s.title} ${s.blocks.map(textOf).join(' ')}`).join(' ');
+    // FND-335: the ready-made Supervisor opens Bar Orders; the manual says what they see and what they are not offered.
+    expect(text, 'the paragraph about a supervisor who does not work the bar').toContain('**A supervisor who does not work the bar.**');
+    expect(text, 'they find Bar Orders in the menu').toContain('finds **Bar Orders** in the menu too');
+    expect(text, 'what they are not offered').toContain('They are offered no **Take order**, **Ready**, **Can\'t make** or **Hand back**');
+    expect(text, 'their list is read, not live').toContain('it does not update by itself, and the bell, the pop-up prompts and the sound do not count them');
+    expect(text, 'no sentence says the Supervisor cannot open Bar Orders').not.toMatch(/cannot open \*\*Bar Orders\*\*/);
+    expect(text, 'no sentence says a supervisor cannot see a ticket to take over').not.toMatch(/cannot see a ticket to take (it )?over/);
+    expect(chapter('kitchen-staff'), 'the note now says a supervisor can take a ticket over and then cannot work it').toContain('can take a ticket over but then cannot make it, hand it back or send it');
+    expect(chapter('not-yet'), 'the limits chapter says the rest of the Taking over note').toContain('The ready-made **Supervisor** role opens **Bar Orders** to look at the tickets and take one over');
+    // FND-160: only the owner is asked Create it anyway.
+    expect(chapter('first-day'), 'the groups paragraph says only the owner is asked').toContain('Only the company\'s **owner** is asked **Create it anyway?**');
+    expect(chapter('first-day'), 'the careful note says where and what the Activity log says').toContain('the Activity log says that they confirmed it and which group it looks like');
+    expect(chapter('troubleshooting'), 'the troubleshooting row says only the owner is offered it').toContain('The company\'s owner is also offered **Create it anyway** for a name that only looks like another\'s');
+    // FND-342: Purchasing in the Activity log covers both names.
+    expect(chapter('owner'), 'the Activity log paragraph says what Purchasing picks out').toContain('the goods that waited for a second person');
+    expect(chapter('owner'), 'a stock group made anyway says so').toContain('A stock group that the owner made or renamed anyway, under a name that only looks like another group\'s, says so in its line');
   });
 
   test('the manual says what phone batch P2 left for W12: a gift card sale refunded, a lost card replaced at the till, a switched-off link, a gift slip reported, the 90 days, the screenshot block, stock above the limit, an approved stock take booked, a second person confirming, a station ticket taken over, a cash out that sends first, the receiving boxes, and what the phone still lacks', () => {

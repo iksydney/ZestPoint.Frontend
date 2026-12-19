@@ -206,6 +206,10 @@ export class BarStore {
    * A person whose stations are all on the Kitchen Display (a cook) is not one: the station list says which screen each is on (`screenInEffect`, `worksHere`),
    * and the panel for them would be empty (FND-179). Until the list has been read it is not known, so a person who may open Bar Orders is taken to work there:
    * a tool is never taken away on a guess. UX only: the server re-checks the permission and the plan on every call.
+   *
+   * A person who may open Bar Orders only through the right to approve voids (the seeded Supervisor, FND-335) is NOT a bar man here, on purpose: they are not counted in the bell, get no pop-up prompts and no sound,
+   * and this store does not read the queue for them. The server of batch B9 tells them nothing live (a void-only person is not in the bar's group of the hub; backend batch B10 changes that, FND-343, and the store can then listen for them), so a count or a prompt would be as old as the last read and
+   * could say nothing is waiting when a ticket is; and there is nothing for them to take. The Bar Orders screen reads their list itself when it opens and after what they do there, and says that it is not live.
    */
   readonly isBarMan = computed(() => this.mayOpenBarOrders() && this.worksAtABarStation());
   /** The person may open Bar Orders: the right, the plan, and the screen not withheld. */

@@ -170,7 +170,11 @@ export interface StockGroupDto {
   readonly stationInherited?: boolean;
 }
 
-export interface SaveStockGroupRequest { name: string; code: string | null; description: string | null; parentId: string | null; sortOrder: number; isActive: boolean; salesAccountId?: string | null; purchaseAccountId?: string | null; stationId?: string | null }
+export interface SaveStockGroupRequest {
+  name: string; code: string | null; description: string | null; parentId: string | null; sortOrder: number; isActive: boolean; salesAccountId?: string | null; purchaseAccountId?: string | null; stationId?: string | null;
+  /** "Create anyway" (FND-160): sent only when the company's owner has been asked about a name that looks like another group's and said yes. The server honours it for the owner alone and only for a look-alike. */
+  confirmSimilar?: boolean;
+}
 
 // ---- Adjustments -------------------------------------------------------------------------------
 

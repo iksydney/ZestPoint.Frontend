@@ -1,4 +1,4 @@
-import { Page, expect, test } from '@playwright/test';
+import { Browser, BrowserContext, Page, expect, test } from '@playwright/test';
 import { Registered, choose, newContext, registerViaUi, signInViaUi } from './helpers';
 
 /**
@@ -14,6 +14,19 @@ async function ownerInApp(page: Page, type = 'Bar'): Promise<Registered> {
   await page.getByTestId('go-staff').click();
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
+}
+
+/** A person (not the owner) signed in with their staff code and PIN on a screen of their own. */
+async function personSignedIn(browser: Browser, slug: string, code: string, pin = '7391'): Promise<{ context: BrowserContext; page: Page }> {
+  const own = await newContext(browser);
+  await own.page.goto('/login');
+  await own.page.getByTestId('login-slug').fill(slug);
+  await own.page.getByTestId('mode-pin').click();
+  await own.page.getByTestId('login-code').fill(code);
+  await own.page.getByTestId('login-pin').fill(pin);
+  await own.page.getByTestId('login-submit').click();
+  await expect(own.page).toHaveURL(/\/app\/(dashboard|pos)/);
+  return own;
 }
 
 async function openNewItem(page: Page): Promise<void> {
@@ -200,9 +213,9 @@ test.describe('A new stock group from the item form', () => {
     await expect(group).toHaveValue(second);                                                 // cancelled: what was chosen before stays
   });
 
-  test('a name that is the same or looks the same as a group is not sent: the group is shown and can be used, a switched-off one is explained', async ({ page }) => {
+  test('a name that is the same or looks the same as a group is not sent: the group is shown and can be used, a switched-off one is explained (to a person who is not the owner; the owner is asked "Create it anyway?", see group-create-anyway.spec.ts)', async ({ page, browser }) => {
     test.slow();
-    await ownerInApp(page);
+    const who = await ownerInApp(page);
     await openNewItem(page);
     await makeGroup(page, 'Soft Drinks');
     await makeGroup(page, 'Old Stock');
@@ -213,26 +226,31 @@ test.describe('A new stock group from the item form', () => {
     await page.getByTestId('group-save').click();
     await expect(page.getByTestId('group-Old Stock')).toHaveCount(0);                         // switched off: hidden until "Show inactive"
 
+    const adminCode = await addPinStaff(page, 'Ada Admin', 'company-admin');
+    const admin = await personSignedIn(browser, who.slug, adminCode);   // a Company Administrator may manage stock groups and is not the owner
+    const ap = admin.page;
     const posts: string[] = [];
-    page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/inventory/groups')) posts.push(r.url()); });
-    await openNewItem(page);
-    const group = page.getByTestId('item-group');
-    await page.getByTestId('item-group-new').click();
-    const name = page.getByTestId('ng-name');
-    const clash = page.getByTestId('ng-clash');
+    ap.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/inventory/groups')) posts.push(r.url()); });
+    await openNewItem(ap);
+    const group = ap.getByTestId('item-group');
+    await ap.getByTestId('item-group-new').click();
+    const name = ap.getByTestId('ng-name');
+    const clash = ap.getByTestId('ng-clash');
     await expect(clash).toHaveCount(0);
 
     await name.fill('SOFT DRINKS');
     await expect(clash).toContainText("A stock group called 'Soft Drinks' already exists.");
     await name.fill('soft drink');
     await expect(clash).toContainText("'soft drink' looks the same as the existing group 'Soft Drinks'.");
-    await expect(page.getByTestId('ng-use-existing')).toHaveText("Use 'Soft Drinks'");
+    await expect(ap.getByTestId('ng-use-existing')).toHaveText("Use 'Soft Drinks'");
+    await expect(ap.getByTestId('ng-create-anyway'), 'only the owner is offered Create it anyway').toHaveCount(0);
+    await expect(ap.getByTestId('ng-similar')).toHaveCount(0);
     await name.fill('Soft-Drinks');
     await expect(clash).toContainText("'Soft-Drinks' looks the same as the existing group 'Soft Drinks'.");
 
     // Create is pressed anyway: nothing is sent and the window stays.
-    await page.getByTestId('ng-save').click();
-    await expect(page.getByTestId('ng-form')).toBeVisible();
+    await ap.getByTestId('ng-save').click();
+    await expect(ap.getByTestId('ng-form')).toBeVisible();
     await expect(clash).toBeVisible();
     expect(posts).toHaveLength(0);
 
@@ -240,58 +258,71 @@ test.describe('A new stock group from the item form', () => {
     await name.fill('old-stock');
     await expect(clash).toContainText("'old-stock' looks the same as the group 'Old Stock', which exists but is switched off.");
     await expect(clash).toContainText('Stock Group Maintenance');
-    await expect(page.getByTestId('ng-use-existing')).toHaveCount(0);
-    await page.getByTestId('ng-save').click();
-    await expect(page.getByTestId('ng-form')).toBeVisible();
+    await expect(ap.getByTestId('ng-use-existing')).toHaveCount(0);
+    await ap.getByTestId('ng-save').click();
+    await expect(ap.getByTestId('ng-form')).toBeVisible();
     expect(posts).toHaveLength(0);
 
     // Use the group that exists: the window goes, the item has that group, nothing was made.
     await name.fill('softdrinks');
-    await page.getByTestId('ng-use-existing').click();
-    await expect(page.getByTestId('ng-form')).toHaveCount(0);
+    await ap.getByTestId('ng-use-existing').click();
+    await expect(ap.getByTestId('ng-form')).toHaveCount(0);
     await expect(group).toHaveValue('Soft Drinks');
     expect(posts).toHaveLength(0);
 
     // A clearly different name goes through (the same rule lets 'Beer' and 'Beef' live side by side).
-    await page.getByTestId('item-group-new').click();
+    await ap.getByTestId('item-group-new').click();
     await name.fill('Beef');
     await expect(clash).toHaveCount(0);
-    await page.getByTestId('ng-save').click();
+    await ap.getByTestId('ng-save').click();
     await expect(group).toHaveValue('Beef');
     expect(posts).toHaveLength(1);
-    await page.getByTestId('item-group-new').click();
+    await ap.getByTestId('item-group-new').click();
     await name.fill('Beer');
     await expect(clash).toHaveCount(0);                                                       // one letter apart but short: two different words
-    await page.getByTestId('ng-save').click();
+    await ap.getByTestId('ng-save').click();
     await expect(group).toHaveValue('Beer');
     expect(posts).toHaveLength(2);
+    await admin.context.close();
   });
 
-  test('Stock Group Maintenance refuses the same or a similar name in the server\'s own words, and a group saved under its own name is never refused', async ({ page }) => {
+  test('Stock Group Maintenance refuses the same or a similar name in the server\'s own words (to a person who is not the owner), and a group saved under its own name is never refused', async ({ page, browser }) => {
     test.slow();
-    await ownerInApp(page);
+    const who = await ownerInApp(page);
     await page.goto('/app/inventory/groups');
-    const make = async (name: string): Promise<void> => {
-      await page.getByTestId('group-new').click();
-      await page.getByTestId('group-name').fill(name);
-      await page.getByTestId('group-save').click();
-    };
-    await make('Soft Drinks');
+    await page.getByTestId('group-new').click();
+    await page.getByTestId('group-name').fill('Soft Drinks');
+    await page.getByTestId('group-save').click();
     await expect(page.getByTestId('group-Soft Drinks')).toBeVisible();
 
-    await make('soft-drink');
-    await expect(page.getByRole('alert').filter({ hasText: 'looks the same as the existing stock group "Soft Drinks"' })).toBeVisible();
-    await page.getByTestId('group-name').fill('SOFT DRINKS');
-    await page.getByTestId('group-save').click();
-    await expect(page.getByRole('alert').filter({ hasText: 'A stock group called "Soft Drinks" already exists' })).toBeVisible();
-    await page.getByTestId('group-name').fill('--');
-    await page.getByTestId('group-save').click();
-    await expect(page.getByRole('alert').filter({ hasText: 'at least one letter or number' })).toBeVisible();
-    await page.getByTestId('group-name').fill('Beef');                                         // a clearly different name goes through
-    await page.getByTestId('group-save').click();
-    await expect(page.getByTestId('group-Beef')).toBeVisible();
+    // A Company Administrator is not the owner: the server's words are what they are shown.
+    const adminCode = await addPinStaff(page, 'Ada Admin', 'company-admin');
+    const admin = await personSignedIn(browser, who.slug, adminCode);
+    const ap = admin.page;
+    await ap.goto('/app/inventory/groups');
+    const make = async (name: string): Promise<void> => {
+      await ap.getByTestId('group-new').click();
+      await ap.getByTestId('group-name').fill(name);
+      await ap.getByTestId('group-save').click();
+    };
 
-    // Editing a group and keeping its name is not a clash with itself.
+    await make('soft-drink');
+    await expect(ap.getByRole('alert').filter({ hasText: 'looks the same as the existing stock group "Soft Drinks"' })).toBeVisible();
+    await expect(ap.getByTestId('group-similar'), 'a person who is not the owner is never asked "Create it anyway?"').toHaveCount(0);
+    await ap.getByTestId('group-name').fill('SOFT DRINKS');
+    await ap.getByTestId('group-save').click();
+    await expect(ap.getByRole('alert').filter({ hasText: 'A stock group called "Soft Drinks" already exists' })).toBeVisible();
+    await ap.getByTestId('group-name').fill('--');
+    await ap.getByTestId('group-save').click();
+    await expect(ap.getByRole('alert').filter({ hasText: 'at least one letter or number' })).toBeVisible();
+    await ap.getByTestId('group-name').fill('Beef');                                         // a clearly different name goes through
+    await ap.getByTestId('group-save').click();
+    await expect(ap.getByTestId('group-Beef')).toBeVisible();
+
+    await admin.context.close();
+
+    // Editing a group and keeping its name is not a clash with itself (the owner's page went to the staff screen to add the administrator, so it comes back).
+    await page.goto('/app/inventory/groups');
     await page.getByTestId('group-edit-Soft Drinks').click();
     await page.locator('#g-desc').fill('Fizzy and still');
     await page.getByTestId('group-save').click();

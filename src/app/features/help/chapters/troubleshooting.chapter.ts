@@ -139,7 +139,7 @@ export const TROUBLESHOOTING: Chapter = {
       table(['What it says', 'What it means', 'What to do'], [
         ['Type a name.', 'The name box is empty, or has only marks and spaces in it', 'Type the name of the group'],
         ['A stock group called \'Soft Drinks\' already exists.', 'There is already a group with that name', 'Press **Use** to choose that group for the item, or type a clearly different name'],
-        ['\'Soft Drink\' looks the same as the existing group \'Soft Drinks\'.', 'The name differs only in capitals, spacing, dashes, an accent, a missing s or a one-letter slip', 'Press **Use** to choose the group that exists, or type a clearly different name'],
+        ['\'Soft Drink\' looks the same as the existing group \'Soft Drinks\'.', 'The name differs only in capitals, spacing, dashes, an accent, a missing s or a one-letter slip', 'Press **Use** to choose the group that exists, or type a clearly different name. The company\'s owner is also offered **Create it anyway** for a name that only looks like another\'s; nobody else is, and the same name is never made twice'],
         ['... exists but is switched off.', 'A group with this name was made and then switched off', 'A manager switches it on under **Stock**, **Stock Groups**, or you type a different name'],
         ['A stock group called "Mixers" already exists. Choose it from the list, or give the new group a different name.', 'The group was made a moment ago by someone else, so the card did not know it yet and the server refused the name', 'Close the card and open it again: the group is then in the list']
       ])
