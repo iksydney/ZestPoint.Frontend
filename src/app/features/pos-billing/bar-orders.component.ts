@@ -35,7 +35,7 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
           <p class="text-sm text-ink/80">Orders attendants send arrive here. Take one, make it, then tell the attendant it is ready. Stock is deducted when you mark it ready. Stations set to the Kitchen Display are not listed here.</p>
         </div>
         <div class="flex items-center gap-3">
-          @if (bar.enabled() && canWork()) { <span class="app-badge" [class]="bar.liveState() === 'live' ? 'app-badge-success' : 'app-badge-warning'" data-testid="bar-screen-live">{{ bar.liveState() === 'live' ? 'Live' : 'Reconnecting' }}</span> }
+          @if (bar.enabled() && (canWork() || bar.isLooker())) { <span class="app-badge" [class]="bar.liveState() === 'live' ? 'app-badge-success' : 'app-badge-warning'" data-testid="bar-screen-live">{{ bar.liveState() === 'live' ? 'Live' : 'Reconnecting' }}</span> }
           <zp-branch-picker />
         </div>
       </div>
@@ -51,7 +51,7 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
         @if (bar.error()) { <p class="sys-alert sys-alert-warning" role="alert">{{ bar.error() }}</p> }
         @if (!canWork()) {
           <div class="sys-alert sys-alert-info flex flex-wrap items-center justify-between gap-2" role="status" data-testid="bar-look-note">
-            <p>You may look at the tickets and take one over from the person who is preparing it. Taking, making and handing over a ticket is for people who may work the bar's orders. This list is read when you open the screen and after what you do here; it does not update by itself.</p>
+            <p>You may look at the tickets, take one over from the person who is preparing it and hand back one you hold. Taking, making and sending a ticket is for people who may work the bar's orders. The list updates by itself while the badge says Live; if it says Reconnecting, press Refresh.</p>
             <button type="button" class="btn-outline px-3 py-1 text-sm" data-testid="bar-look-refresh" (click)="refreshAll()">Refresh</button>
           </div>
           @if (lookError()) { <p class="sys-alert sys-alert-warning" role="alert" data-testid="bar-look-error">{{ lookError() }}</p> }
@@ -70,7 +70,7 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
           <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="bar-queue">
             @for (o of shownQueue(); track o.id) {
               <zp-bar-order-card [order]="o" side="bar" [me]="bar.myId()" [now]="bar.now()" [busy]="busy()" [showStation]="stationNames().length > 1"
-                                 [canWork]="canWork()" [canTakeOver]="canTakeOver()" (take)="run(bar.take($event))" (takeOver)="run(bar.takeOver($event), 'Taken over. The order is yours now.')" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
+                                 [canWork]="canWork()" [canHandBack]="canWork() || canTakeOver()" [canTakeOver]="canTakeOver()" (take)="run(bar.take($event))" (takeOver)="run(bar.takeOver($event), 'Taken over. The order is yours now.')" (release)="run(bar.release($event))" (ready)="run(bar.ready($event), 'Dispatched. The attendant has been told.')"
                                  (cantMake)="refuse($event)" />
             } @empty {
               @if (noStationHere()) {
@@ -139,7 +139,8 @@ export class BarOrdersComponent implements OnInit {
   protected readonly lookError = signal<string | null>(null);
   /**
    * The queue this person is shown. A person who works the bar has the store's queue, kept up to date by the live feed. A person who may only look is not counted by the store
-   * (no bell, no pop-up prompts, no sound, no floating panel) and gets no live notice from the server yet (FND-343), so a list of their own is read here and is as old as the last read.
+   * (no bell, no pop-up prompts, no sound, no floating panel), but the store does listen for them since backend batch B10 (FND-343): when a ticket changes it bumps `changes`, and the list of their own that is read here
+   * is read again (see the constructor), so it follows the bar by itself.
    */
   protected readonly queue = computed(() => (this.canWork() ? this.bar.queue() : this.looked()));
   protected readonly waitingCount = computed(() => this.queue().filter((o) => o.status === 'New').length);

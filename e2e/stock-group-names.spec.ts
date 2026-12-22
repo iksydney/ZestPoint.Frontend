@@ -102,4 +102,24 @@ test.describe('The stock group name rule (pure checks, no browser)', () => {
     expect(findGroupNameClash('Soft drinks', groups, 'a')).toBeNull();
     expect(findGroupNameClash('Beers', groups, 'a')?.group.id).toBe('b');
   });
+
+  test('the group named is the one the server names (FND-347): the same name first, switched off or not, then a switched-on group, then the list\'s own order', () => {
+    // A switched-off group with the very same name beside a switched-on look-alike: the server refuses "already exists" and names the switched-off one (it can never be created), and so must the question.
+    const sameOffLookOn = [{ id: 'look', name: 'Soft-Drinks', isActive: true }, { id: 'same', name: 'soft drinks', isActive: false }];
+    const first = findGroupNameClash('Soft Drinks', sameOffLookOn);
+    expect(first?.group.id, 'the same name, though switched off, before a switched-on look-alike').toBe('same');
+    expect(first?.identical).toBe(true);
+    // The order the groups come in does not change it.
+    expect(findGroupNameClash('Soft Drinks', [...sameOffLookOn].reverse())?.group.id).toBe('same');
+    // The same name on and off: the switched-on one.
+    expect(findGroupNameClash('Soft Drinks', [{ id: 'off', name: 'Soft drinks', isActive: false }, { id: 'on', name: 'SOFT DRINKS', isActive: true }])?.group.id).toBe('on');
+    // Look-alikes only: a switched-on one before a switched-off one, whatever the order.
+    const looks = [{ id: 'off', name: 'Soft Drinks', isActive: false }, { id: 'on', name: 'Soft-Drinks', isActive: true }];
+    expect(findGroupNameClash('Softdrinks', looks)?.group.id).toBe('on');
+    expect(findGroupNameClash('Softdrinks', [...looks].reverse())?.group.id).toBe('on');
+    // Two look-alikes of the same standing: the first in the list the server sent (its own order), not the one with the better name.
+    const twins = [{ id: 'x', name: 'Soft Drinks', isActive: true }, { id: 'y', name: 'Soft-Drinks', isActive: true }];
+    expect(findGroupNameClash('Softdrinks', twins)?.group.id).toBe('x');
+    expect(findGroupNameClash('Softdrinks', [...twins].reverse())?.group.id).toBe('y');
+  });
 });

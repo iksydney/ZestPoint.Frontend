@@ -104,7 +104,7 @@ export const APP_NAV: readonly NavDefinition[] = [
     load: () => import('../../features/inventory/stock-groups.component').then((m) => m.StockGroupsComponent) },
   { key: 'stock.global', label: 'Global Stock Maintenance', route: '/app/inventory/global-maintenance', icon: 'globe', permission: P.INVENTORY_GLOBAL_MANAGE, feature: FEATURES.INVENTORY, group: 'stock', kind: 'screen',
     load: () => import('../../features/inventory/global-maintenance.component').then((m) => m.GlobalMaintenanceComponent) },
-  { key: 'stock.adjust', label: 'Stock Qty Adjustments', route: '/app/inventory/adjustments', icon: 'adjust', permission: [P.INVENTORY_STOCK_ADJUST, P.INVENTORY_STOCK_ADJUST_APPROVE], feature: FEATURES.INVENTORY, group: 'stock', kind: 'screen', needsBranch: true,
+  { key: 'stock.adjust', label: 'Stock Qty Adjustments', route: '/app/inventory/adjustments', icon: 'adjust', permission: [P.INVENTORY_STOCK_ADJUST, P.INVENTORY_STOCK_ADJUST_APPROVE, P.INVENTORY_STOCKTAKE_APPROVE], feature: FEATURES.INVENTORY, group: 'stock', kind: 'screen', needsBranch: true,
     load: () => import('../../features/inventory/adjustments.component').then((m) => m.AdjustmentsComponent) },
   report('stock.report.items', 'Items Enquiry Report', 'inventory/reports/items-enquiry', 'stock', REPORTS.itemsEnquiry, P.INVENTORY_REPORT_ITEMS, FEATURES.INVENTORY, '1', 'search'),
   report('stock.report.transactions', 'Stock Transactions Enquiry Report', 'inventory/reports/transactions', 'stock', REPORTS.transactions, P.INVENTORY_REPORT_TRANSACTIONS, FEATURES.INVENTORY, '2', 'list'),

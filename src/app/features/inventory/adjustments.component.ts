@@ -66,6 +66,7 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 class="text-lg font-semibold">History</h2>
           <label class="flex items-center gap-2 text-sm">Show <select class="app-input w-auto py-1" data-testid="adjust-filter" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); loadHistory()"><option value="">All</option><option value="Pending">Waiting for approval</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="Cancelled">Cancelled</option><option value="Expired">Let go (nobody confirmed)</option></select></label></div>
         @if (error()) { <p class="sys-alert sys-alert-danger mb-2" role="alert">{{ error() }}</p> }
+        @if (!canSeeAll()) { <p class="sys-alert sys-alert-info mb-2" role="status" data-testid="adjust-limited-note">Your rights show you the adjustments that needed a second person to confirm them and, if you may approve adjustments, the ones that wait for approval. The company's other adjustments are not listed for you.</p> }
         <div class="app-card overflow-x-auto p-0"><table class="app-table" data-testid="adjust-history">
           <thead><tr><th>#</th><th>When</th><th>Item</th><th>Reason</th><th class="text-right">Change</th><th class="text-right">Result</th>@if (showValue()) { <th class="text-right">Value</th> }<th>Status</th><th>By</th><th></th></tr></thead>
           <tbody>@for (a of history(); track a.id) {
@@ -73,15 +74,15 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
               <td>{{ a.number }}</td><td class="whitespace-nowrap text-xs">{{ a.dateCreated | tenantTime }}</td>
               <td class="font-medium">{{ a.itemName }}<span class="block text-xs font-normal text-ink/60">{{ a.note }}</span></td><td>{{ a.reasonName }}</td>
               <td class="text-right" [class.text-danger]="a.quantityDelta < 0">{{ a.quantityDelta | number: '1.0-4' }} {{ a.unit }}</td><td class="text-right">{{ a.resultingQuantity | number: '1.0-4' }}</td>
-              @if (showValue()) { <td class="text-right">{{ a.estimatedValue === null ? '' : (a.estimatedValue | number: '1.2-2') }}</td> }
+              @if (showValue()) { <td class="text-right" [attr.data-testid]="'adj-value-' + a.number">{{ a.estimatedValue === null ? '' : (a.estimatedValue | number: '1.2-2') }}</td> }
               <td><zp-status-badge [tone]="tone(a.status)" [attr.data-testid]="'adj-status-' + a.number">{{ statusText(a) }}</zp-status-badge>
                 @if (a.status === 'Pending' && a.needsSecondPerson && a.expiresAtUtc) { <span class="block text-xs text-ink/60" [attr.data-testid]="'adj-until-' + a.number">until {{ a.expiresAtUtc | tenantTime }}</span> }
                 @if (a.decisionNote) { <span class="block text-xs text-ink/60">{{ a.decisionNote }}</span> }</td>
               <td class="text-xs">{{ a.requestedByName }}@if (a.decidedByName) { <span class="block text-ink/60">decided: {{ a.decidedByName }}</span> }</td>
               <td class="whitespace-nowrap text-right">
                 @if (a.status === 'Pending' && !readOnly()) {
-                  @if (canApprove() && a.requestedByMembershipId !== me()) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'adj-approve-' + a.number" (click)="startDecision(a, true)">{{ a.needsSecondPerson ? 'Confirm' : 'Approve' }}</button><button type="button" class="btn-ghost px-2 py-1 text-sm" [attr.data-testid]="'adj-reject-' + a.number" (click)="startDecision(a, false)">{{ a.needsSecondPerson ? 'Turn down' : 'Reject' }}</button> }
-                  @else if (canApprove() && a.needsSecondPerson) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'adj-other-' + a.number" (click)="startDecision(a, true)">Another person confirms</button> }
+                  @if (mayDecide(a) && a.requestedByMembershipId !== me()) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'adj-approve-' + a.number" (click)="startDecision(a, true)">{{ a.needsSecondPerson ? 'Confirm' : 'Approve' }}</button><button type="button" class="btn-ghost px-2 py-1 text-sm" [attr.data-testid]="'adj-reject-' + a.number" (click)="startDecision(a, false)">{{ a.needsSecondPerson ? 'Turn down' : 'Reject' }}</button> }
+                  @else if (a.needsSecondPerson && mayOpenDecision()) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'adj-other-' + a.number" (click)="startDecision(a, true)">Another person confirms</button> }
                   @if (a.requestedByMembershipId === me()) { <button type="button" class="btn-ghost px-2 py-1 text-sm" (click)="cancel(a)">Cancel</button> }
                 }
               </td></tr>
@@ -94,7 +95,7 @@ const UNIT: Record<StockUnit, string> = { Milliliter: 'ml', Gram: 'g', Each: 'ea
         <p class="mb-2 text-sm">{{ d.adj.itemName }}: {{ d.adj.quantityDelta | number: '1.0-4' }} {{ d.adj.unit }} ({{ d.adj.reasonName }}). {{ d.approve ? 'Stock changes as soon as ' + (d.adj.needsSecondPerson ? 'it is confirmed.' : 'you approve.') : 'Stock stays as it is.' }}</p>
         @if (d.adj.needsSecondPerson) {
           <p class="mb-2 text-sm text-ink/80" data-testid="decision-second-note">This adds stock above the company's limit, so a second person must confirm it. {{ d.adj.requestedByName ?? 'The person who asked for it' }} cannot, whoever they are.</p>
-          @if (d.adj.requestedByMembershipId !== me()) {
+          @if (d.adj.requestedByMembershipId !== me() && canConfirmWaiting()) {
             <label class="mb-2 flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" data-testid="decision-other" [checked]="someoneElse()" (change)="someoneElse.set(!someoneElse())" /> <span>Somebody else is confirming it: they type their own details below.</span></label>
           }
           @if (needsOther()) { <div class="mb-2"><zp-void-authoriser role="manager" [clearSecret]="attempts()" (changed)="authorizer.set($event)" /></div> }
@@ -145,10 +146,13 @@ export class AdjustmentsComponent implements OnInit {
   /** Wipes the typed PIN or password after a refusal, so it is typed again. */
   protected readonly attempts = signal(0);
   protected readonly decisionError = signal<string | null>(null);
-  /** The person who asked for it can never be the one who confirms it: their screen takes somebody else's details. Somebody else's screen may too, when another person is confirming. */
+  /**
+   * The person who asked for it can never be the one who confirms it: their screen takes somebody else's details. Somebody else's screen may too, when another person is confirming, and
+   * always when this person does not hold the right to approve stock takes (they came in through the right to approve adjustments): only that right, or another person's details who has it, confirms.
+   */
   protected readonly needsOther = computed(() => {
     const d = this.deciding();
-    return !!d && !!d.adj.needsSecondPerson && (d.adj.requestedByMembershipId === this.me() || this.someoneElse());
+    return !!d && !!d.adj.needsSecondPerson && (d.adj.requestedByMembershipId === this.me() || !this.canConfirmWaiting() || this.someoneElse());
   });
   protected readonly reasonsOpen = signal(false);
   protected readonly newReason = signal('');
@@ -162,7 +166,14 @@ export class AdjustmentsComponent implements OnInit {
   protected readonly me = computed(() => this.auth.membership()?.id ?? '');
   protected readonly readOnly = computed(() => this.auth.accessModeFor(FEATURES.INVENTORY) === 'readonly');
   protected readonly canRequest = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST));
-  protected readonly canApprove = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST_APPROVE));
+  /** An ordinary adjustment (the company's older approval rule) is decided with the right to approve stock adjustments, and nothing else decides it. */
+  protected readonly canApproveOrdinary = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCK_ADJUST_APPROVE));
+  /** One that waits for a second person is confirmed with the right to approve stock takes, and with that right alone (the owner's answer of 2026-12-18, FND-341). */
+  protected readonly canConfirmWaiting = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_STOCKTAKE_APPROVE));
+  /** The route that decides takes either right, so either one may open the box; which rows a person may decide on their own is `mayDecide`. */
+  protected readonly mayOpenDecision = computed(() => this.canApproveOrdinary() || this.canConfirmWaiting());
+  /** The person may see every adjustment of the company. Without it (a person who came in through the right to approve stock takes) the server sends only the adjustments they may decide (FND-344). */
+  protected readonly canSeeAll = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_VIEW));
   protected readonly canManageReasons = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.INVENTORY_ITEMS_MANAGE));
   protected readonly showValue = computed(() => this.history().some((a) => a.estimatedValue !== null));
   protected readonly activeReasons = computed(() => this.allReasons().filter((r) => r.isActive));
@@ -188,6 +199,8 @@ export class AdjustmentsComponent implements OnInit {
   ngOnInit(): void { void this.branches.load(); }
 
   protected unit = (u: StockUnit): string => UNIT[u];
+  /** Whether this person may press Confirm / Approve on the row (the maker never may: the template asks that too). Each kind of row has its own right. */
+  protected mayDecide = (a: AdjustmentDto): boolean => (a.needsSecondPerson ? this.canConfirmWaiting() : this.canApproveOrdinary());
   protected statusText = (a: AdjustmentDto): string => (a.status === 'Pending' ? (a.needsSecondPerson ? 'Waiting for a second person' : 'Waiting for approval') : a.status === 'Expired' ? 'Let go: nobody confirmed it' : a.status);
   protected tone = (s: AdjustmentStatus): 'success' | 'warning' | 'danger' | 'primary' => (s === 'Approved' ? 'success' : s === 'Pending' ? 'warning' : s === 'Rejected' ? 'danger' : 'primary');
   protected pickItem(id: string): void { this.itemId.set(id); this.qty.set(null); this.formMessage.set(null); }

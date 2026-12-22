@@ -122,7 +122,7 @@ test.describe('Create it anyway: a stock group under a name that only looks like
     expect(sent).toHaveLength(4);
     expect(sent[3]).toMatchObject({ method: 'POST', body: { name: 'soft-drink', confirmSimilar: true } });
 
-    // A rename to a look-alike (of one group only: the server names the first look-alike it finds, see FND-347): the question says Save it anyway; the flag goes with the PUT.
+    // A rename to a look-alike (of one group only: with two the server names one by a fixed rule, which the last test of this file proves): the question says Save it anyway; the flag goes with the PUT.
     await page.getByTestId('group-edit-Beef').click();
     await page.getByTestId('group-name').fill('Wine');
     await page.getByTestId('group-save').click();
@@ -180,5 +180,46 @@ test.describe('Create it anyway: a stock group under a name that only looks like
     expect(JSON.stringify(forced.body)).not.toMatch(/anyway/i);
     expect((await groupsOf(page)).map((g) => g.name)).toEqual(['Soft Drinks']);
     await admin.context.close();
+  });
+
+  test('with a switched-off group of the very same name beside a switched-on look-alike, the owner is told the name exists and is not asked "Create it anyway?": the website names the group the server names (FND-347)', async ({ page }) => {
+    test.slow();
+    await ownerInApp(page);
+    const body = (name: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ name, code: null, description: null, parentId: null, sortOrder: 0, isActive: true, ...extra });
+    // Two groups the new name clashes with: the same name, switched off, and a look-alike, switched on (made by the owner's yes).
+    const same = await api(page, 'POST', '/api/v1/inventory/groups', body('soft drinks'));
+    expect(same.status, JSON.stringify(same.body).slice(0, 300)).toBeLessThan(300);
+    const off = await api(page, 'PUT', `/api/v1/inventory/groups/${same.body.result.id as string}`, body('soft drinks', { isActive: false }));
+    expect(off.status, JSON.stringify(off.body).slice(0, 300)).toBe(200);
+    const look = await api(page, 'POST', '/api/v1/inventory/groups', body('Soft-Drinks', { confirmSimilar: true }));
+    expect(look.status, JSON.stringify(look.body).slice(0, 300)).toBeLessThan(300);
+
+    // What the server says for the new name: it names the switched-off group with the same name, and nothing can follow.
+    const refused = await api(page, 'POST', '/api/v1/inventory/groups', body('Soft Drinks'));
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    const said = JSON.stringify(refused.body.errors ?? refused.body).replace(/\\"/g, '"');
+    expect(said, 'the server names the same name first').toContain('A stock group called "soft drinks" already exists');
+    expect(said).toContain('That group is switched off');
+
+    // Stock Group Maintenance: the owner is not asked about the look-alike; the request goes and the server's words are shown.
+    await page.goto('/app/inventory/groups');
+    const sent = watchGroupRequests(page);
+    await page.getByTestId('group-new').click();
+    await page.getByTestId('group-name').fill('Soft Drinks');
+    await page.getByTestId('group-save').click();
+    await expect(page.getByRole('alert').filter({ hasText: 'A stock group called "soft drinks" already exists' })).toBeVisible();
+    await expect(page.getByTestId('group-similar'), 'not asked about the switched-on look-alike').toHaveCount(0);
+    expect(sent, 'the same name is sent, without the flag, and refused').toHaveLength(1);
+    expect(sent[0]!.body).not.toHaveProperty('confirmSimilar');
+
+    // The item form's window says the same: the group of that name exists, switched off, and there is no way to create it anyway.
+    await page.goto('/app/inventory/items');
+    await page.getByTestId('item-new').click();
+    await expect(page.getByTestId('stock-card')).toBeVisible();
+    await page.getByTestId('item-group-new').click();
+    await page.getByTestId('ng-name').fill('Soft Drinks');
+    await expect(page.getByTestId('ng-clash')).toContainText("A stock group called 'soft drinks' exists but is switched off.");
+    await expect(page.getByTestId('ng-similar')).toHaveCount(0);
+    await expect(page.getByTestId('ng-create-anyway')).toHaveCount(0);
   });
 });

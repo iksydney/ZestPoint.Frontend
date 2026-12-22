@@ -70,7 +70,8 @@ const plain = (name: string): string => name.trim().toLowerCase();
 
 /**
  * The existing group a typed name clashes with, or null. Every group the form knows is compared (active and switched off). When several
- * clash the most obvious one is returned: an identical name before a similar one, an active group before a switched-off one.
+ * clash ONE is returned, by the rule the server names its group by (FND-347, backend batch B11): a group with the SAME name first, whether it is switched on or off (the same name can never be
+ * created, so it is the one to name), then a switched-on group before a switched-off one, then the first in the order the groups were given (the stock groups list's own order; the sort is stable).
  * `ignoreId` leaves one group out (for a rename).
  */
 export function findGroupNameClash<G extends NamedGroup>(name: string, groups: readonly G[], ignoreId?: string | null): GroupNameClash<G> | null {
@@ -79,6 +80,6 @@ export function findGroupNameClash<G extends NamedGroup>(name: string, groups: r
   const clashes = groups
     .filter((g) => g.id !== ignoreId && groupNamesSimilar(name, g.name))
     .map((group) => ({ group, identical: plain(group.name) === typed }));
-  const rank = (c: GroupNameClash<G>): number => (c.group.isActive ? 0 : 2) + (c.identical ? 0 : 1);
+  const rank = (c: GroupNameClash<G>): number => (c.identical ? 0 : 2) + (c.group.isActive ? 0 : 1);
   return clashes.sort((x, y) => rank(x) - rank(y))[0] ?? null;
 }

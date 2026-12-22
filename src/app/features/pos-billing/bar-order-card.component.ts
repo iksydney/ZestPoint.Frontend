@@ -59,7 +59,10 @@ const STATUS_LABEL: Record<BarOrderStatus, string> = {
               <p class="mt-3 text-sm text-ink/80" data-testid="bar-not-taken">Nobody has taken this yet. Someone who works the bar's orders takes it.</p>
             }
           } @else if (o.status === 'Taken' && isMine() && !canWork()) {
-            <p class="mt-3 text-sm text-ink/80" data-testid="bar-yours-cannot-work">You hold this ticket, but you cannot make it, hand it back or send it: that needs the right to work the bar's orders. A manager who has that right can take it over from you.</p>
+            <p class="mt-3 text-sm text-ink/80" data-testid="bar-yours-cannot-work">You hold this ticket, but you cannot make it or send it: that needs the right to work the bar's orders. You can hand it back, and someone who works the bar then takes it. Another supervisor can also take it over from you.</p>
+            @if (canHandBack()) {
+              <button type="button" class="btn-outline touch-target mt-2 w-full" data-testid="bar-release" [disabled]="busy()" (click)="release.emit(o.id)">Hand back</button>
+            }
           } @else if (o.status === 'Taken' && isMine()) {
             @if (refusing()) {
               <form class="mt-3 space-y-2 rounded-lg border border-ink/15 p-2" (submit)="$event.preventDefault(); submitCantMake()" data-testid="bar-cant-form">
@@ -119,8 +122,11 @@ export class BarOrderCardComponent {
   /** Show which station the ticket is for (when the company has more than one). */
   readonly showStation = input(false);
 
-  /** The person works the bar's orders (`pos.bar_order.fulfil`): only then does a ticket offer Take order, Ready, Can't make and Hand back. A person who may only approve voids (the seeded Supervisor, FND-335) is offered none of them; the server refuses them anyway. */
+  /** The person works the bar's orders (`pos.bar_order.fulfil`): only then does a ticket offer Take order, Ready and Can't make (and Hand back with them). A person who may only approve voids (the seeded Supervisor, FND-335) is offered none of the first three; the server refuses them anyway. */
   readonly canWork = input(true);
+
+  /** The person may hand a ticket they hold back to the queue: the bar right or the right to approve voids (FND-345, the owner's answer of 2026-12-19). Only the one who holds the ticket is offered it, and the server decides again. */
+  readonly canHandBack = input(true);
 
   /** The person may approve voids (`pos.void.approve`): a ticket somebody else has taken then offers Take over. The server decides again. */
   readonly canTakeOver = input(false);

@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { TOURS } from '../src/app/core/tour/tours';
 import { Block, MANUAL, ROLES, manualPlainText, screenshotIds } from '../src/app/features/help/manual.content';
+import { AUDIT_AREAS } from '../src/app/features/staff-rbac/audit-areas';
 import { registerViaUi } from './helpers';
 
 /**
@@ -125,7 +126,9 @@ test.describe('The manual content (no browser)', () => {
     expect(text).toContain('**Another person confirms**');
     expect(text, 'what becomes of one nobody decides').toContain('within **7 days** is **let go**');
     expect(text, 'the limit is set in Settings').toContain('A second person must confirm more than');
-    expect(text, 'the approver of an adjustment needs both rights').toContain('You need the rights to approve stock adjustments and to approve stock takes');
+    // W14 (FND-341): the old sentence said both rights were needed; one that waits for a second person is confirmed by the right to approve stock takes alone.
+    expect(text, 'the confirmer of added stock needs the right to approve stock takes, and no longer both rights').toContain('You need the right to approve stock takes (the right to approve stock adjustments is for the other adjustments)');
+    expect(text).not.toContain('You need the rights to approve stock adjustments and to approve stock takes');
     expect(text, 'the glossary names the limit').toContain('**Second person (limit)**');
     expect(chapter('troubleshooting'), 'the stock troubleshooting steps name goods sent for a second person').toContain('sent for a second person');
     // The bar: taking a ticket over, and what the ready-made Supervisor cannot do (FND-335).
@@ -153,11 +156,16 @@ test.describe('The manual content (no browser)', () => {
     // FND-335: the ready-made Supervisor opens Bar Orders; the manual says what they see and what they are not offered.
     expect(text, 'the paragraph about a supervisor who does not work the bar').toContain('**A supervisor who does not work the bar.**');
     expect(text, 'they find Bar Orders in the menu').toContain('finds **Bar Orders** in the menu too');
-    expect(text, 'what they are not offered').toContain('They are offered no **Take order**, **Ready**, **Can\'t make** or **Hand back**');
-    expect(text, 'their list is read, not live').toContain('it does not update by itself, and the bell, the pop-up prompts and the sound do not count them');
+    // W14 (FND-345, FND-343): the Supervisor can hand back a ticket it holds, and its list follows the bar by itself; Hand back is no longer in the list of what they are not offered.
+    expect(text, 'what they are not offered').toContain('They are offered no **Take order**, **Ready** or **Can\'t make**');
+    expect(text, 'their list follows the bar, and the bell does not count them').toContain('Their list follows the bar by itself while the screen says **Live**');
+    expect(text).toContain('and the bell, the pop-up prompts and the sound do not count them');
+    expect(text, 'they hand back a ticket they hold').toContain('and **Hand back** on a ticket they hold: it goes back in the queue and a person who works the bar takes it');
+    expect(text, 'no sentence says their list does not update by itself').not.toMatch(/list does not update by itself/);
     expect(text, 'no sentence says the Supervisor cannot open Bar Orders').not.toMatch(/cannot open \*\*Bar Orders\*\*/);
     expect(text, 'no sentence says a supervisor cannot see a ticket to take over').not.toMatch(/cannot see a ticket to take (it )?over/);
-    expect(chapter('kitchen-staff'), 'the note now says a supervisor can take a ticket over and then cannot work it').toContain('can take a ticket over but then cannot make it, hand it back or send it');
+    expect(chapter('kitchen-staff'), 'the old note (a supervisor cannot hand back, a manager with both rights must take it over) is gone').not.toContain('can take a ticket over but then cannot make it, hand it back or send it');
+    expect(chapter('kitchen-staff')).not.toContain('a manager who has both rights takes it over from them');
     expect(chapter('not-yet'), 'the limits chapter says the rest of the Taking over note').toContain('The ready-made **Supervisor** role opens **Bar Orders** to look at the tickets and take one over');
     // FND-160: only the owner is asked Create it anyway.
     expect(chapter('first-day'), 'the groups paragraph says only the owner is asked').toContain('Only the company\'s **owner** is asked **Create it anyway?**');
@@ -185,17 +193,78 @@ test.describe('The manual content (no browser)', () => {
     expect(text, 'an approved stock take is booked').toContain('Stock takes approved, waiting to be booked');
     expect(text).toContain('**Book the stock**');
     expect(text, 'a second person confirms with their own details').toContain('**Someone else confirms, with their own details**');
-    expect(text, 'the phone Station tab take over').toContain('has no Station tab and cannot do this from a phone');
+    // W14 (P3): such a person has the Station tab now.
+    expect(text, 'the phone Station tab take over').toContain('has the **Station** tab as well, to look at the tickets and take one over');
+    expect(text).not.toContain('has no Station tab and cannot do this from a phone');
     expect(text, 'a cash out sends what waits first').toContain('first sends what is waiting from the phone');
     expect(text, 'the receiving boxes').toContain('the delivery\'s temperature must be a number');
     // What the phone lacks, and the old limits that are gone.
     expect(chapter('not-yet'), 'the limits chapter says what is not on the phone').toContain('to undo a production run, to receive goods without an order');
-    expect(chapter('not-yet'), 'the three boxes that still ignore text').toContain('treat text that is not a number as nothing');
+    // W14 (P3): the arrived, refused and empty-weight boxes say what they want too, so the limit is gone from the limits chapter.
+    expect(chapter('not-yet'), 'the three boxes no longer ignore text').not.toContain('treat text that is not a number as nothing');
+    expect(chapter('phone'), 'the boxes say what they want').toContain('how many arrived, how many were refused and the weight of an empty container must be numbers');
     expect(chapter('troubleshooting'), 'the 90 days is in troubleshooting').toContain('ended after 90 days');
     expect(chapter('troubleshooting'), 'a gift card sale not yet issued').toContain('has not been issued yet because the bill is not paid in full');
     expect(chapter('phone'), 'the old stock limit is gone').not.toContain('or approve and reconcile a stock take');
     expect(chapter('phone'), 'the old cash out limit is gone').not.toContain('while earlier changes of the shift are still waiting to be sent) nobody');
     expect(text, 'no sentence says the settings have no box').not.toMatch(/(second-person limit|screenshots)[^.]*no box on the website/i);
+  });
+
+  test('the manual says what W14 built: who confirms which adjustment, a supervisor who hands a ticket back and whose list is live, every kind of activity named, the group the window names, and what phone batches P3 and P4 added and still lack', () => {
+    const text = manualPlainText();
+    const chapter = (id: string): string => (MANUAL.find((c) => c.id === id)?.sections ?? []).map((s) => `${s.title} ${s.blocks.map(textOf).join(' ')}`).join(' ');
+    // FND-341, FND-344: each kind of adjustment has its own right, and a person who only approves stock takes finds the screen.
+    expect(chapter('owner'), 'an adjustment that waits for a second person is confirmed by the stock take right, the others by the adjustment right').toContain('A person who may approve stock takes confirms an adjustment that waits for a second person; a person who may approve stock adjustments approves the other adjustments');
+    expect(chapter('manager'), 'the table row says which right decides which').toContain('An adjustment needs the right to approve stock adjustments; a stock take needs the right to approve stock takes.');
+    expect(chapter('manager'), 'another person confirms with their own details and needs the same right').toContain('with **Another person confirms**, and they need that right too');
+    expect(chapter('manager'), 'a person who only approves stock takes finds Adjustments').toContain('A person whose role may only approve stock takes finds **Adjustments** under **Stock** as well, with the adjustments that waited for a second person and what each is worth');
+    expect(chapter('troubleshooting'), 'the troubleshooting step says it too').toContain('a person whose role may only approve stock takes finds **Adjustments** under **Stock** too');
+    // FND-345, FND-343: a supervisor who does not work the bar hands a ticket back, and the limits say what is left.
+    expect(chapter('not-yet'), 'the limit says the role can hand back and its list is live').toContain('it can hand the ticket back, and the bar takes it. Its list follows the bar by itself.');
+    // Phone batch P5 (phone 984c7b8): the phone hands a ticket back too, so no limit says it cannot.
+    expect(chapter('not-yet'), 'the phone hands a ticket back now').toContain('On a phone the role has the **Station** tab to look, take over and hand a ticket back.');
+    expect(chapter('not-yet'), 'no limit says the phone cannot hand a ticket back').not.toContain('cannot yet hand a ticket back there');
+    expect(chapter('phone'), 'the Station tab for a person who may only approve voids').toContain('has the Station tab too. It shows the tickets and **Take over** on a ticket another person is preparing');
+    expect(chapter('phone'), 'a person who may only approve voids hands a ticket back on the phone').toContain('Once you have taken a ticket over, **Hand back** puts it back in the queue for the bar to take. **Take order**, **Ready** and **Can\'t make** are for people whose role works at a station, and the screen says so. **Hand back** needs a signal.');
+    expect(chapter('phone'), 'the old limit is gone').not.toContain('cannot hand a ticket back on the phone');
+    expect(chapter('phone'), 'the old sentence that offered no Hand back is gone').not.toContain('offers no **Take order**, **Ready**, **Can\'t make** or **Hand back**');
+    expect(chapter('kitchen-staff'), 'the phone paragraph names the tab').toContain('has the **Station** tab as well, to look at the tickets and take one over');
+    expect(chapter('kitchen-staff'), 'the phone paragraph says Hand back is there').toContain('On the phone such a person has **Hand back** on a ticket they took over, as on **Bar Orders**; **Ready** and **Can\'t make** stay with the roles that work at a station.');
+    expect(chapter('kitchen-staff'), 'the old phone limit is gone').not.toContain('On the phone such a person cannot yet hand a ticket back');
+    // FND-346: every kind of activity the Activity log can pick out is named in the owner chapter, and the ones this batch added come with what they hold.
+    const firstNew = AUDIT_AREAS.findIndex(([, name]) => name === 'Preparation stations');
+    expect(firstNew, 'the new kinds are in the list').toBeGreaterThan(0);
+    for (const [, name] of AUDIT_AREAS.slice(firstNew)) expect(chapter('owner'), `the owner chapter names the area ${name}`).toContain(`**${name}**`);
+    expect(chapter('owner'), 'Roles also picks out the rights given to ready-made roles').toContain('**Roles** also picks out the rights given to the ready-made roles');
+    expect(chapter('owner'), 'what the ZestPoint team area holds').toContain('**Done by the ZestPoint team** picks out what ZestPoint\'s own team did on your company');
+    // FND-347: which group the window names.
+    expect(chapter('first-day'), 'the group the window names').toContain('the window names the one with the very same name first (even if it is switched off), then one that is switched on, then the first in the list');
+    // P3: the 90 days, and the receiving boxes.
+    expect(chapter('phone'), 'the phone believes the server about the 90 days').toContain('ZestPoint tells the phone when it is the 90 days, and the phone believes it; if ZestPoint gives no reason, the phone counts the 90 days itself');
+    expect(chapter('troubleshooting'), 'the troubleshooting row has the fallback').toContain('ZestPoint tells the phone when it is the 90 days. If it does not say why');
+    expect(chapter('troubleshooting')).not.toContain('A phone that was signed in before it began to keep that day says only');
+    // P3: a waiting adjustment is shown on the phone to the stock take approver, an ordinary one to the adjustment approver.
+    expect(chapter('phone'), 'who is shown which adjustment on the phone').toContain('An adjustment that waits for a second person is shown to a person who may approve stock takes, with **Confirm** and what it is worth when ZestPoint sends a value; that person need not be able to see stock. An ordinary one is shown to a person who may approve stock adjustments and can see stock (or approve stock takes), with **Approve**.');
+    expect(chapter('phone'), 'a person who may only approve adjustments, and sees no stock, is not offered the list').toContain('A person who may approve stock adjustments only, and can neither see stock nor approve stock takes, is not offered the list.');
+    expect(chapter('phone'), 'the old rule that both need the right to see stock is gone').not.toContain('both need the right to see stock');
+    // P4: seven sentences.
+    expect(chapter('phone'), 'a bill refunded in full stays in the list').toContain('A bill that was refunded in full stays in this list, with **Refunded** beside its number: open it to see its refund slips.');
+    expect(chapter('phone'), 'an old refund gets its slip').toContain('under **Refunds with no slip yet**, with its amount, its day and **Make its slip**');
+    expect(chapter('phone'), 'a receipt says the cash owed back and the shortfall forgiven').toContain('a receipt says **Cash owed back to the customer** when more cash was taken than the bill came to, and **Shortfall forgiven by a manager** when a manager forgave what was missing');
+    expect(chapter('phone'), 'the receipt link switched off on the phone').toContain('A person whose role may refund sees **Switch the link off** under **Copy the link**');
+    expect(chapter('phone')).toContain('**Keep the link** leaves it as it is. It needs a signal and is never kept to be sent later.');
+    expect(chapter('phone'), 'what a stock take difference is worth').toContain('(**All the differences together: 550.00 short**), and a line whose item has no known cost is not in the total, which says how many are left out');
+    expect(chapter('phone'), 'the loss-prevention alert filters').toContain('**Any rule**, **Any branch** and **Anyone** narrow the alerts to one rule, one branch or one person, and **Clear the filters** puts all back');
+    expect(chapter('phone'), 'the photo viewer is built').toContain('You can look at the photos of a problem');
+    // What the phone still lacks (FND-349 and the others), and what is no longer listed.
+    // Phone batch P5: a refund slip's link is switched off on the phone (FND-349), so it is described and not listed as a limit.
+    expect(chapter('phone'), 'a refund slip\'s link is switched off on the phone').toContain('On a refund slip, a person who may refund sees **Switch the link off** under **Share** and **Copy**. The phone asks first: the link will stop working for good, anyone who has it will see nothing, and a new link is never made; the slip can still be printed. Press **Keep the link** to leave it. It needs a signal and is never kept to be sent later. When it is done the slip says the link was switched off, shows no link, and the printed slip has no QR code.');
+    expect(chapter('not-yet'), 'FND-349 is no longer a limit').not.toContain('cannot switch a refund slip');
+    expect(chapter('not-yet'), 'no layby screen on the phone').toContain('**The phone has no layby screen.**');
+    expect(chapter('not-yet'), 'a stock take approver who cannot view stock takes sees only the adjustments on the phone (FND-360)').toContain('**On the phone, a person who may approve stock takes but cannot view them** sees the stock adjustments waiting for them on **Waiting for your approval**, and not the stock takes themselves; the website\'s **Stock Take** has them.');
+    expect(chapter('not-yet'), 'the old limit, that such a person is shown no adjustments on the phone, is gone').not.toContain('is not shown, on the phone\'s **Waiting for your approval**, the stock adjustments that wait for a second person');
+    expect(chapter('not-yet'), 'the photo viewer is not listed as missing').not.toMatch(/photo[^.]*(cannot|not yet)[^.]*phone|phone[^.]*photo[^.]*(cannot|not yet)/i);
+    expect(text, 'no sentence says the phone cannot show what a stock take difference is worth').not.toMatch(/phone[^.]*(does not|cannot)[^.]*what a stock take difference is worth/i);
   });
 });
 

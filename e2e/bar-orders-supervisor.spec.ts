@@ -5,9 +5,11 @@ import { api } from './till-tax-helpers';
 
 /**
  * W13, backend B9 (FND-335): a person who may approve voids but does not work the bar's orders (the seeded Supervisor role: `pos.void.approve`, not `pos.bar_order.fulfil`) can open Bar Orders. The server lets them READ the queue
- * (every station's tickets, since they work at none) and still refuses every write but Take over. So the screen shows them the tickets and Take over, offers them no Take order, Ready, Can't make or Hand back, says that the list
- * is not live, and the rest of the application does not count them as a bar man: no bell count, no pop-up prompt. A Waiter, who holds neither right, is not offered the entry. A bar man's own screen is as it was. Everything is against
- * the real server (the frozen export of backend commit aae427c, B9).
+ * (every station's tickets, since they work at none) and still refuses every write but Take over and, since backend batch B11 (FND-345), Hand back of a ticket they hold. So the screen shows them the tickets and Take over, offers them no Take order,
+ * Ready or Can't make, and the rest of the application does not count them as a bar man: no bell count, no pop-up prompt. A Waiter, who holds neither right, is not offered the entry. A bar man's own screen is as it was.
+ * W14, backend B10 and B11: the server also tells them of every ticket's change live (FND-343), so their list follows the bar by itself (a Live badge, no Refresh needed) while still counting nothing for them; and a ticket they took over
+ * can be handed back to the queue (FND-345), which is all that stays in reach: Ready and Can't make do not.
+ * Everything is against the real server (the frozen export of backend commit 8f06ede, B11).
  */
 
 /** A nightclub (a bar-type business) that uses the bar man method, with the labelled demonstration products and stock. */
@@ -43,7 +45,7 @@ async function sendTable(page: Page, table: string): Promise<void> {
 }
 
 test.describe('Bar Orders for a person who may only approve voids (FND-335)', () => {
-  test('the Supervisor role opens Bar Orders, sees the tickets and Take over and no other button, is not counted as a bar man, and a Waiter is not offered the entry', async ({ page, browser }) => {
+  test('the Supervisor role opens Bar Orders, sees the tickets live and Take over, hands back a ticket it took over and is offered no other button, is not counted as a bar man, and a Waiter is not offered the entry', async ({ page, browser }) => {
     test.slow();
     const who = await barWithDemoData(page);
     const waiterCode = await addPinStaff(page, 'Wale Waiter', await roleIdOf(page, 'waiter'), '7391');
@@ -78,9 +80,10 @@ test.describe('Bar Orders for a person who may only approve voids (FND-335)', ()
     await expect(sp).toHaveURL(/\/app\/pos\/bar-orders$/);
 
     // The tickets, with the sentence that says what they may do and that the list is not live.
-    await expect(sp.getByTestId('bar-look-note')).toContainText('You may look at the tickets and take one over');
-    await expect(sp.getByTestId('bar-look-note')).toContainText('it does not update by itself');
-    await expect(sp.getByTestId('bar-screen-live'), 'no Live badge: nothing is pushed to them').toHaveCount(0);
+    await expect(sp.getByTestId('bar-look-note')).toContainText('You may look at the tickets, take one over');
+    await expect(sp.getByTestId('bar-look-note')).toContainText('hand back one you hold');
+    await expect(sp.getByTestId('bar-look-note')).toContainText('updates by itself while the badge says Live');
+    await expect(sp.getByTestId('bar-screen-live'), 'the server pushes the bar\'s changes to them now: a Live badge').toHaveText('Live');
     await expect(sp.getByTestId('bar-queue-count')).toHaveText('(1 waiting, 1 being prepared)');
     const taken = sp.getByTestId('bar-queue').getByTestId('bar-order-Table 12');
     const waiting = sp.getByTestId('bar-queue').getByTestId('bar-order-Table 13');
@@ -93,20 +96,35 @@ test.describe('Bar Orders for a person who may only approve voids (FND-335)', ()
     // They take Table 12 over: it is theirs, and they are told what they cannot do with it. Bola's screen follows.
     await taken.getByTestId('bar-take-over').click();
     await expect(sp.getByText('Taken over. The order is yours now.')).toBeVisible();
-    await expect(taken.getByTestId('bar-yours-cannot-work')).toContainText('you cannot make it, hand it back or send it');
+    await expect(taken.getByTestId('bar-yours-cannot-work')).toContainText('you cannot make it or send it');
+    await expect(taken.getByTestId('bar-yours-cannot-work')).not.toContainText('hand it back or send it');
     await expect(taken.getByTestId('bar-take-over')).toHaveCount(0);
-    for (const id of ['bar-take', 'bar-ready', 'bar-cant', 'bar-release']) await expect(sp.getByTestId(id), `${id} is still not offered after a take over`).toHaveCount(0);
+    // Hand back is in reach of whoever holds the ticket, with the void right alone (FND-345); Take order, Ready and Can't make are not.
+    await expect(taken.getByTestId('bar-release'), 'the holder may hand it back').toHaveText('Hand back');
+    for (const id of ['bar-take', 'bar-ready', 'bar-cant']) await expect(sp.getByTestId(id), `${id} is still not offered after a take over`).toHaveCount(0);
     // Not counted as a bar man: the store has read the queue by now (taking over reads it), and Table 13 is waiting at the bar, yet the bell says nothing is waiting for them and no pop-up prompt asks them to take it.
     await expect(sp.getByTestId('bar-bell'), 'the bar bell does not count the waiting ticket for them').toHaveAttribute('data-count', '0');
     await expect(sp.getByTestId('bar-prompt-title')).toHaveCount(0);
     await expect(bolasCard.getByTestId('bar-taken-by')).toHaveText('Gina Supervisor is preparing this.');
 
-    // Their list does not update by itself: a ticket sent now is there after Refresh.
+    // Their list follows the bar by itself (FND-343): a ticket sent now is there without pressing Refresh, and still rings nothing and counts for nothing in their bell.
     await sendTable(waiter.page, '14');
-    await sp.getByTestId('bar-look-refresh').click();
-    await expect(sp.getByTestId('bar-order-Table 14')).toBeVisible();
+    await expect(sp.getByTestId('bar-order-Table 14'), 'it arrives by itself').toBeVisible();
     await expect(sp.getByTestId('bar-queue-count')).toHaveText('(2 waiting, 1 being prepared)');
     await expect(sp.getByTestId('bar-order-Table 14').getByTestId('bar-take')).toHaveCount(0);
+    await expect(sp.getByTestId('bar-bell'), 'a new arrival is not counted for a person who does not work the bar').toHaveAttribute('data-count', '0');
+    await expect(sp.getByTestId('bar-prompt-title'), 'and asks nothing of them').toHaveCount(0);
+    // Refresh is still there for the moment the badge says Reconnecting, and pressing it reads the lists again from the server.
+    const reread = sp.waitForRequest((r) => r.method() === 'GET' && /\/api\/v1\/bar-orders(\?|\/|$)/.test(r.url()), { timeout: 10_000 });
+    await sp.getByTestId('bar-look-refresh').click();
+    await reread;
+
+    // They hand the ticket back: it is in the queue again for the bar, and Bola, who works the bar, can take it.
+    await taken.getByTestId('bar-release').click();
+    await expect(taken.getByTestId('bar-not-taken')).toBeVisible();
+    await expect(taken.getByTestId('bar-yours-cannot-work')).toHaveCount(0);
+    await expect(sp.getByTestId('bar-queue-count')).toHaveText('(3 waiting, 0 being prepared)');
+    await expect(bolasCard.getByTestId('bar-take'), 'the bar man\'s screen has it back in the queue, to take').toBeVisible();
 
     // A Waiter holds neither right: no entry in the menu, and the address is refused.
     const waiterOwn = await newContext(browser);
@@ -117,7 +135,7 @@ test.describe('Bar Orders for a person who may only approve voids (FND-335)', ()
     for (const c of [waiter, barman, supervisor, waiterOwn]) await c.context.close();
   });
 
-  test('a role that holds only the right to approve voids (no till rights, so the store does not listen for them) reads the queue again after taking a ticket over, and is told what it cannot do with it', async ({ page, browser }) => {
+  test('a role that holds only the right to approve voids (no till rights) has its list follow the bar by itself, is told what it cannot do with a ticket it took over, and hands it back', async ({ page, browser }) => {
     test.slow();
     const who = await barWithDemoData(page);
     const made = await api(page, 'POST', '/api/v1/roles', { name: 'Voids only', description: null, permissions: ['pos.void.approve'] });
@@ -149,11 +167,23 @@ test.describe('Bar Orders for a person who may only approve voids (FND-335)', ()
     for (const id of ['bar-take', 'bar-ready', 'bar-cant', 'bar-release']) await expect(lp.getByTestId(id), `${id} is for a person who works the bar`).toHaveCount(0);
     await expect(lp.getByTestId('bar-bell'), 'no bell, no prompts for a person who does not work the bar').toHaveCount(0);
 
-    // Take over: the screen reads the queue again by itself (nothing else tells this person), and says what the ticket now is to them.
+    // The store listens for them although they work no ticket and send no order (FND-343): a ticket sent now is on their screen by itself, with the Live badge up and nothing pressed.
+    await expect(lp.getByTestId('bar-screen-live')).toHaveText('Live');
+    await sendTable(waiter.page, '22');
+    await expect(lp.getByTestId('bar-order-Table 22'), 'it arrives by itself').toBeVisible();
+    await expect(lp.getByTestId('bar-queue-count')).toHaveText('(1 waiting, 1 being prepared)');
+
+    // Take over: the screen says what the ticket now is to them, and the bar man's screen names them.
     await card.getByTestId('bar-take-over').click();
-    await expect(card.getByTestId('bar-yours-cannot-work')).toContainText('you cannot make it, hand it back or send it');
+    await expect(card.getByTestId('bar-yours-cannot-work')).toContainText('you cannot make it or send it');
     await expect(card.getByTestId('bar-take-over')).toHaveCount(0);
+    await expect(card.getByTestId('bar-release')).toHaveText('Hand back');
     await expect(barman.page.getByTestId('bar-order-Table 21').getByTestId('bar-taken-by')).toHaveText('Vic Voids is preparing this.');
+
+    // Hand back: with the void right alone the ticket goes back to the queue, for the bar man to take again (the server's gate is either right, and only the holder).
+    await card.getByTestId('bar-release').click();
+    await expect(card.getByTestId('bar-not-taken')).toBeVisible();
+    await expect(barman.page.getByTestId('bar-order-Table 21').getByTestId('bar-take'), 'the bar man can take it again').toBeVisible();
     for (const c of [waiter, barman, looker]) await c.context.close();
   });
 });

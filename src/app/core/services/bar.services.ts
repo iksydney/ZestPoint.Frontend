@@ -208,13 +208,19 @@ export class BarStore {
    * a tool is never taken away on a guess. UX only: the server re-checks the permission and the plan on every call.
    *
    * A person who may open Bar Orders only through the right to approve voids (the seeded Supervisor, FND-335) is NOT a bar man here, on purpose: they are not counted in the bell, get no pop-up prompts and no sound,
-   * and this store does not read the queue for them. The server of batch B9 tells them nothing live (a void-only person is not in the bar's group of the hub; backend batch B10 changes that, FND-343, and the store can then listen for them), so a count or a prompt would be as old as the last read and
-   * could say nothing is waiting when a ticket is; and there is nothing for them to take. The Bar Orders screen reads their list itself when it opens and after what they do there, and says that it is not live.
+   * and this store does not read the queue for them, because there is nothing for them to take. Since backend batch B10 (FND-343) the server tells them every ticket's change live (the hub puts a void-right holder in the bar's groups),
+   * so the store LISTENS for them (`isLooker`, `listening`): when a ticket changes it reads its lists again and bumps `changes`, and the Bar Orders screen, which reads the looker's list itself, reads it again on that.
    */
   readonly isBarMan = computed(() => this.mayOpenBarOrders() && this.worksAtABarStation());
   /** The person may open Bar Orders: the right, the plan, and the screen not withheld. */
   private readonly mayOpenBarOrders = computed(() => this._enabled() && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL)
     && this.access.actionAllowed(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL) && this.access.screenAllowed('pos.bar') && this.auth.accessModeFor('core_pos') === 'full');
+  /**
+   * A "looker": the person may open Bar Orders through the right to approve voids and does not hold the bar right. The store listens for them so the screen can follow the bar (backend B10, FND-343), but they are never a bar man:
+   * `isBarMan`, `bellCount` and the prompts keep the bar right, so a looker is not counted and nothing rings for them. UX only: the server decides what they may read and do.
+   */
+  readonly isLooker = computed(() => this._enabled() && !this.auth.hasPermission(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL) && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_VOID_APPROVE)
+    && this.access.actionAllowed(SCREEN_PERMISSIONS.POS_VOID_APPROVE) && this.access.screenAllowed('pos.bar') && this.auth.accessModeFor('core_pos') !== 'locked');
   /** The person may open the Kitchen Display: the same right, the Kitchen display module not locked, and the screen not withheld. */
   private readonly mayOpenKitchenDisplay = computed(() => this._enabled() && this.auth.hasPermission(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL)
     && this.access.actionAllowed(SCREEN_PERMISSIONS.POS_BAR_ORDER_FULFIL) && this.access.screenAllowed('pos.kitchen') && this.auth.accessModeFor(FEATURES.KDS) !== 'locked'
@@ -224,10 +230,10 @@ export class BarStore {
   /** A locked workspace keeps only its subscription screens, so nothing of the bar is offered there. The floating button, the bell and the room left for them follow this. */
   readonly active = computed(() => !this.auth.locked() && (this.isBarMan() || this.isAttendant()));
   /**
-   * The live connection runs, and the lists and the change count are kept up to date, for a person who may open Bar Orders OR the Kitchen Display (or sends orders):
+   * The live connection runs, and the lists and the change count are kept up to date, for a person who may open Bar Orders OR the Kitchen Display (or sends orders, or looks at Bar Orders through the right to approve voids):
    * the Kitchen Display follows `changes` too, so it must not depend on Bar Orders being allowed (FND-178). `active` is only what is SHOWN (the button and the bell).
    */
-  readonly listening = computed(() => !this.auth.locked() && (this.mayOpenBarOrders() || this.mayOpenKitchenDisplay() || this.isAttendant()));
+  readonly listening = computed(() => !this.auth.locked() && (this.mayOpenBarOrders() || this.mayOpenKitchenDisplay() || this.isAttendant() || this.isLooker()));
 
   /** Waiting and being prepared at the branch, oldest first. */
   readonly queue = this._queue.asReadonly();
