@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { REGISTER_URL, PORTAL_LOGIN_URL, SITE } from '../site';
+import { INDUSTRY_LINKS, MANUAL_PDF_URL, REGISTER_URL, PORTAL_LOGIN_URL, SITE } from '../site';
 import { LogoComponent } from './logo.component';
 import { ThemeToggleComponent } from './theme-toggle.component';
 
@@ -16,11 +16,11 @@ interface FooterLink {
     imports: [RouterLink, LogoComponent, ThemeToggleComponent],
     template: `
     <footer class="border-t border-line-light bg-white dark:border-line-dark dark:bg-navy">
-      <div class="container-page grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div class="container-page grid gap-10 py-14 md:grid-cols-[1.4fr_repeat(4,1fr)]">
         <div class="space-y-4">
           <zp-logo />
           <p class="max-w-xs text-sm text-slate-700 dark:text-slate-400">
-            Modular enterprise POS for bars, hospitality and supermarkets, with offline-first resilience.
+            Cloud POS for restaurants, bars and retail stores: tills, stock control, purchasing and reports, with cash sales that keep working offline.
           </p>
           <div class="flex items-center gap-3 text-sm text-slate-700 dark:text-slate-400">
             <span>Theme</span>
@@ -67,8 +67,14 @@ export class PublicFooterComponent {
       links: [
         { href: '/features', label: 'Features' },
         { href: '/pricing', label: 'Pricing' },
+        { href: '/faq', label: 'FAQ' },
+        { href: MANUAL_PDF_URL, label: 'User manual (PDF)' },
         { href: REGISTER_URL, label: 'Register' }
       ]
+    },
+    {
+      title: 'Industries',
+      links: INDUSTRY_LINKS
     },
     {
       title: 'Company',
@@ -89,6 +95,6 @@ export class PublicFooterComponent {
   ];
 
   protected isExternal(href: string): boolean {
-    return /^(https?:|mailto:)/.test(href);
+    return /^(https?:|mailto:)/.test(href) || href.endsWith('.pdf');
   }
 }

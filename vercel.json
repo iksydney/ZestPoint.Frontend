@@ -1,0 +1,29 @@
+{
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/zestpoint/browser",
+  "rewrites": [
+    { "source": "/app", "destination": "/index.csr.html" },
+    { "source": "/app/:path*", "destination": "/index.csr.html" },
+    { "source": "/platform", "destination": "/index.csr.html" },
+    { "source": "/platform/:path*", "destination": "/index.csr.html" },
+    { "source": "/login", "destination": "/index.csr.html" },
+    { "source": "/accept-invite", "destination": "/index.csr.html" },
+    { "source": "/onboarding", "destination": "/index.csr.html" },
+    { "source": "/forbidden", "destination": "/index.csr.html" },
+    { "source": "/restricted", "destination": "/index.csr.html" },
+    { "source": "/upgrade", "destination": "/index.csr.html" },
+    { "source": "/status", "destination": "/index.csr.html" },
+    { "source": "/gift-card", "destination": "/index.csr.html" },
+    { "source": "/manual-print", "destination": "/index.csr.html" },
+    { "source": "/r/:token", "destination": "/index.csr.html" },
+    { "source": "/rs/:token", "destination": "/index.csr.html" },
+    { "source": "/t/:code", "destination": "/index.csr.html" },
+    { "source": "/po/:token", "destination": "/index.csr.html" }
+  ],
+  "headers": [
+    { "source": "/robots.txt", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] },
+    { "source": "/sitemap.xml", "headers": [{ "key": "Content-Type", "value": "application/xml; charset=utf-8" }] }
+  ]
+}

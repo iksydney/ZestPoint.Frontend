@@ -19,6 +19,9 @@ import { themeVariables } from '../theme/theme-tokens';
 export class ThemeService {
   private readonly document = inject(DOCUMENT);
   private appliedKeys: string[] = [];
+  /** The icon the page was delivered with (index.html): what a person who is not signed in sees. */
+  private readonly defaultFavicon = this.document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.getAttribute('href') ?? 'data:,';
+  private readonly defaultFaviconType = this.document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.getAttribute('type') ?? '';
 
   private readonly _branding = signal<BrandingDto | null>(null);
   readonly branding = this._branding.asReadonly();
@@ -29,7 +32,8 @@ export class ThemeService {
       const link = this.faviconLink();
       const b = this._branding();
       if (!b) {
-        link.href = 'data:,';
+        link.setAttribute('href', this.defaultFavicon);
+        if (this.defaultFavicon !== 'data:,') link.type = this.defaultFaviconType;
         return;
       }
       link.type = '';

@@ -18,8 +18,8 @@ interface Module {
     template: `
     <section class="container-page pb-8 pt-16 text-center sm:pt-24">
       <p class="eyebrow">Platform</p>
-      <h1 class="mx-auto mt-3 max-w-3xl text-4xl font-bold sm:text-5xl">Five modules. One platform for every shift, from the bar to the checkout lane.</h1>
-      <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-700 dark:text-slate-300">Adopt what you need today and switch on more as you grow.</p>
+      <h1 class="mx-auto mt-3 max-w-3xl text-4xl font-bold sm:text-5xl">POS features for every shift: tills, stock control, kitchen display, purchasing and reports</h1>
+      <p class="mx-auto mt-5 max-w-2xl text-lg text-slate-700 dark:text-slate-300">Five modules in one cloud POS platform for restaurants, bars and shops. Adopt what you need today and switch on more as you grow. See what each kind of business can do: <a routerLink="/industries/restaurant-pos" class="underline">restaurants</a>, <a routerLink="/industries/bar-pos" class="underline">bars</a>, <a routerLink="/industries/retail-pos" class="underline">retail</a> and <a routerLink="/industries/multi-branch-pos" class="underline">multi-branch businesses</a>.</p>
       <nav aria-label="Modules" class="mt-8 flex flex-wrap justify-center gap-2">
         @for (m of modules; track m.id) {
           <a
@@ -57,7 +57,7 @@ interface Module {
     </div>
 
     <section class="container-page pb-24 text-center">
-      <h2 class="text-3xl font-bold">Ready to see it on your bar?</h2>
+      <h2 class="text-3xl font-bold">Ready to see it in your restaurant, bar or shop?</h2>
       <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
         <a [routerLink]="onboardingUrl" class="zp-btn zp-btn-primary zp-btn-lg">Start Free Trial</a>
         <a routerLink="/contact" class="zp-btn zp-btn-secondary zp-btn-lg">Book a Live Demo</a>
@@ -72,37 +72,37 @@ export class FeaturesPageComponent {
     {
       id: '01',
       icon: Wine,
-      title: 'High-Speed Billing, Barcode Checkout & KDS Routing',
-      summary: 'A touch-first checkout tuned for the pace of a packed bar and a busy supermarket lane.',
-      points: ['One-tap rounds, modifiers and favourites', 'Split bills by seat; transfer tabs between VIP zones', 'Card pre-authorisation for open tabs', 'Orders routed to bar, kitchen and runner screens (KDS) by item category', 'Room posting for hotel bars', 'Barcode scanning, price look-ups, promotions and multi-lane checkout for supermarkets and retail']
+      title: 'Point of Sale: High-Speed Billing, Barcode Checkout and Kitchen Display Routing',
+      summary: 'A touch-first checkout for the pace of a packed bar, a restaurant service and a busy shop counter.',
+      points: ['Tabs and bills opened on tables, with options, notes and seat numbers on each item', 'Split a bill onto new bills, merge bills or move a bill to another table', 'Orders routed to the bar, the kitchen and other stations, each with its own ticket on Bar Orders or the Kitchen Display', 'Guests can order, call a waiter or ask for the bill from a QR code on the table (with a plan that includes table ordering)', 'Barcode scanning at the till; receipts printed or shared by WhatsApp, e-mail, SMS or a QR code', 'Gift cards, loyalty points and laybys; cash, card and transfer payments recorded', 'Shifts with cash counts, and a supervisor\'s review of big cash differences']
     },
     {
       id: '02',
       icon: Droplets,
-      title: 'Volumetric & SKU Inventory, Variance & Weigh-Scale Auditing',
-      summary: 'Know exactly where every millilitre went.',
-      points: ['Recipes deplete stock in milliliters per pour', 'Bluetooth scale weighing of partial bottles in under 3 seconds', 'Theoretical vs. actual variance reports per bar and shift', 'SKU-level stock with batches, expiry dates, reorder levels and supplier receiving for supermarkets', 'Weighed-item pricing for produce, deli and bakery from the scale', 'Audit trail for every count, adjustment and void', 'Permission-gated stock audits (e.g. INV_WEIGHED_AUDIT)']
+      title: 'Inventory, Recipes and Purchasing: Stock Control and Food Cost',
+      summary: 'Know what you hold, what each dish costs and where stock went.',
+      points: ['Recipes use up ingredients in millilitres, grams or each as dishes and drinks are sold', 'Stock cards with units, packages, stock groups, bins, shelf and barcode labels, and items added many at a time from a spreadsheet', 'Stock takes counted on the website or on the phone, even without a signal; adjustments with a reason, and a second person above the limit you set', 'Food Cost shows what each dish costs and the price that reaches your target; production batches, prep lists and expiry alerts for the kitchen', 'Purchase orders approved by a second person and shared with the supplier by a link, goods receiving with expiry dates, and supplier payments', 'Bottle audits by weight, typed in by hand or read from a Bluetooth scale that uses the standard weight service, with the difference from the book stock shown', 'An audit trail for every count, adjustment and void']
     },
     {
       id: '03',
       icon: Network,
-      title: 'Multi-Venue Management, Centralized Menus & Enterprise Accounting',
-      summary: 'Run one venue or fifty from a single workspace.',
-      points: ['Central menu and price management with per-venue overrides', 'Cross-venue sales, staff and shrinkage dashboards', 'Tenant-isolated data with company branding', 'Ledger exports for enterprise accounting', 'Store and venue modes: nightclub, hotel bar, lounge, sports bar, supermarket, convenience store']
+      title: 'Multi-Branch Management, Head Office and Reporting',
+      summary: 'Run one branch or many from a single company.',
+      points: ['Head Office shows your branches side by side', 'Prices and menus set for the company, a price list or one branch, now or from a date', 'Each person sees only the branches they work at, and a new branch is not shown to existing staff until you give it to them', 'Your own logo and colours through Branding, and every company sees only its own data', 'A ledger with a profit and loss report, a trial balance and a balance sheet (management accounts, not audited statements)', 'Tax rates by date and branch, with the tax on every bill and report shown rate by rate', 'A business type chosen at registration sets the starting words, modules and roles for a bar, restaurant, supermarket or other shop']
     },
     {
       id: '04',
       icon: Cloud,
-      title: 'Hybrid Offline Architecture & Local Node Synchronization',
-      summary: 'Sales never stop, even when the internet does.',
-      points: ['A local node at the venue keeps terminals trading through total outages', 'Operations queue locally and sync in order when connectivity returns', 'Client-generated IDs prevent duplicate orders on replay', 'Encrypted local storage and encrypted sync transport', 'Conflict handling with a full audit history']
+      title: 'Offline Selling and the Android Phone App',
+      summary: 'Cash sales do not stop when the internet does.',
+      points: ['The till and the phone app save cash sales on the device and send them in order when the connection returns', 'Every sale carries an ID made on the device, so a replayed sale is never counted twice', 'A stock take can be counted offline on the phone, and the phone\'s offline database is encrypted', 'Card and bank-transfer payments, loyalty points, gift cards, discounts, voids and refunds need a connection and say so', 'The Android phone app is for waiters, tills, stock counts and owners, with notifications for what needs a person', 'No iPhone app yet']
     },
     {
       id: '05',
       icon: KeyRound,
-      title: 'Identity, Screen-Level RBAC & Dynamic Subscription Feature Gates',
+      title: 'Staff Roles, PINs and Plan-Based Access',
       summary: 'The right access for every role, and the right features for every plan.',
-      points: ['Fast staff PIN sign-in', 'Permissions mapped to explicit screens and actions: voids, comps, discounts, audits', 'Enforced in the UI and independently on every API call', 'Plan-based feature gates that fall back to graceful read-only mode', 'Tenant checks on every token, so access never leaks across venues']
+      points: ['Fast sign-in with a staff code and PIN', 'Permissions mapped to explicit screens and actions: voids, discounts, refunds, stock adjustments and approvals', 'Enforced in the screens and independently on the server for every request', 'A supervisor types their own code and PIN to approve every void', 'Plan modules can be full, read-only or locked', 'Two people for the risky things: the person who starts it is often not the one who may finish it']
     }
   ];
 

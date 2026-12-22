@@ -18,6 +18,9 @@ node_modules/
 *.log
 npm-debug.log*
 
+# generated for the SEO end-to-end build (scripts/generate-env.mjs --out), never committed
+/src/environments/environment.seo.ts
+
 # local temp configs and editor/OS files
 playwright.verify.config.ts
 .vs/

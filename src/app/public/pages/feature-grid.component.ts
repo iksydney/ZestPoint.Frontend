@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { Building2, Droplets, KeyRound, LucideAngularModule, LucideIconData, Scale, WifiOff, Wine } from 'lucide-angular';
+import { Building2, Droplets, KeyRound, LucideAngularModule, LucideIconData, Truck, WifiOff, Wine } from 'lucide-angular';
 
 interface Pillar {
   icon: LucideIconData;
@@ -37,11 +37,11 @@ interface Pillar {
 })
 export class FeatureGridComponent {
   protected readonly pillars: readonly Pillar[] = [
-    { icon: Wine, title: 'High-Velocity Checkout & Dynamic Tabs', body: 'Split bar tabs by seat, pre-auth cards and transfer tabs across VIP zones, or run barcode-scan lanes for supermarket queues, without slowing the line.' },
-    { icon: Droplets, title: 'Volumetric & Unit-Level Inventory', body: 'Track liquid depletion in milliliters per pour in bars, and stock by SKU, batch and expiry date in stores, with variance surfaced instantly.' },
-    { icon: Scale, title: 'Smart Scale Weighing', body: 'Weigh partial spirit bottles via Bluetooth in under 3 seconds, and price loose produce and deli items straight from the scale at checkout.' },
-    { icon: KeyRound, title: 'Screen-Level RBAC & Staff PINs', body: 'Granular permissions for voids, comps, stock audits, and ledger visibility, enforced on every screen and API call.' },
-    { icon: Building2, title: 'Agnostic Venue Modes', body: 'Adapts seamlessly to nightclubs, hotel bars (room posting), lounges, sports bars, supermarkets and convenience stores.' },
-    { icon: WifiOff, title: 'Offline-First Local Node', body: 'Uninterrupted sales on every bar and checkout lane even during total network or internet failure, with automatic sync on recovery.' }
+    { icon: Wine, title: 'Fast Checkout, Tabs and Split Bills', body: 'Open tabs on tables, split a bill onto new bills, merge bills or move one to another table, and scan barcodes at the till, without slowing the line.' },
+    { icon: Droplets, title: 'Recipes and Stock Control', body: 'Recipes use up ingredients in millilitres, grams or each as you sell. Stock is kept by item with units, packages, bins and expiry dates, and every movement is written down.' },
+    { icon: Truck, title: 'Purchasing and Goods Receiving', body: 'Purchase orders that a second person approves, goods received against the order with their expiry dates, and supplier payments recorded.' },
+    { icon: KeyRound, title: 'Staff Roles, PINs and an Audit Trail', body: 'Roles list exactly which screens and actions each person may use, checked again on the server, and every void, discount and refund is written to an activity log.' },
+    { icon: Building2, title: 'Branches and Head Office', body: 'Run one branch or many. Head Office shows your branches side by side and sets prices from one place, and each person sees only the branches they work at.' },
+    { icon: WifiOff, title: 'Cash Sales That Survive an Outage', body: 'The till and the phone app keep taking cash when the connection drops and send the sales in order when it returns, so nothing is lost or counted twice.' }
   ];
 }

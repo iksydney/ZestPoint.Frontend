@@ -1,3 +1,5 @@
+import { INDUSTRIES } from './seo/industries.data';
+
 /** Central site constants. Values marked PLACEHOLDER must be replaced before launch. */
 export const SITE = {
   name: 'ZestPoint',
@@ -17,8 +19,15 @@ export const SITE = {
 export const NAV_LINKS = [
   { href: '/features', label: 'Features' },
   { href: '/pricing', label: 'Pricing' },
+  { href: '/faq', label: 'FAQ' },
   { href: '/contact', label: 'Contact' }
 ] as const;
+
+/** The industry pages, listed in the header's "Industries" menu, the footer and the home page (the words are in seo/industries.data.ts). */
+export const INDUSTRY_LINKS = INDUSTRIES.map((i) => ({ href: `/industries/${i.slug}`, label: i.menuLabel }));
+
+/** The manual as a PDF (public/manual): crawlable, and linked from the footer. */
+export const MANUAL_PDF_URL = '/manual/ZestPoint-Manual.pdf';
 
 export const PORTAL_LOGIN_URL = '/login';
 export const REGISTER_URL = '/register';

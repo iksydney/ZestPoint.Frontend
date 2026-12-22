@@ -1,5 +1,6 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, firstValueFrom, tap } from 'rxjs';
 import {
@@ -28,6 +29,7 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly scope = inject(SessionScope);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   private readonly _session = signal<AuthSessionDto | null>(null);
   private readonly _token = signal<string | null>(null);
@@ -130,7 +132,8 @@ export class AuthService {
 
   private async restore(): Promise<void> {
     try {
-      await this.refresh();
+      // While the public pages are prerendered at build time there is no browser, no cookie and nobody signed in: nothing is asked of the server.
+      if (this.browser) await this.refresh();
     } finally {
       this._restored.set(true);
     }

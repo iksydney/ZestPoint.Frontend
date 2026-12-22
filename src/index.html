@@ -2,10 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>ZestPoint</title>
+  <title>ZestPoint | Cloud POS for Restaurants, Bars and Retail</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Cloud point of sale software for restaurants, bars and shops: tills, kitchen display, stock control, purchasing, recipe costing and reports, on web and Android.">
+  <!--
+    This file is the SHELL: what the browser starts from, and what the host serves (as index.csr.html) for every address that is not a prerendered public page
+    (the signed-in application, the platform console, the sign-in screens and the links a customer or a supplier opens with a key). All of those are private,
+    so the shell says noindex. Every public page is prerendered at build time into its own HTML with its own title, description, canonical link, robots and
+    structured data (src/app/public/seo, app.routes.server.ts), and the SeoService sets the same tags again on every navigation in the browser.
+  -->
+  <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#0b1220">
+  <meta name="application-name" content="ZestPoint">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ZestPoint">
+  <meta property="og:locale" content="en">
+  <meta property="og:title" content="ZestPoint | Cloud POS for Restaurants, Bars and Retail">
+  <meta property="og:description" content="Cloud point of sale software for restaurants, bars and shops: tills, kitchen display, stock control, purchasing, recipe costing and reports, on web and Android.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ZestPoint | Cloud POS for Restaurants, Bars and Retail">
+  <meta name="twitter:description" content="Cloud point of sale software for restaurants, bars and shops: tills, kitchen display, stock control, purchasing, recipe costing and reports, on web and Android.">
   <link rel="manifest" href="manifest.webmanifest">
   <!-- iPhone and iPad ignore most of the manifest: these make "Add to Home Screen" open full-screen with this icon and name. -->
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,10 +34,25 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Syne:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <!-- ThemeService replaces this href at runtime with the tenant logo or a generated-initials icon -->
-  <link rel="icon" id="app-favicon" type="image/png" href="data:,">
+  <!-- The ZestPoint icon, for the browser tab and for search results. ThemeService replaces this href with the company's own logo or a generated-initials icon once someone is signed in, and puts it back when they sign out. -->
+  <link rel="icon" id="app-favicon" type="image/png" href="/icons/icon-192.png">
 </head>
 <body class="bg-canvas text-ink">
   <zp-root></zp-root>
+  <noscript>
+    <p><strong>ZestPoint: cloud POS for restaurants, bars and retail</strong></p>
+    <p>ZestPoint is cloud point of sale software for restaurants, bars, lounges, nightclubs and shops: tills and table service, kitchen and bar screens, stock control, purchasing, recipe costing, staff roles and reports, on the web and on Android. This site needs JavaScript to run the application.</p>
+    <ul>
+      <li><a href="/features">Features</a></li>
+      <li><a href="/industries/restaurant-pos">Restaurant POS</a></li>
+      <li><a href="/industries/bar-pos">Bar POS</a></li>
+      <li><a href="/industries/retail-pos">Retail and supermarket POS</a></li>
+      <li><a href="/industries/multi-branch-pos">Multi-branch POS</a></li>
+      <li><a href="/pricing">Pricing</a></li>
+      <li><a href="/faq">Frequently asked questions</a></li>
+      <li><a href="/contact">Contact and demo</a></li>
+      <li><a href="/register">Start a free trial</a></li>
+    </ul>
+  </noscript>
 </body>
 </html>

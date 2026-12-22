@@ -6,3 +6,9 @@
  */
 export const EMAIL_STACK_SPECS = /platform-email(-[a-z-]+)?\.spec\.ts$/;
 export const MANUAL_PROVIDER_SPECS = /(offline-recorded-payment|recorded-offline-shown)\.spec\.ts$/;
+
+/**
+ * The public site's search-engine specs (batch W15). They need no API and no database: the website is built (prerendered, `ng build --configuration seo-e2e`), then served from its build output
+ * by scripts/serve-dist.mjs with the rules of vercel.json (`playwright.seo.config.ts`, `scripts/seo-e2e-server.mjs`). They run on that stack only.
+ */
+export const SEO_STACK_SPECS = /public-seo-[a-z-]+\.spec\.ts$/;

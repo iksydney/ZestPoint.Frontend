@@ -96,9 +96,9 @@ export class PricingPreviewComponent {
   protected readonly discountPct = ANNUAL_DISCOUNT * 100;
 
   protected readonly plans: readonly Plan[] = [
-    { name: 'Express Bar', blurb: 'One bar, shop or store that needs a fast till and stock control.', monthly: 49, features: ['Core POS with tabs, split bills and receipts', 'Inventory with stock movements and purchasing', '1 branch, 5 staff, 2,000 orders a month', 'Offline selling'] },
-    { name: 'Cocktail Pro', blurb: 'Bars that pour to a recipe and want to see where stock goes.', monthly: 149, highlight: true, features: ['Everything in Express Bar', 'Recipes with volumetric depletion', 'Weigh-scale bottle audits and pour analytics', 'Kitchen display and financial reporting', '3 branches, 25 staff'] },
-    { name: 'Enterprise Lounge', blurb: 'Groups, hotels and supermarket chains across many branches.', monthly: 399, features: ['Everything in Cocktail Pro', 'Multi-branch transfers', 'Hotel room charging and advanced analytics', 'Enterprise API and integrations', 'Unlimited branches, staff and orders'] }
+    { name: 'Express Bar', blurb: 'One bar, shop or store that needs a fast till and stock control.', monthly: 49, features: ['Core POS with tabs, split bills and receipts', 'Inventory with stock movements and purchasing', '1 branch, 5 staff, 2,000 orders a month', 'Cash sales keep working offline'] },
+    { name: 'Cocktail Pro', blurb: 'Bars that pour to a recipe and want to see where stock goes.', monthly: 149, highlight: true, features: ['Everything in Express Bar', 'Recipes that use up stock in millilitres, grams or each', 'Bottle audits by weight (typed in, or read from a Bluetooth scale that uses the standard weight service) and pour variance', 'Kitchen display and financial reporting', '3 branches, 25 staff'] },
+    { name: 'Enterprise Lounge', blurb: 'Groups, hotels and supermarket chains across many branches.', monthly: 399, features: ['Everything in Cocktail Pro', 'Multi-branch transfers', 'Unlimited branches, staff and orders', 'Hotel room charging (coming soon)', 'Enterprise API and integrations (coming soon)'] }
   ];
 
   protected price(plan: Plan): number | null {

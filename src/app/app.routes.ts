@@ -9,6 +9,7 @@ import { screenRbacGuard } from './core/guards/screen-rbac.guard';
 import { subscriptionGateGuard } from './core/guards/subscription-gate.guard';
 import { FEATURES, RouteAccessData, SCREEN_PERMISSIONS, ScreenPermission } from './core/models/rbac.model';
 import { APP_NAV, permissionsOf } from './core/navigation/app-nav';
+import { SEO_PAGES } from './public/seo/seo-pages';
 
 /** /help and /help/:chapter as one route, so the Help screen is kept (with its search and job filter) when the chapter in the address changes. */
 const helpMatcher = (segments: UrlSegment[]): UrlMatchResult | null =>
@@ -44,6 +45,8 @@ const navRoutes: Routes = APP_NAV.filter((n) => n.load).map((n) => ({
  */
 export const routes: Routes = [
   // ---- Public marketing site (same app, same port) -------------------------
+  // Every public page carries its search-engine record (`data.seo`, from public/seo/seo-pages.ts) and takes its title from it. They are prerendered at build time
+  // (app.routes.server.ts). A route with no record is a private screen: the SeoService gives it `noindex, nofollow`.
   {
     path: '',
     loadComponent: () => import('./public/layout/public-layout.component').then((m) => m.PublicLayoutComponent),
@@ -51,33 +54,76 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'ZestPoint | Enterprise POS for Hospitality & Retail',
+        title: SEO_PAGES.home.title,
+        data: { seo: SEO_PAGES.home },
         loadComponent: () => import('./public/pages/home.page').then((m) => m.HomePageComponent)
       },
       {
         path: 'features',
-        title: 'Features | ZestPoint',
+        title: SEO_PAGES.features.title,
+        data: { seo: SEO_PAGES.features },
         loadComponent: () => import('./public/pages/features.page').then((m) => m.FeaturesPageComponent)
       },
       {
         path: 'pricing',
-        title: 'Pricing | ZestPoint',
+        title: SEO_PAGES.pricing.title,
+        data: { seo: SEO_PAGES.pricing },
         loadComponent: () => import('./public/pages/pricing.page').then((m) => m.PricingPageComponent)
       },
       {
         path: 'contact',
-        title: 'Contact & Demo Request | ZestPoint',
+        title: SEO_PAGES.contact.title,
+        data: { seo: SEO_PAGES.contact },
         loadComponent: () => import('./public/pages/contact.page').then((m) => m.ContactPageComponent)
       },
       {
+        path: 'faq',
+        title: SEO_PAGES.faq.title,
+        data: { seo: SEO_PAGES.faq },
+        loadComponent: () => import('./public/pages/faq.page').then((m) => m.FaqPageComponent)
+      },
+      {
+        path: 'industries/restaurant-pos',
+        title: SEO_PAGES.restaurantPos.title,
+        data: { seo: SEO_PAGES.restaurantPos, industry: 'restaurant-pos' },
+        loadComponent: () => import('./public/pages/industry.page').then((m) => m.IndustryPageComponent)
+      },
+      {
+        path: 'industries/bar-pos',
+        title: SEO_PAGES.barPos.title,
+        data: { seo: SEO_PAGES.barPos, industry: 'bar-pos' },
+        loadComponent: () => import('./public/pages/industry.page').then((m) => m.IndustryPageComponent)
+      },
+      {
+        path: 'industries/retail-pos',
+        title: SEO_PAGES.retailPos.title,
+        data: { seo: SEO_PAGES.retailPos, industry: 'retail-pos' },
+        loadComponent: () => import('./public/pages/industry.page').then((m) => m.IndustryPageComponent)
+      },
+      {
+        path: 'industries/multi-branch-pos',
+        title: SEO_PAGES.multiBranchPos.title,
+        data: { seo: SEO_PAGES.multiBranchPos, industry: 'multi-branch-pos' },
+        loadComponent: () => import('./public/pages/industry.page').then((m) => m.IndustryPageComponent)
+      },
+      {
         path: 'privacy',
-        title: 'Privacy Policy | ZestPoint',
+        title: SEO_PAGES.privacy.title,
+        data: { seo: SEO_PAGES.privacy },
         loadComponent: () => import('./public/legal/privacy.page').then((m) => m.PrivacyPageComponent)
       },
       {
         path: 'terms',
-        title: 'Terms of Service | ZestPoint',
+        title: SEO_PAGES.terms.title,
+        data: { seo: SEO_PAGES.terms },
         loadComponent: () => import('./public/legal/terms.page').then((m) => m.TermsPageComponent)
+      },
+      // The page the host serves, with the status 404, for an address that is nothing at all (the build copies it to 404.html). It says `noindex`.
+      {
+        path: 'not-found',
+        title: SEO_PAGES.notFound.title,
+        data: { seo: SEO_PAGES.notFound },
+        loadComponent: () => import('./public/pages/not-found.page').then((m) => m.NotFoundPageComponent)
       }
     ]
   },
@@ -85,7 +131,8 @@ export const routes: Routes = [
   // ---- Registration & sign-in ----------------------------------------------
   {
     path: 'register',
-    title: 'Register | ZestPoint',
+    title: SEO_PAGES.register.title,
+    data: { seo: SEO_PAGES.register },
     canActivate: [guestGuard],
     loadComponent: () => import('./features/registration/register.component').then((m) => m.RegisterComponent)
   },
@@ -254,5 +301,13 @@ export const routes: Routes = [
   { path: 'po/:token', title: 'Purchase order', loadComponent: () => import('./features/purchasing/public-purchase-order.page').then((m) => m.PublicPurchaseOrderPageComponent) },
   // The whole manual laid out for A4. The PDF in public/manual is printed from this page (scripts/build-manual-pdf.mjs), so it is made from the same words the Help screen shows.
   { path: 'manual-print', title: 'The ZestPoint manual', loadComponent: () => import('./features/help/manual-print.component').then((m) => m.ManualPrintComponent) },
-  { path: '**', redirectTo: '' }
+  // An address that is nothing at all. The host answers it with 404.html (the prerendered not-found page, status 404, vercel.json) and the application then boots at that address:
+  // this route draws the same page, so the visitor keeps the page the host sent (and is not moved to the home page, which would tell a search engine the address is a page).
+  {
+    path: '**',
+    title: SEO_PAGES.notFound.title,
+    data: { seo: SEO_PAGES.notFound },
+    loadComponent: () => import('./public/layout/public-layout.component').then((m) => m.PublicLayoutComponent),
+    children: [{ path: '', loadComponent: () => import('./public/pages/not-found.page').then((m) => m.NotFoundPageComponent) }]
+  }
 ];

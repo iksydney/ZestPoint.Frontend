@@ -22,7 +22,7 @@ interface Row {
           <p class="eyebrow">Compare</p>
           <h2 id="compare-heading" class="mt-3 text-3xl font-bold sm:text-4xl">ZestPoint vs. legacy and retail POS</h2>
           <p class="mt-3 text-slate-700 dark:text-slate-300">
-            Legacy restaurant-management (RMAN) suites and traditional retail POS each cover only half the picture. Neither combines pour-level control, bar speed and supermarket-scale inventory.
+            Legacy restaurant-management (RMAN) suites and traditional retail POS each cover only half the picture. Neither combines recipe-level stock control, bar speed and shop inventory in one system.
           </p>
         </div>
 
@@ -65,15 +65,13 @@ export class ComparisonTableComponent {
   protected readonly label: Record<Support, string> = { yes: 'Supported', partial: 'Partial', no: 'Not supported' };
 
   protected readonly rows: readonly Row[] = [
-    { feature: 'Offline-first local node with auto-sync', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
-    { feature: 'Volumetric pour tracking (ml per cocktail)', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
-    { feature: 'Bluetooth bottle weighing & stocktake', zestpoint: 'yes', legacy: 'no', retail: 'no' },
+    { feature: 'Cash sales that keep working offline', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
+    { feature: 'Recipes that use up stock in ml, grams or each', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
     { feature: 'Screen-level RBAC with staff PINs', zestpoint: 'yes', legacy: 'partial', retail: 'partial' },
-    { feature: 'Tab transfer across VIP zones & split by seat', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
-    { feature: 'Barcode scanning, promotions & SKU-level inventory', zestpoint: 'yes', legacy: 'partial', retail: 'yes' },
-    { feature: 'Weighed items priced from a connected scale', zestpoint: 'yes', legacy: 'no', retail: 'partial' },
-    { feature: 'Hotel room posting & venue modes', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
-    { feature: 'Multi-tenant, multi-venue and multi-store management', zestpoint: 'yes', legacy: 'partial', retail: 'partial' },
+    { feature: 'Split bills, merge bills and move a bill to another table', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
+    { feature: 'Barcode scanning & SKU-level inventory', zestpoint: 'yes', legacy: 'partial', retail: 'yes' },
+    { feature: 'Business types with their own starting setup', zestpoint: 'yes', legacy: 'partial', retail: 'no' },
+    { feature: 'Multi-branch management with head office reporting', zestpoint: 'yes', legacy: 'partial', retail: 'partial' },
     { feature: 'Subscription feature gates (read-only fallback)', zestpoint: 'yes', legacy: 'no', retail: 'no' }
   ];
 

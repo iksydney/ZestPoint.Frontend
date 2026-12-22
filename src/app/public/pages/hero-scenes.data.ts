@@ -64,15 +64,15 @@ const SCENE_DEFS: Readonly<Record<Mode, SceneDef>> = {
     items: [
       { name: 'Whole Milk 1L', sub: 'Barcode scanned', price: { NGN: 2_800_00, GHS: 24_00, USD: 2_40, GBP: 1_55, EUR: 1_25, KES: 130_00, ZAR: 22_00 } },
       { name: 'Basmati Rice 5kg', sub: 'Barcode scanned', price: { NGN: 12_500_00, GHS: 145_00, USD: 9_80, GBP: 7_50, EUR: 8_90, KES: 1_200_00, ZAR: 120_00 } },
-      { name: 'Bananas', sub: '1.24 kg from scale', price: { NGN: 1_850_00, GHS: 18_60, USD: 1_86, GBP: 1_20, EUR: 2_20, KES: 124_00, ZAR: 31_00 } },
-      { name: 'Sourdough Loaf', sub: 'Promo: 2 for 1', price: { NGN: 3_500_00, GHS: 32_00, USD: 3_50, GBP: 3_00, EUR: 3_40, KES: 280_00, ZAR: 40_00 } }
+      { name: 'Bananas', sub: 'Per bunch', price: { NGN: 1_850_00, GHS: 18_60, USD: 1_86, GBP: 1_20, EUR: 2_20, KES: 124_00, ZAR: 31_00 } },
+      { name: 'Sourdough Loaf', sub: 'Barcode scanned', price: { NGN: 3_500_00, GHS: 32_00, USD: 3_50, GBP: 3_00, EUR: 3_40, KES: 280_00, ZAR: 40_00 } }
     ],
     seats: 'Cashier · Ada',
     lines: [
       { item: 0, qty: 2 },
-      { item: 2, qty: 1, label: 'Bananas 1.24 kg' }
+      { item: 2, qty: 1 }
     ],
-    saving: { label: 'Promo saving', amount: { NGN: 1_750_00, GHS: 16_00, USD: 1_75, GBP: 1_50, EUR: 1_70, KES: 140_00, ZAR: 20_00 } },
+    saving: { label: 'Discount', amount: { NGN: 1_750_00, GHS: 16_00, USD: 1_75, GBP: 1_50, EUR: 1_70, KES: 140_00, ZAR: 20_00 } },
     action: 'Pay',
     alt: 'Illustration of the ZestPoint supermarket checkout screen'
   }

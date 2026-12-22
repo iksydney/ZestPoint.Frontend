@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CircleCheck, Clock, LoaderCircle, LucideAngularModule, Mail, MapPin, Phone } from 'lucide-angular';
 import { PublicIntakeService } from '../public-intake.service';
+import { FAQ_ENTRIES, FaqEntry } from '../seo/faq.data';
 import { SITE } from '../site';
 import { ContactForm, FieldErrors, STAFF_COUNTS, VENUE_TYPES, validateContact } from '../validation';
 import { AccordionComponent, AccordionItem } from './accordion.component';
@@ -122,6 +123,7 @@ const EMPTY: ContactForm = { name: '', businessName: '', venueType: '', staffCou
     <section class="container-page pb-24" aria-labelledby="faq-heading">
       <h2 id="faq-heading" class="mb-6 text-center text-3xl font-bold">Frequently asked questions</h2>
       <div class="mx-auto max-w-3xl"><zp-accordion [items]="faq" /></div>
+      <p class="mt-6 text-center text-sm"><a routerLink="/faq" class="text-brand underline dark:text-glow-400">Read all the frequently asked questions</a></p>
     </section>
   `
 })
@@ -145,17 +147,11 @@ export class ContactPageComponent {
   protected readonly status = signal<'idle' | 'loading' | 'success' | 'error'>('idle');
   protected readonly serverError = signal('');
 
-  protected readonly faq: readonly AccordionItem[] = [
-    { question: 'Does ZestPoint work when the internet goes down?', answer: 'Yes. A local node at your venue keeps every terminal selling through a total internet or network failure. Orders are queued securely and synchronised in order as soon as connectivity returns, with no duplicates.' },
-    { question: 'Which Bluetooth scales are supported?', answer: 'ZestPoint supports Bluetooth Low Energy bottle-weighing scales for bars and weighing scales for loose produce, deli and bakery items in stores. Share your scale model during the demo and we will confirm compatibility and calibration steps.' },
-    { question: 'How is our data secured?', answer: 'Each venue group is an isolated tenant. Data is encrypted in transit (TLS) and at rest, offline queues are encrypted on the device, and every action is enforced by screen-level permissions and logged in an audit trail.' },
-    { question: 'Can we migrate from our legacy POS?', answer: 'Yes. We import menus, categories, prices, staff and stock lists from CSV or your current system, and can run both in parallel during a pilot night before you switch over.' },
-    { question: 'How does staff access control work?', answer: 'Staff sign in with a PIN. Owners assign permissions per screen and action, such as voids, comps, discounts and stock audits. The rules are enforced in the app and again on the server.' },
-    { question: 'What happens if our subscription lapses?', answer: 'Features outside your plan become read-only rather than disappearing, so staff can still view data. Our Terms of Service describe the grace period before any lockout.' },
-    { question: 'Does it support hotel bars and room posting?', answer: 'Yes. Venue modes let a hotel bar post charges to guest rooms, while nightclubs, lounges and sports bars each get workflows tuned to how they trade.' },
-    { question: 'Can supermarkets and retail stores use ZestPoint?', answer: 'Yes. Store mode adds barcode scanning, price look-ups, promotions, multi-lane checkout, weighed items, and SKU-level stock with batches, expiry dates and reorder levels. Chains manage prices and staff centrally across every store.' },
-    { question: 'How quickly can we go live?', answer: 'Most single venues are trading within days: import your menu, set up staff PINs and permissions, pair your hardware, and run a trial shift alongside your current system.' }
-  ];
+  /** The questions people ask before a demo: the same answers as the FAQ page (seo/faq.data.ts), so no page says a different thing. */
+  protected readonly faq: readonly AccordionItem[] = ['offline', 'card-payments', 'staff-permissions', 'import-items', 'multi-branch', 'free-trial', 'android-app', 'pricing']
+    .map((id) => FAQ_ENTRIES.find((e) => e.id === id))
+    .filter((e): e is FaqEntry => !!e)
+    .map((e) => ({ question: e.question, answer: e.answer }));
 
   protected set<K extends keyof ContactForm>(key: K, value: ContactForm[K]): void {
     this.form.update((f) => ({ ...f, [key]: value }));

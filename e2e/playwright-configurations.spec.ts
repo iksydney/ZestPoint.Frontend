@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import defaultConfig from '../playwright.config';
 import emailConfig from '../playwright.email.config';
 import manualProviderConfig from '../playwright.manual-provider.config';
+import seoConfig from '../playwright.seo.config';
 
 /**
  * One command covers every spec (FND-314). Some specs need a server set up in a way the others cannot share, so there is more than one Playwright configuration; `npm run e2e:all`
@@ -18,7 +19,8 @@ interface Cfg { testMatch?: Matcher; testIgnore?: Matcher }
 const CONFIGS: Record<string, Cfg> = {
   'playwright.config.ts': defaultConfig as Cfg,
   'playwright.email.config.ts': emailConfig as Cfg,
-  'playwright.manual-provider.config.ts': manualProviderConfig as Cfg
+  'playwright.manual-provider.config.ts': manualProviderConfig as Cfg,
+  'playwright.seo.config.ts': seoConfig as Cfg
 };
 
 const matches = (m: Matcher, file: string): boolean => {
@@ -47,6 +49,9 @@ test.describe('Every spec belongs to exactly one Playwright configuration (FND-3
     expect(runnersOf('e2e/platform-email.spec.ts')).toEqual(['playwright.email.config.ts']);
     expect(runnersOf('e2e/platform-email-kinds.spec.ts')).toEqual(['playwright.email.config.ts']);
     expect(runnersOf('e2e/offline-recorded-payment.spec.ts')).toEqual(['playwright.manual-provider.config.ts']);
+    expect(runnersOf('e2e/public-seo-build.spec.ts')).toEqual(['playwright.seo.config.ts']);
+    expect(runnersOf('e2e/public-seo-browser.spec.ts')).toEqual(['playwright.seo.config.ts']);
+    expect(runnersOf('e2e/public-seo-sources.spec.ts')).toEqual(['playwright.seo.config.ts']);
     expect(runnersOf('e2e/till-rows.spec.ts')).toEqual(['playwright.config.ts']);
   });
 });

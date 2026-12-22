@@ -18,20 +18,21 @@ import { Mode, sceneFor } from './hero-scenes.data';
       <div class="container-page relative grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-[1.05fr_1fr]">
         <div class="animate-fade-up">
           <span class="zp-badge mb-6">
-            <lucide-icon [img]="Wifi" [size]="14" aria-hidden="true" /> Offline-first, from the bar floor to the checkout lane
+            <lucide-icon [img]="Wifi" [size]="14" aria-hidden="true" /> Cash sales keep working through internet outages
           </span>
           <h1 class="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
-            The Modular Enterprise POS Built for <span class="gradient-text">High-Velocity Hospitality &amp; Retail</span>
+            Cloud POS software for <span class="gradient-text">restaurants, bars and retail</span>
           </h1>
           <p class="mt-6 max-w-xl text-lg text-slate-700 dark:text-slate-300">
-            High-speed checkout for bars, clubs, hotels and supermarkets. Barcode scanning, volumetric pour tracking, Bluetooth and
-            weighed-item scales, SKU-level stock, screen-level RBAC, and offline-first local node resiliency.
+            One point of sale system for the till, the table, the kitchen and bar screens, the store and the books. Barcode checkout, recipes that
+            use up stock, purchase orders and goods receiving, stock takes, staff roles with a supervisor's PIN for every void, and reports for
+            every branch, in a browser and on Android.
           </p>
           <div class="mt-8 flex flex-col gap-3 sm:flex-row">
             <a [routerLink]="onboardingUrl" class="zp-btn zp-btn-primary zp-btn-lg">Start Free Trial</a>
             <a routerLink="/contact" class="zp-btn zp-btn-secondary zp-btn-lg">Book a Live Demo</a>
           </div>
-          <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">No card required. Works through internet outages.</p>
+          <p class="mt-4 text-sm text-slate-600 dark:text-slate-400">No card required to register. Cash sales keep working through internet outages.</p>
           <ul class="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Who ZestPoint is for">
             @for (t of audiences; track t) {
               <li class="rounded-full border border-line-light bg-white px-3 py-1 font-medium text-navy-900 dark:border-line-dark dark:bg-navy-900 dark:text-slate-200">{{ t }}</li>
@@ -48,7 +49,7 @@ import { Mode, sceneFor } from './hero-scenes.data';
           <div role="img" [attr.aria-label]="scene().alt" class="relative overflow-hidden rounded-2xl border shadow-glow" [class]="t().frame">
             <div class="flex items-center justify-between px-4 py-3 text-sm font-semibold" [class]="t().bar">
               <span>{{ scene().header }}</span>
-              <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-500">Local node online</span>
+              <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-500">Online</span>
             </div>
             <div class="grid gap-3 p-4 sm:grid-cols-[1.3fr_1fr]">
               <div class="grid grid-cols-2 gap-3">

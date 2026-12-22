@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -96,6 +97,9 @@ interface Draft {
     selector: 'zp-register',
     imports: [FormsModule, RouterLink, SearchSelectComponent, BrandMarkComponent, ThemeToggleComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    // The page is prerendered for search engines, but a returning visitor's saved progress (and the browser's own time zone) is only known in the browser,
+    // so the browser draws this page afresh instead of re-using the prerendered markup.
+    host: { ngSkipHydration: 'true' },
     template: `
     <main class="mx-auto min-h-screen max-w-5xl px-4 py-8 text-ink">
       <header class="mb-6 flex items-center justify-between">
@@ -354,6 +358,7 @@ export class RegisterComponent {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly publicTheme = inject(PublicThemeService);
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   protected readonly steps = STEPS;
   protected readonly countryOptions: SelectOption[] = COUNTRIES.map((c) => ({ value: c.code, label: c.name }));
@@ -478,7 +483,8 @@ export class RegisterComponent {
     this.publicTheme.attach(true);
     this.destroyRef.onDestroy(() => this.publicTheme.detach());
 
-    this.loadTypes();
+    // The prerender at build time has no server to ask (and must not show an error): only the browser loads the business types.
+    if (this.isBrowser) this.loadTypes();
 
     // Save progress locally (never the password) so a refresh or a later visit resumes here.
     toObservable(this.d).pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef)).subscribe((draft) => this.persistDraft(draft));
