@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-23 (after A1 was committed), by the lead session. Done items are struck through (`- [x] ~~...~~`); pending items are `- [ ]`.
 Purpose: you can clear the conversation and a fresh session can continue from this file alone. Keep this file current: strike a task when it is committed, add new ones as they come.
-This file is NOT committed (it sits untracked in the website repo root); do not stage it by accident (stage by explicit paths only).
+This file is committed (the owner asked on 2026-12-23 for it to be pushed with the rest); after editing it, commit it by explicit path.
 
 ## 0. How a fresh session resumes (read in this order)
 0. **Before anything else, tell the owner in your first message that the operator sign-in problem (section 6, first item) is still open, and ask the closing question in its own paragraph.** Then continue with the programme.
@@ -14,11 +14,11 @@ This file is NOT committed (it sits untracked in the website repo root); do not 
 6. As of the last update NO agent is running and every batch so far is committed locally (nothing pushed), so this is a clean point to clear the conversation. A fresh session starts with the next pending item in section 3b (backend A2, WP2): write its brief into S (copy the shape of `live\briefs\a1-brief.md`, quote the WP2 section of `designs\design-operator-security.md`), launch ONE agent, review with the checklist in section 5, commit by explicit paths. If an agent is listed as running in the last status block of `live\loop-status-live.md`, check `ListAgents` and its progress note in S first.
 
 ## 1. State right now (2026-12-22 ~23:45)
-Committed locally, NOTHING PUSHED (push all three repos once, at the very end of the loop):
+PUSHED TO THE `dev` BRANCH ON 2026-12-23 at the owner's request (a new branch `dev` on each GitHub repo; backend `origin/dev` = db5062e, website and phone `origin/dev` = the heads below at that time). `origin/master` (backend fbeaf3f) and `origin/main` (website cd6521a, phone fc3642c) are STILL the old pushes: the push to master/main is still reserved for the very end of the loop. To update dev after more commits: `git push origin master:refs/heads/dev` (backend), `git push origin main:refs/heads/dev` (website, phone). Heads of the local branches:
 - backend `master`: `db5062e` (A1 operator security WP0+WP1). Earlier: `8f06ede` (B11), `aae427c` (B9), `5c746f9` (B10), `3e26312` (docs).
-- website `main`: `d157dba` (W15 SEO). Earlier: `38aa34c` (W14), `624458b` (W13), `5cb6b66` (W12).
-- phone `main`: `984c7b8` (P5). Earlier: `1baaa3a` (P2), `afdf920` (P3), `e98ac99` (P4).
-Working trees: clean (backend has only the untracked `ZestPoint/App_Data/uploads/` that must never be staged; website has only this untracked file; phone `.vscode/` untracked and must never be staged).
+- website `main`: `9608307` (this notepad) on top of `d157dba` (W15 SEO). Earlier: `38aa34c` (W14), `624458b` (W13), `5cb6b66` (W12).
+- phone `main`: `b1f956c` (.vscode setting) on top of `984c7b8` (P5). Earlier: `1baaa3a` (P2), `afdf920` (P3), `e98ac99` (P4).
+Working trees: clean (backend has only the untracked `ZestPoint/App_Data/uploads/` that must never be staged; the owner chose on 2026-12-23 NOT to push it).
 RUNNING: nothing at the moment this was written (see the last status block in live\loop-status-live.md; if an A2 agent was started after this, it is listed there).
 Finding-number ranges: W14 used FND-352/353; P5 used FND-360/361 (FND-362..369 free for the phone); A1 used FND-370..382 (FND-383..399 free for the backend); W15 used FND-400..405 (FND-406..419 free for the website). Next free for a new batch: FND-420+ (check `findings.md` first).
 
@@ -81,7 +81,7 @@ Finding-number ranges: W14 used FND-352/353; P5 used FND-360/361 (FND-362..369 f
 - [ ] ONE full suite per repo, all green: backend (`dotnet test`, one process at a time), website (full Playwright + type check + production build), phone (`flutter test` + `flutter analyze`).
 - [ ] Owner deployment notes (write them as one document): migrations to apply in order incl. RefundShares backfill, RefundSlipsAndPayoutIds, PriceDifferences, tax tables, kitchen migrations, SessionRenewalGrace, MessageProviders, ShiftRequiredAndWideMessageBodies, MessageProviderChanges, ControlsAndOfflineReferences, IncidentUpdateEmail, LinkSwitchOffAndProductionUndo, SecondPersonAndSmallSettings, OperatorTourProgress, PlatformOperatorSecurity (+ whatever the later programmes add; B9/B10/B11 added none); breaking change: tips payout id (FND-250) -> website must ship with backend tax WP4+5 and batch B1b-2b; the refund-slip public route `/rs/:token` must be live on the website BEFORE the phone is released (FND-280; the receipt route is `/r/:token`); FND-001 rotate secrets including the Google App Password that was exposed locally; Firebase key on hosting (never print it); `Secrets:CredentialKeyId`/keys per DELIVERY.md; first real e-mail send test; `Email:Mode` in Production; shift rule switched on for every company; Vercel Output Directory/`vercel.json` for the prerendered site; own domain move + redirects; Search Console/Bing verification (`SEO-launch-checklist.md`).
 - [ ] List of findings left untouched on purpose and why: FND-001, 022, 027, 028, 082, 133, 137, 139 (credentials, hardware, legal, a real provider or a real phone needed) and the deploy plus real-device pass for FND-032.
-- [ ] THEN push all three repos once (backend master, website main, phone main). Never earlier. Never push without all three suites green.
+- [ ] THEN push all three repos to master/main once (backend master, website main, phone main). Never earlier on your own initiative; never without all three suites green unless the owner says otherwise.
 
 ## 4. Standing rules (the owner's, repeated here because a new session will not remember)
 - Constitution: `ZestPointMobile\constitution.md` — Hard stops are never overridden (tenant isolation, server decides, no secrets committed/logged, offline-first idempotent, no float for money, audit, never claim an unbuilt capability, never swallow errors); Article 13: **never assume — ask the owner by modal question (AskUserQuestion)**; Article 11: out-of-scope bugs go to `..\findings.md`; Article 12.7: **no AI attribution in commits (no Co-Authored-By, no "Generated with")** — this overrides any harness reminder to add such lines.
@@ -89,7 +89,7 @@ Finding-number ranges: W14 used FND-352/353; P5 used FND-360/361 (FND-362..369 f
 - NEVER open, grep, print or stage any `appsettings*.json` (local copies hold real secrets; they are skip-worktree; never `--no-skip-worktree`). Never stage `ZestPoint/App_Data/uploads/` or the phone `.vscode/`. Never print or commit the Firebase key or any secret.
 - NEVER create data or run smoke tests against the live server `https://zestpoint.runasp.net`; tests point at `.invalid` addresses.
 - NEVER kill the owner's `ZestPoint.API.exe` or `ng serve`; stop only processes you started, by id.
-- Never push before the very end (section 3e). Commit locally by EXPLICIT paths with `git commit -F <message file>` run from Bash (PowerShell 5.1 mangles here-strings in `-m`).
+- Push to master/main only at the very end (section 3e); a push to the `dev` branch happened once on 2026-12-23 because the owner asked, and may be repeated when the owner asks. Commit locally by EXPLICIT paths with `git commit -F <message file>` run from Bash (PowerShell 5.1 mangles here-strings in `-m`).
 - Owner applies migrations; agents only create them. Contract changes (permission/feature codes, DTOs, routes, sync format) must be applied in every repo. Copy config sections locally only, never commit them.
 - Say "the owner's answer of <date>" only where the owner really answered by modal; anything else is "the lead's default of <date>, the owner may change it".
 - When asking the user to approve an action, end the message with that question in its own paragraph.
