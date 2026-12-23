@@ -8,9 +8,9 @@ export const SITE = {
   supportEmail: 'support@zestnovaforge.com',
   infoEmail: 'info@zestpoint.io',
   privacyEmail: 'privacy@zestnovaforge.com', // PLACEHOLDER: confirm the mailbox exists
-  phone: '+234 000 000 0000', // PLACEHOLDER
+  phone: '+234 803 330 90486', // PLACEHOLDER
   address: {
-    lines: ['ZestNovaForge Limited', '[Registered office street address]', '[City], [State], Nigeria'], // PLACEHOLDER
+    lines: ['ZestNovaForge Limited', '13 Harrison Ojemen', 'Off Abosede Aro Avenue, Ipaja, Lagos State, Nigeria'], // PLACEHOLDER
     hours: 'Mon-Fri, 08:00-18:00 WAT'
   },
   lastUpdated: '1 January 2026' // legal pages: update on every revision

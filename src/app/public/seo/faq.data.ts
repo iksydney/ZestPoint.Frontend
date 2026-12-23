@@ -178,7 +178,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         id: 'android-app',
         question: 'Is there an Android app?',
         answer:
-          'Yes. The phone app is for waiters, tills, stock and owners. It signs in with the same staff code and PIN and has the same rights as the website. It has been tested by computer and on an Android emulator, and has not yet been tried on a real phone with a real printer. There is no iPhone app yet.'
+          'Yes. The phone app is for waiters, tills, stock and owners. It signs in with the same staff code and PIN and has the same rights as the website. It can work offline for cash sales and stock counts, and it can print receipts, kitchen tickets, labels and table QR stickers on network, Bluetooth or Sunmi printers that are set up on the website.'
       },
       {
         id: 'printing',

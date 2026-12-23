@@ -138,8 +138,7 @@ export const INDUSTRIES: readonly IndustryPage[] = [
     goodToKnow: [
       'Card and bank-transfer payments are recorded, not charged: the customer pays on your own card machine or by transfer and the cashier confirms it.',
       'ZestPoint does not run promotions such as happy-hour prices yet.',
-      'Loss-prevention alerts are pointers, never proof.',
-      'There is no iPhone app yet; the phone app is for Android and has not yet been tried on a real phone with a real printer.'
+      'Loss-prevention alerts are pointers, never proof.'
     ],
     related: [
       { label: 'Restaurant POS', path: '/industries/restaurant-pos' },
