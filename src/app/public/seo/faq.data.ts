@@ -196,7 +196,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         id: 'not-built',
         question: 'What does ZestPoint not do yet?',
         answer:
-          'ZestPoint does not yet run promotions, show price look-up screens, offer multi-lane checkout, read a weighing scale at the till, run an online store, charge cards itself or provide hotel room charging. The manual lists every limit in a chapter called What ZestPoint does not do yet.'
+          'ZestPoint does not yet run promotions, offer multi-lane checkout, read a weighing scale at the till, run an online store, charge cards itself or provide hotel room charging. The manual lists every limit in a chapter called What ZestPoint does not do yet.'
       }
     ]
   }

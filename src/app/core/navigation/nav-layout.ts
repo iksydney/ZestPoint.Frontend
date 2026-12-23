@@ -31,7 +31,7 @@ export interface NavArea {
 export const NAV_HOME = 'dashboard';
 
 export const NAV_AREAS: readonly NavArea[] = [
-  { key: 'sell', label: 'Sell', icon: 'cart', blurb: 'Take orders and payments, and open and close the day.', screens: ['pos', 'pos.day', 'pos.sales', 'pos.bar', 'pos.kitchen', 'pos.tips'] },
+  { key: 'sell', label: 'Sell', icon: 'cart', blurb: 'Take orders and payments, and open and close the day.', screens: ['pos', 'pos.day', 'pos.sales', 'pos.pricelookup', 'pos.bar', 'pos.kitchen', 'pos.tips'] },
   { key: 'customers', label: 'Customers', icon: 'users', blurb: 'The people you sell to: their points, their laybys and what they are waiting for.', screens: ['customers', 'pos.laybys', 'pos.backorders'] },
   {
     key: 'stock', label: 'Stock', icon: 'box', blurb: 'What you hold and sell: items, groups, counts and where things are.',
@@ -98,6 +98,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'pos': 'The till: asks you to start your shift when you open it, then open a bill, add items, take payment and print the receipt. A discount above the company\'s limit needs a supervisor. A customer\'s lost gift card is found and replaced here with a manager\'s approval.',
   'pos.day': 'Start your shift with a float, record cash in and out (a cash out above the company\'s limit needs a supervisor), and count the drawer when you finish. The till asks you to start one when you open it.',
   'pos.sales': 'Your own sales: the bills you served or took payment on, with their receipts to show or send and, for whoever takes payments, a refund of a payment and the slip of each refund. A bill refunded in full stays here, marked Refunded; a bill that sold a gift card goes back whole and the card is cancelled with it.',
+  'pos.pricelookup': 'A price check for the shelf or the counter: scan a barcode or type a name and the item\'s price, any special, its pack sizes and whether it is in stock come up. A device given only this opens on it with no menu, and its customer view never shows a quantity; the staff view also shows the quantity on hand, the bins and the other branches.',
   'pos.bar': 'The tickets of the stations shown on Bar Orders, usually the bar, for the bar to take, make and hand over. Someone who may approve voids but does not work the bar can look at the tickets, which update by themselves, take over one another person has taken and hand back one they hold; taking, making and sending a ticket is for people who work the bar.',
   'pos.kitchen': 'The tickets of the stations shown on the Kitchen Display, on a wall screen: tick items off, bump them when ready, call one back if it was a mistake.',
   'pos.report.prep': 'How long tickets wait for someone to start them, how long they take to make, and how long the guest waits.',

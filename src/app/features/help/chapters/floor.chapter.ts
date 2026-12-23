@@ -108,6 +108,12 @@ export const CASHIER: Chapter = {
       ),
       notYet('Points and gift cards need a connection to the server. They cannot be used while you are offline.')
     ]),
+    section('cashier-lookup', 'Looking up a price', [
+      p('A customer asks what something costs. If your role holds the **Price look-up** right (the owner gives it on **Staff**, **Roles & permissions**), open **Sell**, **Price Look-up** and scan the item\'s barcode, or type its name in the box at the bottom and press **Search**. You do not need to click anywhere first: a scanner that types like a keyboard is read wherever the cursor is. ZestPoint shows the price in large print, a special price with the price it was and the day it ends, what tax is in the price, the item\'s picture when its stock card has one, and whether it is in stock. A pack\'s barcode shows the pack\'s price first, and the price of one on its own under it.'),
+      p('If your role holds the **Price look-up** staff right too, a panel **For staff only** under the price shows how many are on hand here, the bins and what other branches hold, and a **Staff view** label appears at the top. Press **Scan another item** to clear the screen, or just scan the next one.'),
+      p('When ZestPoint cannot find the item it says **We could not find that item.** Try the name instead. A barcode that two items share asks you to search by name.'),
+      tip('Price Look-up needs a connection. With none, it says so and tries again by itself every few seconds.')
+    ]),
     section('cashier-refund-void', 'Refunds and voids', [
       p('You cannot refund or void on your own. That is the rule, to protect you as much as the business.'),
       list(

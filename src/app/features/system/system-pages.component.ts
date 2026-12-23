@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { APP_NAV } from '../../core/navigation/app-nav';
 import { AuthService } from '../../core/services/auth.service';
+import { LookupDeviceService } from '../../core/services/lookup-device.service';
 
 @Component({
     selector: 'zp-forbidden',
@@ -40,13 +41,23 @@ export class ForbiddenComponent {}
         } @else if (!screen()) {
           <p class="text-ink/80">Ask an administrator of your company to upgrade the subscription.</p>
         }
-        <div><a routerLink="/app" class="btn-outline mt-2">Back to the dashboard</a></div>
+        @if (device.lookupOnly()) {
+          <!-- A price-check device has no dashboard to go back to: its look-up is the page that sent it here, so the one thing to do is to sign out and ask a manager. -->
+          <div><button type="button" class="btn-outline mt-2" data-testid="upgrade-sign-out" (click)="signOut()">Sign out</button></div>
+        } @else {
+          <div><a routerLink="/app" class="btn-outline mt-2">Back to the dashboard</a></div>
+        }
       </div>
     </main>`
 })
 export class UpgradeRequiredComponent {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  protected readonly device = inject(LookupDeviceService);
+
+  protected signOut(): void {
+    void this.auth.logout();
+  }
 
   protected readonly canManage = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.SUBSCRIPTIONS_MANAGE));
   protected readonly canAsk = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.SUPPORT_VIEW));

@@ -91,7 +91,8 @@ export const MODULE_LABELS: Readonly<Record<FeatureCode, string>> = {
   [FEATURES.MESSAGING]: 'Messaging',
   [FEATURES.LOSS_PREVENTION]: 'Loss prevention',
   [FEATURES.LOYALTY_GIFT_CARDS]: 'Loyalty and gift cards',
-  [FEATURES.TABLE_ORDERING]: 'Table ordering'
+  [FEATURES.TABLE_ORDERING]: 'Table ordering',
+  [FEATURES.PRICE_LOOKUP]: 'Price look-up'
 };
 
 export const CHECKOUT_STYLE_LABELS: Readonly<Record<string, string>> = {

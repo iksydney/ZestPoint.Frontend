@@ -2,6 +2,7 @@ import { ItemSavedPromptComponent } from '../../shared/ui/item-saved-prompt.comp
 import { ShiftPromptComponent } from '../../shared/ui/shift-prompt.component';
 import { ShiftPromptService } from '../../core/services/shift-prompt.service';
 import { IdleLockService } from '../../core/services/idle-lock.service';
+import { LookupDeviceService } from '../../core/services/lookup-device.service';
 import { LockScreenComponent } from '../../shared/ui/lock-screen.component';
 import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -37,6 +38,12 @@ import { TourHostComponent } from '../../shared/ui/tour-host.component';
     imports: [RouterOutlet, RouterLink, NavSidebarComponent, BrandMarkComponent, ToastHostComponent, ConfirmHostComponent, AccountBannerComponent, StatusBannerComponent, SyncNoticesComponent, InstallHintComponent, BarDockComponent, CommandPaletteComponent, TourHostComponent, LockScreenComponent, ItemSavedPromptComponent, ShiftPromptComponent, NoticesBellComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
+    @if (device.lookupOnly()) {
+      <!-- A price-check device: the look-up and nothing around it. No menu, no search, no Help, no bell, no banners, no tour (LookupDeviceService). -->
+      <main class="min-h-screen bg-canvas text-ink" data-testid="kiosk-frame"><router-outlet /></main>
+      <zp-toast-host />
+      <zp-confirm-host />
+    } @else {
     <div class="grid min-h-screen grid-cols-[minmax(0,1fr)] bg-canvas text-ink md:grid-cols-[17rem_minmax(0,1fr)] print:block" [attr.inert]="lock.locked() ? '' : null">
       <div class="hidden md:block print:hidden">
         <zp-nav-sidebar class="block h-screen md:sticky md:top-0" [currentUrl]="url()" [name]="branding()?.shortName ?? 'ZestPoint'" [initials]="branding()?.initialsFallback ?? 'ZP'" [logoUrl]="branding()?.logoUrl ?? null" (search)="openSearch()" />
@@ -137,6 +144,7 @@ import { TourHostComponent } from '../../shared/ui/tour-host.component';
     <zp-tour-host />
     <zp-item-saved-prompt />
     <zp-shift-prompt />
+    }
     <zp-lock-screen />
   `,
     styles: [`
@@ -152,6 +160,8 @@ export class AppShellComponent {
   private readonly toast = inject(ToastService);
   protected readonly bar = inject(BarStore);
   protected readonly lock = inject(IdleLockService);
+  /** A price-check device gets the look-up alone, with no frame around it (owner's decision, 2026-12-23). */
+  protected readonly device = inject(LookupDeviceService);
 
   protected readonly appTour = APP_TOUR;
   protected readonly branding = this.auth.branding;
@@ -194,13 +204,14 @@ export class AppShellComponent {
 
   constructor() {
     // Finds out whether the company uses the bar man method and, if this person takes part in it, starts the live connection.
-    this.lock.start(); void this.bar.start();
+    this.lock.start();
+    if (!this.device.lookupOnly()) void this.bar.start();   // a price-check device takes no part in the bar's orders
 
     // A tour the person has not seen starts once the screen they landed on has had a moment to draw. Never during first-time set-up.
     effect((onCleanup) => {
       const url = this.url();
       // Not while the Point of Sale is showing the Start your shift box in place of the till: the tour waits until the shift has started.
-      if (url.includes('/onboarding') || this.auth.locked() || this.tillHeldBack()) return;
+      if (url.includes('/onboarding') || this.auth.locked() || this.tillHeldBack() || this.device.lookupOnly()) return;   // never a tour in front of a shopper
       const timer = setTimeout(() => void this.tour.arrived(url), 600);
       onCleanup(() => clearTimeout(timer));
     });
@@ -217,7 +228,7 @@ export class AppShellComponent {
   }
 
   protected openSearch(): void {
-    if (this.tour.active()) return;
+    if (this.tour.active() || this.device.lookupOnly()) return;
     this.help.set(false);
     this.searching.set(true);
   }

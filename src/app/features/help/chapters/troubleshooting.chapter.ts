@@ -113,6 +113,21 @@ export const TROUBLESHOOTING: Chapter = {
       ]),
       careful('An **excess**, cash taken above the total, is paid back by anyone who may approve voids at the bill\'s branch, the person who took the payment included. Both names are recorded.')
     ]),
+    section('ts-lookup', 'Price Look-up does not show what I expect', [
+      table(['What you see', 'Why', 'What to do'], [
+        ['We could not find that item.', 'The code is not a barcode, an item code or a pack barcode of an item sold at this branch, or the barcode was misread', 'Type the item\'s name in the box. If it is still not found, a manager checks that the item is sold at this branch and that its barcode is on its stock card'],
+        ['More than one item has that number. Search by name instead.', 'Two items hold the same barcode', 'Search by name. A manager corrects the barcode on one of the stock cards'],
+        ['No connection. Trying again...', 'The device has lost its connection', 'Nothing is lost: the screen asks again every few seconds, or press **Try again** once the connection is back'],
+        ['This screen has no branch to look prices up at.', 'The person who is signed in has no branch', 'A manager gives that person a branch on **Staff**'],
+        ['A plain box where the picture should be', 'The item has no picture on its stock card', 'Add a picture on the item\'s stock card'],
+        ['Scanning does nothing', 'The scanner does not type like a keyboard, or does not finish with Enter, or a window is open over the screen', 'Set the scanner to finish a code with Enter (its leaflet says how) and close any window. Typing the name in the box always works'],
+        ['Stock details are not switched on for this company. (one small line on the staff view, where the staff panel would be)', 'ZestPoint refused the stock details: the staff view of Price Look-up is not given to your company, or this person\'s role no longer holds its staff right', 'The price above it is right. The owner checks the role on **Staff**, **Roles & permissions**, and asks ZestPoint support about the company'],
+        ['Stock details could not be loaded. (the same line)', 'The stock details did not come, for example because the connection dropped', 'The price above it is right. Scan the item again'],
+        ['The answer went away by itself', 'The customer view clears itself after 20 seconds, so the next shopper does not see the last item', 'Scan again. The staff view keeps its answer'],
+        ['The device has no menu and will not open any other screen', 'A person whose role holds only the price look-up rights is a look-up screen, on purpose', 'Sign out (press and hold the title **Price Look-up** for two seconds on a customer screen) and sign in as someone else. To change what the person sees, change their role on **Staff**'],
+        ['Not included in your plan', 'Your plan does not include Price Look-up', 'The owner chooses a plan that includes it on **Subscription**. A look-up screen has a **Sign out** button on that page']
+      ])
+    ]),
     section('ts-station', 'Orders are not reaching the kitchen or the bar', [
       list(
         '**Was the bill sent?** The line must say Sent, not Not sent yet. On a phone with no signal it says "Saved, waiting for the signal", and nothing has reached the station.',

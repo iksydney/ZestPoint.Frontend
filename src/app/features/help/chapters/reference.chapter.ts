@@ -30,7 +30,8 @@ export const NOT_YET: Chapter = {
     section('ny-selling', 'Selling', [
       list(
         '**Asking a cashier to take payment does not let them take it.** A bill can be paid only by its owner, a supervisor or a manager. The waiter asks, then hands the bill over. The owner chose to leave it this way.',
-        '**Promotions, price look-up screens and multi-lane checkout** are not built.',
+        '**Promotions and multi-lane checkout** are not built.',
+        '**Price Look-up** needs a connection and keeps nothing for later. The website reads a barcode only from a scanner that types like a keyboard, and has no camera button.',
         '**Selling by weight at the till:** an item can be marked as sold by a scale, but the till does not read a scale for sales yet.',
         '**No web store.** An item can be marked as listed on a web store, but there is no web store.',
         '**Loyalty points and gift cards** need a connection. They cannot be used offline. **Card and transfer** need one too, except on the phone at a company whose payment provider only records them: there they can be typed in with no signal.',

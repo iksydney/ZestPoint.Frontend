@@ -112,6 +112,23 @@ export const OWNER: Chapter = {
       p('**Adding a branch.** Open **Admin**, **Set-up**, **Branches** and press **Add branch**. A new branch is not visible to your staff until you give it to them: the people who worked at "every branch" are switched to the branches they had (you, the owner, still see everything), and a window asks **Who works at** the new branch. Add people who already work for you, or create new people for it. A person sees only the branches they work at: the branch menu, the reports and the till show only those.'),
       careful('Someone who works at only some branches cannot give a branch they do not work at, nor "All branches". That keeps a new branch from reaching people the person who made it cannot see.')
     ]),
+    section('owner-price-lookup', 'A price look-up screen for the shop floor', [
+      p('**Price Look-up** (on **Sell**) shows an item\'s price in very large print. Someone holds the item\'s barcode under a scanner, or types its name, and ZestPoint shows the price, any special price with the price it was and the day it ends, what tax is in the price, and, in words, whether the item is in stock. When the item has a picture on its stock card, the picture is shown with it; an item with none shows a plain box. Every figure is the one ZestPoint holds: nothing on the screen is worked out again. It needs a connection.'),
+      p('It is a module of your plan. If your plan does not include it, ZestPoint says so instead of opening it.'),
+      steps(
+        '**Make a person for the device.** On **Staff**, add a person and give them one of the two ready-made roles, **Price Checker (customer)** or **Price Checker (staff)**, and the branch the screen is for. A role with the two price look-up rights and nothing else is what makes a device a look-up screen, so do not add other roles to this person.',
+        '**Sign in on the device** with that person\'s staff code and PIN.',
+        '**Leave it on.** The device opens straight on Price Look-up with no menu. It never locks itself, and anyone who goes to another address on it is brought back to the look-up.'
+      ),
+      table(['View', 'Price Checker (customer)', 'Price Checker (staff)'], [
+        ['**Shows**', 'The price, any special price, the tax in words, whether it is in stock in words (In stock, Only a few left, Out of stock), the picture, and the other ways the item is sold', 'All of that, and a panel **For staff only**: how many are on hand here, how many can be sold now, the bins they are in, what is held at the other branches this person may use, and what one costs (the cost only when the person\'s role may see costs)'],
+        ['**Never shows**', 'How many are in stock, a cost, or another branch', 'A cost, unless the person\'s role may see costs'],
+        ['**After an answer**', 'The screen clears itself after 20 seconds (8 seconds after "We could not find that item") so the next shopper starts clean', 'The answer stays until someone scans or types again'],
+        ['**Signing out**', 'There is no sign-out button to tempt a shopper. Press and hold the title **Price Look-up** for two seconds, or move to the hidden **Sign out** button with the Tab key', 'A **Sign out** button at the top']
+      ]),
+      tip('A barcode scanner that types like a keyboard works with no set-up: it need not be clicked into a box first. A pack\'s own barcode shows the pack\'s price first and the price of one on its own below it. A person whose role holds the look-up right and other rights too finds **Price Look-up** in the menu, under **Sell**, and uses it like any other screen.'),
+      notYet('The website reads a barcode only from a scanner that types like a keyboard: it has no camera button. The screen needs a connection and keeps nothing for later.')
+    ]),
     section('owner-phone', 'On your phone', [
       p('Sign in to the phone app with your e-mail and password. The **Owner** part shows the daily summary, the branches side by side, loss-prevention alerts and what waits for your approval. When you may use more than three parts of the app, as an owner usually may, it is not in the bar at the bottom: open **More**, then **More of ZestPoint**, then **Owner**. All of it needs a signal. The chapter **The phone app** says more.')
     ]),
