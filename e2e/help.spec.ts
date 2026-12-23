@@ -301,6 +301,7 @@ const TOUR_IN_MANUAL: Readonly<Record<string, { readonly section: string; readon
   'pos.report.pricediffs': { section: 'owner-price-differences', screen: 'Offline Price Differences' },
   'pos.tips': { section: 'owner-money', screen: 'Tips' },
   'pos.laybys': { section: 'cashier-points-cards', screen: 'Laybys' },
+  'pos.pricelookup': { section: 'cashier-lookup', screen: 'Price Look-up' },
   'stock.consignment': { section: 'sk-consignment', screen: 'Consignment Out' },
   'ledger.accounts': { section: 'acc-ledger', screen: 'Chart of Accounts' },
   'ledger.entries': { section: 'acc-entries', screen: 'Ledger Entries' },

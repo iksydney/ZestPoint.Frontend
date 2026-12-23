@@ -191,7 +191,7 @@ export const INDUSTRIES: readonly IndustryPage[] = [
       }
     ],
     goodToKnow: [
-      'ZestPoint does not yet run promotions, show a price look-up screen, offer multi-lane checkout or read a weighing scale at the till, and there is no online store.',
+      'ZestPoint does not yet run promotions, offer multi-lane checkout or read a weighing scale at the till, and there is no online store.',
       'Card and bank-transfer payments are recorded, not charged: the customer pays on your own card machine or by transfer and the cashier confirms it.',
       'A refund gives money back; it does not put the goods back in stock, which you add back with a stock adjustment.',
       'There is no iPhone app yet; the phone app is for Android.'

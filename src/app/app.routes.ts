@@ -5,6 +5,7 @@ import { onboardingGuard } from './core/guards/onboarding.guard';
 import { platformGuard, platformPermissionGuard } from './core/guards/platform.guard';
 import { PLATFORM_PERMISSIONS } from './core/models/support.model';
 import { workspaceLockGuard } from './core/guards/workspace-lock.guard';
+import { lookupDeviceGuard } from './core/guards/lookup-device.guard';
 import { screenRbacGuard } from './core/guards/screen-rbac.guard';
 import { subscriptionGateGuard } from './core/guards/subscription-gate.guard';
 import { FEATURES, RouteAccessData, SCREEN_PERMISSIONS, ScreenPermission } from './core/models/rbac.model';
@@ -163,7 +164,8 @@ export const routes: Routes = [
   {
     path: 'app',
     canActivate: [authGuard],
-    canActivateChild: [workspaceLockGuard],
+    // A price-check device (the look-up and nothing else) can be at the look-up alone: the second guard sends it back whatever address it is given.
+    canActivateChild: [workspaceLockGuard, lookupDeviceGuard],
     loadComponent: () => import('./features/shell/app-shell.component').then((m) => m.AppShellComponent),
     children: [
       { path: '', pathMatch: 'full', canActivate: [landingGuard], children: [] },

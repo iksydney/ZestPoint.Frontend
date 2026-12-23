@@ -119,7 +119,14 @@ export const SCREEN_PERMISSIONS = {
   AUDIT_VIEW: 'audit.view',
 
   SUPPORT_VIEW: 'support.view',
-  SUPPORT_CREATE: 'support.create'
+  SUPPORT_CREATE: 'support.create',
+
+  /**
+   * The price look-up (owner's decisions, 2026-12-23): mirrors the backend Permissions.cs (category "Price look-up"; the roles screen takes the words from the server's catalogue). `use` is the customer view
+   * (price now, special, pack sizes, in stock or not); `staff` is added for the staff view (exact quantity on hand, bins, other branches). Keep in sync.
+   */
+  PRICE_LOOKUP_USE: 'pricelookup.use',
+  PRICE_LOOKUP_STAFF: 'pricelookup.staff'
 } as const;
 
 export type ScreenPermission = (typeof SCREEN_PERMISSIONS)[keyof typeof SCREEN_PERMISSIONS];
@@ -154,7 +161,9 @@ export const FEATURES = {
   MESSAGING: 'messaging',
   LOSS_PREVENTION: 'loss_prevention',
   LOYALTY_GIFT_CARDS: 'loyalty_giftcards',
-  TABLE_ORDERING: 'table_ordering'
+  TABLE_ORDERING: 'table_ordering',
+  /** The price look-up module (premium; every plan holds it for now, an operator changes that on the plan). Mirrors the backend Features.PriceLookup: keep in sync. */
+  PRICE_LOOKUP: 'price_lookup'
 } as const;
 
 export type FeatureCode = (typeof FEATURES)[keyof typeof FEATURES];

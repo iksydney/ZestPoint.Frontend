@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
+import { LookupDeviceService } from './lookup-device.service';
 import { SyncAgentService } from './sync-agent.service';
 
 /** How long nobody may touch the screen before it locks. The owner chose two minutes (2026-11-14). */
@@ -17,11 +18,15 @@ const WARN_SECONDS = 20;
  *
  * The lock is a cover on this device, checked by the server only when someone signs in on it. It never locks while the device is
  * offline, because signing back in needs the server and a sale must never be blocked.
+ *
+ * A price-check device (the look-up and nothing else: LookupDeviceService) never locks (owner's decision, 2026-12-23): a PIN screen in front of a shopper would defeat the screen, and
+ * the device holds nothing a passer-by must not see. Every other account locks exactly as before.
  */
 @Injectable({ providedIn: 'root' })
 export class IdleLockService {
   private readonly auth = inject(AuthService);
   private readonly sync = inject(SyncAgentService);
+  private readonly device = inject(LookupDeviceService);
 
   private readonly _locked = signal(false);
   private readonly _left = signal<number | null>(null);
@@ -53,6 +58,7 @@ export class IdleLockService {
   private tick(): void {
     const limit = this.seconds();
     if (limit <= 0 || this._locked()) { this._left.set(null); return; }
+    if (this.device.lookupOnly()) { this.last = Date.now(); this._left.set(null); return; }   // a price-check device is never locked
     if (!this.auth.isAuthenticated()) { this.last = Date.now(); this._left.set(null); return; }   // the clock starts when someone signs in
     if (!this.sync.online()) { this.last = Date.now(); this._left.set(null); return; }   // never lock a till that could not be unlocked
     const left = Math.ceil(limit - (Date.now() - this.last) / 1000);
@@ -69,6 +75,6 @@ export class IdleLockService {
 
   /** The person locks the screen themselves before walking away. */
   lockNow(): void {
-    if (this.auth.isAuthenticated() && this.sync.online()) this._locked.set(true);
+    if (this.auth.isAuthenticated() && this.sync.online() && !this.device.lookupOnly()) this._locked.set(true);
   }
 }

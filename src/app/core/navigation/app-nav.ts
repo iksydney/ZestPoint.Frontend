@@ -65,6 +65,9 @@ export const APP_NAV: readonly NavDefinition[] = [
     load: () => import('../../features/pos-billing/day-management.component').then((m) => m.DayManagementComponent), description: 'Start your shift, count the till and close.' },
   { key: 'pos.sales', label: 'My Sales', route: '/app/pos/my-sales', icon: 'clipboard', permission: P.POS_SALES_VIEW_OWN, feature: FEATURES.CORE_POS, group: 'pos', kind: 'screen', needsBranch: true,
     load: () => import('../../features/pos-billing/my-sales.component').then((m) => m.MySalesComponent), description: 'The bills you served or took payment on, their receipts to share, refunds of their payments and the slip of each refund.' },
+  // The price look-up (premium module, owner's decisions 2026-12-23): scan or search an item and see its price. A device that holds this and nothing else opens on it with no menu at all (LookupDeviceService).
+  { key: 'pos.pricelookup', label: 'Price Look-up', route: '/app/pos/price-lookup', icon: 'tag', permission: P.PRICE_LOOKUP_USE, feature: FEATURES.PRICE_LOOKUP, group: 'pos', kind: 'screen', needsBranch: true,
+    load: () => import('../../features/price-lookup/price-lookup.component').then((m) => m.PriceLookupComponent), description: 'Scan a barcode or search, and see an item\'s price, special, pack sizes and whether it is in stock.' },
   // The bar man method. The menu offers it only to a company that uses the method (the shell filters on that); the route and the API are guarded as usual.
   // Either right opens it (FND-335): the bar right works the tickets, the right to approve voids alone (the seeded Supervisor) looks at them and takes one over; the screen offers each person only what their own right allows.
   { key: 'pos.bar', label: 'Bar Orders', route: '/app/pos/bar-orders', icon: 'inbox', permission: [P.POS_BAR_ORDER_FULFIL, P.POS_VOID_APPROVE], feature: FEATURES.CORE_POS, group: 'pos', kind: 'screen', needsBranch: true,

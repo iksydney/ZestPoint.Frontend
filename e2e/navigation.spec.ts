@@ -4,7 +4,7 @@ import { choose, newContext, registerViaUi, startShiftWhenAsked, openPos } from 
 /** The menu contract: group, order, label and route of every screen (POS 9, Stock 22, Purchasing 16; Bar Orders is offered only to a company that uses the bar man method). */
 /** The menu as the owner of a new company sees it: working screens by area, in order, each area's reports behind one Reports entry. */
 const AREAS: [string, string[], number][] = [
-  ['sell', ['Point of Sale', 'Start / End of Day', 'My Sales', 'Tips'], 12],   // + the Sales Tax Report and Offline Price Differences (2026-11-27);   // + Daily Summary (2026-11-15);   // + My Sales (2026-11-15);   // + Tips, and the Tips Report and Payments History
+  ['sell', ['Point of Sale', 'Start / End of Day', 'My Sales', 'Price Look-up', 'Tips'], 12],   // + Price Look-up (2026-12-23);   // + the Sales Tax Report and Offline Price Differences (2026-11-27);   // + Daily Summary (2026-11-15);   // + My Sales (2026-11-15);   // + Tips, and the Tips Report and Payments History
   ['customers', ['Customers', 'Laybys', 'Sales Back Orders'], 4],
   ['stock', ['Stock Overview', 'Items', 'Stock Groups', 'Adjustments', 'Bulk Changes', 'Bin Locations', 'Labels', 'Consignment Out'], 17],
   ['kitchen', ['Production', 'Store Issues', 'Food Cost'], 4],   // 2026-11-21: Prep List, Kitchen Waste, Production Variance and Actual Against Expected Use are its reports
