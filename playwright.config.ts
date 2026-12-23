@@ -45,7 +45,10 @@ export default defineConfig({
         Storage__RootPath: 'App_Data/e2e-uploads',
         Subscriptions__WorkerEnabled: 'false', // the tests change subscription state through the platform interface and read it back immediately
         Platform__BootstrapEmail: 'operator@zestpoint.e2e',
-        Platform__BootstrapPassword: 'Operat0r-E2E-Passw0rd!'
+        Platform__BootstrapPassword: 'Operat0r-E2E-Passw0rd!',
+        // The console's sign-in screens know only the password step: a Relaxed backend signs in with it alone and the bootstrap operator is not made to change it (until the screens for the new steps exist)
+        Platform__SecurityMode: 'Relaxed',
+        Platform__BootstrapMustChangePassword: 'false'
       }
     },
     {

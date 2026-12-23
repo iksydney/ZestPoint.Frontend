@@ -44,6 +44,9 @@ export default defineConfig({
         Subscriptions__WorkerEnabled: 'false',
         Platform__BootstrapEmail: 'operator@zestpoint.e2e',
         Platform__BootstrapPassword: 'Operat0r-E2E-Passw0rd!',
+        // The console's sign-in screens know only the password step: a Relaxed backend signs in with it alone and the bootstrap operator is not made to change it (until the screens for the new steps exist)
+        Platform__SecurityMode: 'Relaxed',
+        Platform__BootstrapMustChangePassword: 'false',
         Email__Mode: 'Off', // no real e-mail from this stack, whatever the developer settings hold; only the capture kind can carry mail
         Secrets__CredentialKeyId: EMAIL_KEY_ID,
         [`Secrets__CredentialKeys__${EMAIL_KEY_ID}`]: EMAIL_KEY
