@@ -3,7 +3,7 @@
 //   npm run e2e:all -- --grep "refund"    (anything after -- is handed to each run)
 //   npm run e2e:all -- --list-configs     (only says which configurations it would run)
 // Why there is more than one: some specs need a server set up in a way the others cannot share (the e-mail console changes the one setting that says which provider carries ZestPoint's mail;
-// the offline card spec needs the record-only payment provider). Each configuration leaves those specs out or takes only those; e2e/spec-stacks.ts is the one list all of them read.
+// the offline card spec needs the record-only payment provider; the operator console's Strict sign-in needs a server set to Strict with a database of its own). Each configuration leaves those specs out or takes only those; e2e/spec-stacks.ts is the one list all of them read.
 // A configuration that fails does not stop the others: every one runs, a line at the end says how each ended, and the exit code is 1 if any failed (FND-314).
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';

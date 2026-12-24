@@ -185,5 +185,17 @@ export type PlatformUserAction = 'deactivate' | 'reactivate' | 'unlock' | 'revok
 export interface PlatformUserActionResultDto { user: PlatformUserListItemDto; message: string }
 
 export interface PlatformOperatorDto { id: string; displayName: string; email: string; role: PlatformRole; isActive: boolean; lastLoginAtUtc: string | null }
+/** One second step of another operator, as an Administrator sees it in the operators list: what it is and when it was used, never an id that opens anything and never a secret. */
+export interface PlatformOperatorFactorDto { kind: string; label: string; createdAtUtc: string; lastUsedAtUtc: string | null }
+/** A row of the operators list (`GET platform/operators`): the operator and what the screen needs about their sign-in. The list of people a ticket may go to answers with the plain PlatformOperatorDto. */
+export interface PlatformOperatorListItemDto extends PlatformOperatorDto {
+  /** The operator must choose a new password at the next sign-in (on a server set to strict). */
+  mustChangePassword: boolean;
+  /** Locked out now: the account's own counter, or the operator from one address. */
+  locked: boolean;
+  /** The operator has never signed in. */
+  waitingForFirstSignIn: boolean;
+  factors: PlatformOperatorFactorDto[];
+}
 export interface CreateOperatorRequest { displayName: string; email: string; role: PlatformRole; initialPassword: string }
 export interface UpdateOperatorRequest { role: PlatformRole; isActive: boolean }

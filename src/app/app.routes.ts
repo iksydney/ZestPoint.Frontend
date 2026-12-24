@@ -281,6 +281,9 @@ export const routes: Routes = [
         loadComponent: () => import('./features/platform/platform-email.component').then((m) => m.PlatformEmailComponent) },
       { path: 'operators', title: 'Operators', canActivate: [platformPermissionGuard], data: { platformPermission: PLATFORM_PERMISSIONS.OPERATORS_MANAGE },
         loadComponent: () => import('./features/platform/platform-operators.component').then((m) => m.PlatformOperatorsComponent) },
+      { path: 'audit', title: 'Audit trail', canActivate: [platformPermissionGuard], data: { platformPermission: PLATFORM_PERMISSIONS.AUDIT_VIEW },
+        loadComponent: () => import('./features/platform/audit/platform-audit.component').then((m) => m.PlatformAuditComponent) },
+      { path: 'security', title: 'Your sign-in and security', loadComponent: () => import('./features/platform/security/platform-security.component').then((m) => m.PlatformSecurityComponent) },
       // The operator guide: for every operator who is signed in to the console (it holds no company's data and nothing that needs a right).
       { path: 'guide', title: 'Operator guide', loadComponent: () => import('./features/platform/guide/platform-guide.component').then((m) => m.PlatformGuideComponent) }
     ]

@@ -4,7 +4,7 @@ import { Block } from '../src/app/features/help/manual.types';
 import { newContext } from './helpers';
 
 /**
- * The operator guide (batch W10, WP5b): the E-mail chapter of the console's own small manual (/platform/guide). The words are data (features/platform/guide/platform-guide.content.ts), drawn with the
+ * The operator guide (batch W10, WP5b): the E-mail chapter of the console's own small manual (/platform/guide; its second chapter, on signing in and the account, is in e2e/platform-security-guide.spec.ts). The words are data (features/platform/guide/platform-guide.content.ts), drawn with the
  * company manual's block renderer. This spec holds the chapter to the screen it describes: every section is on the page, and the names it puts in bold for the E-mail screen's boxes, tabs and buttons
  * are on the real screen under those names, so a rename on the screen that the guide did not follow fails here. Nothing here changes anything on the server except one support agent made for the last test.
  */
@@ -55,7 +55,9 @@ test.describe('The operator guide', () => {
     await expect(page.getByTestId('guide-chapter-email')).toBeVisible();
     await expect(page.getByTestId('guide-open-email')).toBeVisible();
 
-    expect(OPERATOR_GUIDE.map((c) => c.id)).toEqual(['email']);
+    expect(OPERATOR_GUIDE.map((c) => c.id)).toEqual(['email', 'security']);     // the second chapter is held to its screens by e2e/platform-security-guide.spec.ts
+    await expect(page.getByTestId('guide-chapter-security')).toBeVisible();
+    await expect(page.getByTestId('guide-open-security')).toBeVisible();
     for (const section of EMAIL_CHAPTER.sections) {
       await expect(page.getByTestId(`guide-toc-${section.id}`), `contents: ${section.id}`).toHaveText(section.title);
       const shown = page.getByTestId(`guide-section-${section.id}`);

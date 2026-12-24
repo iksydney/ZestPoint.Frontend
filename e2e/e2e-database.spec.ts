@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_DATABASE, apiProject, connectionParts, e2eConnectionString, e2eConnectionStringFor } from './e2e-database';
+import { E2E_DATABASE, apiProject, connectionParts, developerSettingsFile, e2eConnectionString, e2eConnectionStringFor } from './e2e-database';
 
 /** Pure logic, no browser: the rules that keep the e2e suite away from dev and prod data. The strings below are made up. */
 
@@ -45,6 +45,11 @@ test.describe('e2e database selection', () => {
   test('runs the backend beside this repo unless an override points at a scratch copy', () => {
     expect(apiProject({}).replace(/\\/g, '/')).toMatch(/\/ZestPoint\/ZestPoint\/ZestPoint\.API\.csproj$/);
     expect(apiProject({ ZESTPOINT_E2E_API_PROJECT: 'D:\\scratch\\ZestPoint.API.csproj' })).toBe('D:\\scratch\\ZestPoint.API.csproj');
+  });
+
+  test('looks for the developer settings beside the API project that will run, so a clean copy of the backend uses the copy of the file put beside it', () => {
+    expect(developerSettingsFile({}).replace(/\\/g, '/')).toMatch(/\/ZestPoint\/ZestPoint\/appsettings\.Development\.json$/);
+    expect(developerSettingsFile({ ZESTPOINT_E2E_API_PROJECT: 'D:\\scratch\\copy\\ZestPoint\\ZestPoint.API.csproj' }).replace(/\\/g, '/')).toBe('D:/scratch/copy/ZestPoint/appsettings.Development.json');
   });
 });
 

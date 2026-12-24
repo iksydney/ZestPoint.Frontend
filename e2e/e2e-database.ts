@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 /**
  * Where the e2e run gets its PostgreSQL database and API from. The suite creates tenants, users and orders on every run, so it
@@ -35,9 +35,17 @@ function withDatabase(connection: string, database: string): string {
   return [...rest, `Database=${database}`].join(';');
 }
 
+/**
+ * Where the developer settings file is: beside the API project that will run (the backend beside this repo, or the scratch copy that ZESTPOINT_E2E_API_PROJECT names). A run from a
+ * worktree, or against a clean copy of the backend, finds the copy of the file that was put beside that copy; this code only reads the connection string out of it and never prints it.
+ */
+export function developerSettingsFile(env: NodeJS.ProcessEnv = process.env): string {
+  return join(dirname(apiProject(env)), 'appsettings.Development.json');
+}
+
 /** The dev connection the backend tests also fall back to: server and credentials only, the database is replaced by the caller. */
 function readDevConnection(): string | null {
-  const file = join(API_DIR, 'appsettings.Development.json');
+  const file = developerSettingsFile();
   if (!existsSync(file)) return null;
   const settings = JSON.parse(readFileSync(file, 'utf8')) as { ConnectionStrings?: { DefaultConnection?: string } };
   return settings.ConnectionStrings?.DefaultConnection ?? null;

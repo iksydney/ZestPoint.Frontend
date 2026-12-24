@@ -1,9 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { ApiEnvelope } from '../models/api.model';
 import {
-  AssignTicketRequestDto, CreateOperatorRequest, CreateTicketRequest, CrmListItemDto, CrmNoteKind, CrmProfileDto, CrmStage, PagedResult, PlatformOperatorDto, PlatformTicketReplyRequest,
+  AssignTicketRequestDto, CreateOperatorRequest, CreateTicketRequest, CrmListItemDto, CrmNoteKind, CrmProfileDto, CrmStage, PagedResult, PlatformOperatorDto, PlatformOperatorListItemDto, PlatformTicketReplyRequest,
   PlatformUserAction, PlatformUserActionResultDto, PlatformUserListItemDto, MembershipStatus, ResponseReportDto, SaveCrmProfileRequest, SupportPromiseDto, SupportSummaryDto, TicketDetailDto, TicketListItemDto, TicketPriority,
   TicketReplyRequest, TicketStatus, UpdateOperatorRequest
 } from '../models/support.model';
@@ -115,8 +115,18 @@ export class PlatformSupportApi {
   }
 
   // ---- Operators ----
-  operators(): Observable<PlatformOperatorDto[]> {
-    return this.http.get<ApiEnvelope<PlatformOperatorDto[]>>('/api/v1/platform/operators').pipe(unwrap());
+  operators(): Observable<PlatformOperatorListItemDto[]> {
+    return this.http.get<ApiEnvelope<PlatformOperatorListItemDto[]>>('/api/v1/platform/operators').pipe(unwrap());
+  }
+
+  /** Clears an operator's own lock (the account's counter and its pairs with every address); the lock of an address stays. Needs a recent proof (the console asks for it). */
+  unlockOperator(id: string): Observable<void> {
+    return this.http.post<ApiEnvelope<unknown>>(`/api/v1/platform/operators/${id}/unlock`, {}).pipe(unwrap(), map(() => undefined));
+  }
+
+  /** Ends every sign-in of another operator. Not for one's own account (the Security screen has its own buttons). Needs a recent proof. */
+  signOutOperator(id: string): Observable<void> {
+    return this.http.post<ApiEnvelope<unknown>>(`/api/v1/platform/operators/${id}/sign-out`, {}).pipe(unwrap(), map(() => undefined));
   }
 
   createOperator(body: CreateOperatorRequest): Observable<PlatformOperatorDto> {

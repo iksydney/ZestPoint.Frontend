@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { AccessService } from '../services/access.service';
 import { AuthService } from '../services/auth.service';
+import { PlatformStepUpService } from '../services/platform-security.services';
 import { PlatformAuthService } from '../services/subscription.services';
 
 /** Endpoints that never carry (or need) a bearer token, and whose 401 must not trigger a refresh. */
@@ -11,6 +12,19 @@ const ANONYMOUS = ['/api/v1/auth/login', '/api/v1/auth/pin-login', '/api/v1/auth
 
 const isApi = (url: string) => url.startsWith('/api/');
 const isAnonymous = (url: string) => ANONYMOUS.some((p) => url.startsWith(p));
+
+/**
+ * True when the server refused an operator's call because it needs a RECENT PROOF (HTTP 403, code `step_up_required`). A call that asked for a file has the refusal as a Blob, so the code is read from
+ * the text of that Blob; anything that is not that refusal (an ordinary 403 included) is false.
+ */
+async function isStepUpRequired(err: unknown): Promise<boolean> {
+  if (!(err instanceof HttpErrorResponse) || err.status !== 403) return false;
+  let body: unknown = err.error;
+  if (typeof Blob !== 'undefined' && body instanceof Blob) {
+    try { body = JSON.parse(await body.text()); } catch { return false; }
+  }
+  return (body as { code?: string } | null)?.code === 'step_up_required';
+}
 
 /**
  * Attaches the in-memory access token to API calls. On a 401 it makes ONE attempt to refresh the session (the httpOnly
@@ -28,7 +42,15 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
       const token = platform.token();
       return token ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request;
     };
+    const stepUp = inject(PlatformStepUpService);
     return next(withPlatformToken(req)).pipe(
+      catchError((err: unknown) => from(isStepUpRequired(err)).pipe(
+        switchMap((needsProof) => {
+          // A change that needs a recent proof: the console asks for it (one dialog for every call waiting), and the call is sent again. Giving up leaves the refusal with the screen, which shows its words.
+          if (needsProof) return from(stepUp.ask()).pipe(switchMap((given) => given ? next(withPlatformToken(req)) : throwError(() => err)));
+          return throwError(() => err);
+        })
+      )),
       catchError((err: unknown) => {
         if (!(err instanceof HttpErrorResponse) || err.status !== 401) return throwError(() => err);
         // The access token ran out (or the operator was switched off): ONE attempt to restore it from the cookie and replay, else back to sign-in.

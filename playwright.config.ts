@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { apiProject, e2eConnectionString } from './e2e/e2e-database';
-import { EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, SEO_STACK_SPECS } from './e2e/spec-stacks';
+import { EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, SEO_STACK_SPECS, STRICT_STACK_SPECS } from './e2e/spec-stacks';
 
 /**
  * End-to-end tests drive the REAL stack: the Angular dev server (proxying /api) and the ASP.NET Core API against a
@@ -12,7 +12,7 @@ const WEB_PORT = 4300;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: [EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, SEO_STACK_SPECS], // the e-mail console specs change the server-wide mail routing (playwright.email.config.ts), the offline card spec needs the record-only payment provider (playwright.manual-provider.config.ts), the public site's search-engine specs run on a build of the website and need no API (playwright.seo.config.ts): see e2e/spec-stacks.ts; npm run e2e:all runs every configuration
+  testIgnore: [EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, SEO_STACK_SPECS, STRICT_STACK_SPECS], // the Strict sign-in specs need a server set to Strict with a database of its own (playwright.strict.config.ts), the e-mail console specs change the server-wide mail routing (playwright.email.config.ts), the offline card spec needs the record-only payment provider (playwright.manual-provider.config.ts), the public site's search-engine specs run on a build of the website and need no API (playwright.seo.config.ts): see e2e/spec-stacks.ts; npm run e2e:all runs every configuration
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },
@@ -46,9 +46,12 @@ export default defineConfig({
         Subscriptions__WorkerEnabled: 'false', // the tests change subscription state through the platform interface and read it back immediately
         Platform__BootstrapEmail: 'operator@zestpoint.e2e',
         Platform__BootstrapPassword: 'Operat0r-E2E-Passw0rd!',
-        // The console's sign-in screens know only the password step: a Relaxed backend signs in with it alone and the bootstrap operator is not made to change it (until the screens for the new steps exist)
+        // Most specs are not about the sign-in, so this server is set to Relaxed: the password alone signs an operator in until they set up a second step, and the bootstrap operator is not made to change it.
+        // The sign-in itself, on a server set the way it is by default (Strict), is held by the specs named platform-*-strict.spec.ts (playwright.strict.config.ts, a stack of its own).
         Platform__SecurityMode: 'Relaxed',
-        Platform__BootstrapMustChangePassword: 'false'
+        Platform__BootstrapMustChangePassword: 'false',
+        // The key that seals an authenticator app's secret (a throw-away one, for this test database only), so that the Security screen's set-up can be tried on a Relaxed server too
+        Platform__FactorSecretKey: 'relaxed-e2e-throwaway-factor-key-0123456789abcdef'
       }
     },
     {

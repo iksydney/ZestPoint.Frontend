@@ -3,11 +3,11 @@ import { Chapter, careful, list, notYet, p, section, steps, table, tip } from '.
 /**
  * THE OPERATOR GUIDE: the words for the people who work in the platform console (/platform), kept as data like the company manual (features/help) and drawn with the same block renderer.
  * It is a separate, much smaller book on purpose: the manual is for the businesses that use ZestPoint, this is for the operators of ZestPoint itself, and the two have different readers, different
- * screens and no shared menu. It has one chapter so far (E-mail); the screens that have no chapter are said so on the page, not left to look as if they were described.
+ * screens and no shared menu. It has two chapters so far (E-mail, and Signing in and your account); the screens that have no chapter are said so on the page, not left to look as if they were described.
  *
  * RULE (the same as the manual's, constitution Hard stop 9): write only what the console does today, checked against the screen and the server. A button or box named in bold must exist under that
- * name. A change to the E-mail screen that moves or renames what is described here fixes this chapter in the same change, and the tour of the screen (core/tour/platform-tours.ts) with it.
- * e2e/platform-guide.spec.ts holds the chapter to the screen it describes.
+ * name. A change to the E-mail screen, to the sign-in, or to the Security, Operators or Audit screens that moves or renames what is described here fixes the chapter in the same change, and the tour of the
+ * screen (core/tour/platform-tours.ts) with it. e2e/platform-guide.spec.ts holds the E-mail chapter, and e2e/platform-security-guide.spec.ts the sign-in chapter, to the screens they describe.
  */
 export const OPERATOR_GUIDE_TITLE = 'The operator guide';
 export const OPERATOR_GUIDE_SUBTITLE = 'How the platform console works, for the people who run ZestPoint itself.';
@@ -106,12 +106,108 @@ export const EMAIL_CHAPTER: Chapter = {
       p('These counts are for operators. The public status page and the banner inside the application never show them, or how many companies there are.')
     ]),
     section('email-limits', 'What is not here yet', [
-      notYet('This guide has one chapter, **E-mail**. The other screens of the console (companies, plans, support, status, customers, people and operators) are not described in it yet, and only the **E-mail** screen has a tour.'),
+      notYet('This guide has two chapters, **E-mail** and **Signing in and your account**. The other screens of the console (companies, plans, support, status, customers and people) are not described in it yet, and only the **E-mail**, **Security** and **Audit** screens have a tour.'),
       notYet('This guide can be read on this screen only. There is no printable version of it yet.'),
       notYet('The server\'s mail mode (live, allow-list or off) and its credential keys are set in the server\'s own settings. The **E-mail** screen shows them and works with them but cannot change them.')
     ])
   ]
 };
 
+export const SECURITY_CHAPTER: Chapter = {
+  id: 'security',
+  title: 'Signing in and your account',
+  summary: 'How an operator signs in, how to set up and use the second step and the recovery codes, what the Security, Operators and Audit screens do, and what is not built yet.',
+  roles: 'all',
+  sections: [
+    section('security-signin', 'How signing in works', [
+      p('You sign in at **/platform/login** with your e-mail and password. What happens next depends on how the **server** is set, which is a setting of the server and not of this console. The **Security** screen says which it is.'),
+      table(['The server is set to', 'What signing in asks of you'], [
+        ['**Strict** (the default)', 'Every operator has a second step. If you were given a password, you must choose your own at the first sign-in. If you have no authenticator app yet you must set one up before you are let in. Then each sign-in asks for a code from the app.'],
+        ['**Relaxed** (used while the new sign-in is being rolled out)', 'The password alone signs you in until you set up an authenticator app. Once you have one, each sign-in asks for a code from it. Nobody is made to set one up or to change a password.']
+      ], 'How the server\'s setting changes the sign-in'),
+      p('The steps, in the order they come, each only when the server asks for it:'),
+      steps(
+        '**E-mail and password.**',
+        '**Choose your own password**, if the one you have is the one you were handed. At least 12 characters, not the one you have now, and not containing your e-mail name.',
+        '**Protect your account**: set up an authenticator app (next section), if you have none.',
+        '**Your recovery codes**: ten codes, shown once (next section). You say you have stored them, and you are in.',
+        '**Your second step**: if you already have an authenticator app, type the six digits it shows. **Use a recovery code instead** takes one recovery code in their place.'
+      ),
+      p('Between one step and the next you have **ten minutes**. If you wait longer, or type five wrong codes at one step, the sign-in ends and you start again from the password, with a line that says why. **Start again** is always on the screen after the first step.'),
+      p('Too many wrong passwords or codes lock the account for a while, and the screen says so in the same words whether or not the account exists. An Administrator can clear a lock (see **Operators**, below).')
+    ]),
+    section('security-second-step', 'Setting up an authenticator app and the recovery codes', [
+      steps(
+        'Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password and Authy all work).',
+        'In the app choose to add an account and **scan the picture** on the screen. If the app cannot read it, choose to type a key and type the **key shown under the picture**.',
+        'Give the device a name (for example **Ada\'s phone**) and type the **six digits** the app shows now.',
+        'Press **Confirm the app**. A wrong code says so and you can try again.'
+      ),
+      p('The first app you set up also makes your **ten recovery codes**. They are shown **once** on the screen after it: copy them, save them as a file or print them, keep them somewhere safe and away from your phone, and tick that you have stored them. Each code works **once**, in place of the six digits, on the day your phone is lost.'),
+      careful('The key and the recovery codes are shown only once. The server keeps only a sealed copy of the key and a scrambled copy of each code, so nobody, you included, can see them again. Lose the phone and the codes together, and there is no button in the console for it yet (see the end of this chapter).'),
+      p('Each six-digit code can be used **once**. If the code you typed was already used a moment ago, wait for the next one the app shows.')
+    ]),
+    section('security-screen', 'The Security screen', [
+      p('**Security**, beside your name at the top right, is the screen for your own account. It has five parts:'),
+      list(
+        '**This server** says whether the server is strict or relaxed, whether it can set up an authenticator app, and until when your last confirmation lasts.',
+        '**Your second step** lists the apps you have set up, with when each was last used. **Add an authenticator app** adds another (a second phone is a good idea); **Remove** takes one away. A strict server will not let you remove the last one.',
+        '**Recovery codes** says how many of your ten are unused. **Make new recovery codes** retires the old ones and shows ten new ones, once.',
+        '**Change your password** takes your password now and the new one twice. It signs you out of every other place you are signed in.',
+        '**Where you are signed in** lists every sign-in of yours: the browser, the address, how you signed in and when. **Sign out** ends one; **Sign out everywhere else** ends all but this one.'
+      ),
+      p('The **Tour of this screen** button at the top right walks through it.')
+    ]),
+    section('security-confirm', 'Confirming it is you', [
+      p('Some changes are too important to be made by whoever happens to be at an unlocked screen: adding or removing a second step, making new recovery codes, changing a password, adding or changing an operator on a strict server, unlocking or signing out an operator, and downloading the audit trail. For these the server asks for a **recent proof** that you are at the keyboard, and the console shows a box called **Confirm it is you**.'),
+      list(
+        '**A code from my authenticator app**: the six digits it shows now.',
+        '**One of my recovery codes**: it is used up by doing this.',
+        '**My password**: offered only on a relaxed server, and only to an operator who has no authenticator app yet. Once you have one, the password alone is never enough.'
+      ),
+      p('Give it once and you can make changes for the next **ten minutes**; signing in with your second step starts those ten minutes too, so you are usually asked only after a long pause. **Cancel** leaves the change undone. A wrong code is counted like a wrong code at sign-in.')
+    ]),
+    section('security-operators', 'Operators: second step, locks and sign-outs', [
+      p('The **Operators** screen (Administrators only) shows, for each operator:'),
+      list(
+        '**Second step**: **None yet**, or **Authenticator app** (with how many), and a hover shows the devices and when each was last used. It never shows a key or a code.',
+        'Status marks beside **Active** or **Switched off**: **Locked** (too many wrong passwords or codes; the operator cannot sign in for a while), **Waiting for first sign-in** (never signed in) and **Must choose a new password** (on a strict server they will be asked to at the next sign-in).'
+      ),
+      table(['Button', 'What it does'], [
+        ['**Unlock**', 'Appears on a locked operator. Clears the lock that the operator\'s own wrong tries put on the account, so they can try again at once. A lock on an address stays.'],
+        ['**Sign out everywhere**', 'Signs the operator out of every place they are signed in. They can sign in again with their password and second step. Not offered for your own line: use the Security screen.'],
+        ['**Switch off** / **Switch on**', 'Switches an operator off or on, as before. A switched-off operator is signed out at once.']
+      ], 'The buttons on the Operators screen'),
+      p('**Add operator** works as before: a name, an e-mail, a role and an initial password at least 12 characters long, handed over in person. On a strict server adding or changing an operator asks you to confirm it is you first, and the new operator must choose their own password and set up an authenticator app at their first sign-in.')
+    ]),
+    section('security-audit', 'The Audit trail', [
+      p('**Audit** (Administrators and support leads) is the record of what operators did on the platform: sign-ins and refusals, security changes, adding and changing operators, billing and plan changes, support and people actions, status-page posts and the e-mail settings. Each row says who, what, when and from which address. Nothing on the screen can change or delete a row, and the details never show a password, code, key or token.'),
+      steps(
+        'It opens on the **last seven days**. Change **From** and **To** to look further back; one view shows at most 90 days.',
+        'Narrow it with **Who**, **Kind of action**, **Action**, **Company**, words in the **text** box, or **Only what went wrong**, then press **Show**. **Back to the last 7 days** clears them.',
+        'Rows come **fifty at a time**, newest first, with a count of all that match. **Older** and **Newer** move between pages. **Show details** opens a row\'s own record.',
+        '**Download as CSV** saves the rows that match as a file for a spreadsheet, up to 50,000 rows. It asks you to confirm it is you first, and the server writes down that the file was made.'
+      ),
+      p('Failed sign-ins for an account that does not exist are written down only once for each address in a quarter of an hour, so the record cannot be filled by trying.'),
+      p('The **Tour of this screen** button walks through it.')
+    ]),
+    section('security-banners', 'The notes at the top of the console', [
+      p('A note under the top bar appears when something about sign-in deserves attention, with a link to where it is put right. None is shown while all is in order.'),
+      table(['The note says', 'What it means'], [
+        ['You have no second step yet', 'You are on a relaxed server and have no authenticator app: your password alone signs you in. The link goes to the Security screen.'],
+        ['This server is set to relaxed', 'Administrators only. A second step is asked only of operators who have set one up. It is the setting for the roll-out; strict is the safe setting once everyone has a second step.'],
+        ['At least one active operator has no second step yet', 'Administrators only. The Operators screen shows which.'],
+        ['The first operator\'s password is still in the server\'s settings', 'Administrators only. The server was started with the first operator\'s password in its settings. It is good for nothing after the first sign-in and should be removed by the person who runs the server (the setting is called Platform__BootstrapPassword).']
+      ], 'The notes and what they mean')
+    ]),
+    section('security-limits', 'What is not here yet', [
+      notYet('There is no **Forgot your password** link, and no button for an Administrator to reset another operator\'s password or second step. If you lose your password, or your phone and your recovery codes together, ask the person who runs the server.'),
+      notYet('The second step is an authenticator app (and recovery codes) only. Passkeys, and a code sent by e-mail, are not built yet.'),
+      notYet('There is no list of addresses that are allowed to sign in, and operators are not told by e-mail when their password or second step changes.'),
+      notYet('Whether the server is strict or relaxed, and the secret it seals the authenticator keys with, are set in the server\'s own settings. The console shows them and works with them but cannot change them.')
+    ])
+  ]
+};
+
 /** Every chapter of the operator guide, in reading order. */
-export const OPERATOR_GUIDE: readonly Chapter[] = [EMAIL_CHAPTER];
+export const OPERATOR_GUIDE: readonly Chapter[] = [EMAIL_CHAPTER, SECURITY_CHAPTER];

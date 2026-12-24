@@ -1,10 +1,11 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, firstValueFrom, tap } from 'rxjs';
+import { Observable, firstValueFrom, map, tap } from 'rxjs';
 import {
   AccessCatalogDto, AccessGrantResultDto, AccessTreeDto, BulkAccessRequest, BulkAccessResultDto, ExpiringGrantDto, SetAccessRuleRequest
 } from '../models/access.model';
 import { ApiEnvelope } from '../models/api.model';
+import type { PlatformSecondFactorKind, PlatformSignInAnswer, PlatformSignInStepDto } from '../models/platform-security.model';
 import {
   BillingEventDto, EntitlementStateDto, FeatureModuleDto, ItemDefault, LedgerEntryDto, ModeName, NotificationDto, NotificationSummaryDto, PagedResult, PlanDto, PlatformOverviewDto,
   PlatformSessionDto, PlatformTenantDetailDto, PlatformTenantListItemDto, SavePlanRequest, SubscriptionDto, SubscriptionStatus
@@ -126,8 +127,63 @@ export class PlatformAuthService {
     return this.permissions().has(permission);
   }
 
-  login(email: string, password: string): Observable<PlatformSessionDto> {
-    return this.http.post<ApiEnvelope<PlatformSessionDto>>('/api/v1/platform/auth/login', { email, password }).pipe(unwrap(), tap((s) => this.adopt(s)));
+  /**
+   * The first step of the sign-in: e-mail and password. The answer is either the finished session (adopted here, as it always was) or the step to take next, with the one-use ticket that the next
+   * call carries in its body. The steps after this one are the methods below; each answers the same way.
+   */
+  login(email: string, password: string): Observable<PlatformSignInAnswer> {
+    return this.step('login', { email, password });
+  }
+
+  /** The step "change_password": the operator's own new password (at least 12 characters). */
+  changePassword(ticket: string, newPassword: string): Observable<PlatformSignInAnswer> {
+    return this.step('change-password', { ticket, newPassword });
+  }
+
+  /** The step "enrol_factor", part one: a new authenticator secret (and the address for the QR picture) for this sign-in. */
+  beginTotp(ticket: string): Observable<PlatformSignInAnswer> {
+    return this.step('enrol/totp/begin', { ticket });
+  }
+
+  /** The step "enrol_factor", part two: the first code the app shows proves it is set up; the answer shows the recovery codes once. */
+  confirmTotp(ticket: string, code: string, label: string): Observable<PlatformSignInAnswer> {
+    return this.step('enrol/totp/confirm', { ticket, code, label });
+  }
+
+  /** The step "recovery_codes": the operator says the codes are kept, and the sign-in finishes. */
+  acknowledgeRecoveryCodes(ticket: string): Observable<PlatformSignInAnswer> {
+    return this.step('enrol/acknowledge', { ticket });
+  }
+
+  /** The step "second_factor": the six digits of the authenticator app, or one recovery code. */
+  verifySecondFactor(ticket: string, kind: PlatformSecondFactorKind, code: string): Observable<PlatformSignInAnswer> {
+    return this.step('second-factor/verify', { ticket, kind, code });
+  }
+
+  /** Every step of the sign-in answers with `{ step, ... }`: the last one carries the session itself (and sets the refresh cookie), the others the next ticket. */
+  private step(route: string, body: object): Observable<PlatformSignInAnswer> {
+    return this.http.post<ApiEnvelope<PlatformSignInStepDto | (PlatformSessionDto & { step: 'signed_in' })>>(`/api/v1/platform/auth/${route}`, body).pipe(
+      unwrap(),
+      map((result): PlatformSignInAnswer => {
+        if (result.step === 'signed_in') {
+          const { step: _done, ...session } = result;
+          return { kind: 'signed_in', session };
+        }
+        return { kind: 'step', next: result };
+      }),
+      tap((answer) => { if (answer.kind === 'signed_in') this.adopt(answer.session); })
+    );
+  }
+
+  /**
+   * A change the operator made to their own credentials (a new password, a second step added or removed, new recovery codes) ended every access token made before it, and the answer carries a fresh
+   * one for this same sign-in: keep working with that, and it is renewed from the cookie as always.
+   */
+  adoptToken(accessToken: string, accessTokenExpiresAtUtc: string): void {
+    const now = this._session();
+    if (!now) return;
+    this._session.set({ ...now, accessToken, accessTokenExpiresAtUtc });
+    this.scheduleRefresh(accessTokenExpiresAtUtc);
   }
 
   /** Ends this operator's sign-in on this browser: the server revokes the session and removes the cookie, and every open tab is signed out. */

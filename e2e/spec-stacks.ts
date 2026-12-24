@@ -12,3 +12,10 @@ export const MANUAL_PROVIDER_SPECS = /(offline-recorded-payment|recorded-offline
  * by scripts/serve-dist.mjs with the rules of vercel.json (`playwright.seo.config.ts`, `scripts/seo-e2e-server.mjs`). They run on that stack only.
  */
 export const SEO_STACK_SPECS = /public-seo-[a-z-]+\.spec\.ts$/;
+
+/**
+ * The operator console's STRICT sign-in specs (operator security programme, work package 11). The default stack runs the server's Relaxed mode, where an operator signs in with the password alone,
+ * because most specs are not about the sign-in; these are about it, and need the server's default (Strict) with an API, a website and a database of their own (`playwright.strict.config.ts`,
+ * `e2e/strict-e2e-stack.ts`). Their names end in `-strict.spec.ts`, so a spec lands on this stack by its name and on no other.
+ */
+export const STRICT_STACK_SPECS = /platform-[a-z-]+-strict\.spec\.ts$/;
