@@ -37,6 +37,7 @@ export const PLATFORM_PERMISSIONS = {
   BILLING_MANAGE: 'platform.billing.manage',
   OPERATORS_MANAGE: 'platform.operators.manage',
   STATUS_MANAGE: 'platform.status.manage',
+  AUDIT_VIEW: 'platform.audit.view', // the audit trail of what operators did: Administrators and support leads (mirrors PlatformPermissions.AuditView)
   /** The e-mail providers (masked), their health, ZestPoint's own mail queue and what gave up. Administrators only. */
   EMAIL_VIEW: 'platform.email.view',
   /** Add, edit, test, switch, disable and delete providers; re-seal; resend, cancel, requeue and dismiss. Administrators only. */
