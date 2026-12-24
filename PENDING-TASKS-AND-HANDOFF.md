@@ -1,6 +1,6 @@
 # ZestPoint — pending tasks and hand-off (the "findings loop")
 
-Last updated: 2026-12-24 (after A3 was committed on `dev`), by the lead session. Done items are struck through (`- [x] ~~...~~`); pending items are `- [ ]`.
+Last updated: 2026-12-24 (A3 committed on `dev`; backend C launched), by the lead session. Done items are struck through (`- [x] ~~...~~`); pending items are `- [ ]`.
 Purpose: you can clear the conversation and a fresh session can continue from this file alone. Keep this file current: strike a task when it is committed, add new ones as they come.
 This file is committed (the owner asked on 2026-12-23 for it to be pushed with the rest); after editing it, commit it by explicit path.
 
@@ -22,7 +22,7 @@ Heads of the `dev` branches (A2 was reviewed, committed and PUSHED to `origin/de
 - phone `dev`: the merge of the Price look-up branch (`e7b2a3b`) on `b1f956c`.
 - **Price look-up (premium module `price_lookup`) merged into `dev` in all three repos on the owner's request "push and merge to dev" (2026-12-23).** It was built by another session ("Price look-up screen feature") in separate worktrees under `Applications\_worktrees\` on branch `feature/price-lookup-screens`. Merge notes: the only conflicts were the backend `architecture.md` and `DELIVERY.md` (both batches appended a section: A2 kept first, the Price look-up numbered 89 in architecture.md and 90 in DELIVERY.md); the feature added a 17th module, so three module-count assertions in `SubscriptionIntegrationTests.cs` were moved 16 -> 17 (commit `cfd6867`); focused verification of the merged backend: 834 of 836 on the broad A2 filter plus `PriceLookupTests` (the two failures were exactly those counts), then 91 of 91 on the affected classes after the fix. Phone and website merges were clean (not re-run: the merged trees equal the feature tips plus only what `dev` added). Another live session works in `_worktrees`: before touching the main folders or pushing, check `ListAgents`.
 Working trees: backend clean except the untracked `ZestPoint/App_Data/uploads/` that must never be staged (the owner chose on 2026-12-23 NOT to push it); website clean after the notepad commit.
-RUNNING: nothing (A3 was reviewed and committed on 2026-12-24).
+RUNNING (2026-12-24 14:16): backend batch C (operator security WP5 allow-list + WP6 reset/activation/Administrator reset/notices/break-glass + WP7 e-mailed code factor), ONE background agent (`a28db35decb44171f`, lock holder `c`, brief `S\c-brief.md` = `findings-loop-handoff\live\briefs\c-brief.md`, progress note `S\c-progress.md`; e2e ports 4392/5292, database `zestpoint_c_e2e`). Backend `dev` HEAD is still `58e9f84`; the agent leaves the tree edited and never commits. When it reports: review with the section 5 checklist, then commit by explicit paths. If it stalls: check the date, `S\TESTLOCK`, `ListAgents`, then `SendMessage` it from its progress note.
 Finding-number ranges: W14 used FND-352/353; P5 used FND-360/361 (FND-362..369 free for the phone); A1 used FND-370..382, A2 used FND-383..389 and A3 used FND-390..395 (FND-396..399 free for the backend); W15 used FND-400..405 (FND-406..419 free for the website). Next free for a new batch: FND-420+ (check `findings.md` first).
 To push after the next batch: `git push origin dev` in each repo that changed (phone has nothing new).
 
@@ -45,7 +45,7 @@ To push after the next batch: `git push origin dev` in each repo that changed (p
 
 ## 3. Pending — in order
 ### 3a. In flight (review each report, then commit by explicit paths)
-- (none right now) A3 was reviewed and committed on 2026-12-24 (see 3b).
+- Backend C (WP5-WP7) launched 2026-12-24 14:16 (see section 1, RUNNING). Three parts in order (allow-list; reset/activation/reset-factors/enrolment code/notices/break-glass; e-mailed code factor); a coherent part 1 or parts 1-2 is a valid result. Lead defaults D-C1..D-C11 are in the brief; no website edit, no migration. Next after C: D passkeys (WP10), then website W-A/W-B/W-C (the reset page `/platform/reset` must exist before C is deployed).
 
 ### 3b. Operator security programme (design: `findings-loop-handoff\designs\design-operator-security.md`; owner answers in memory `zestpoint-findings-loop-answers.md` round 3)
 - [x] ~~A2 backend WP2 `edca85f` (on `dev`, pushed): sign-in state machine (tickets, change password, TOTP enrolment, recovery codes, second factor verify with TOTP or recovery code, `Platform:SecurityMode` Strict (default) / Relaxed, token claims `sid/av/amr` + one-query `OnTokenValidated`, Strict refresh rule, sign-in audit with the volume rule, bootstrap `MustChangePassword`); 5 new anonymous routes; 97 new tests (91 red on old code), 146 mutants (143 killed, 3 argued equivalent), focused 180/180, broad regression 822/822 over 57 classes, website `e2e/platform-session.spec.ts` 6/6 against a Relaxed build; no migration; findings FND-383..389, FND-371 and FND-373 fixed, FND-370/372/377 partly~~. NOT built on purpose (later packages): enrolment-code stage, `second-factor/begin`, passkeys, e-mail factor, forgot/reset, allow-list, step-up, Security controller, audit screen, `InitialPasswordExpiresAtUtc`.
