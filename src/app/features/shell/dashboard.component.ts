@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiEnvelope } from '../../core/models/api.model';
-import { SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
+import { FEATURES, SCREEN_PERMISSIONS } from '../../core/models/rbac.model';
 import { APP_NAV, NavDefinition, permissionsOf } from '../../core/navigation/app-nav';
 import { toApiError } from '../../core/services/api.util';
 import { AccessService } from '../../core/services/access.service';
@@ -24,6 +24,9 @@ interface DashboardSummary {
 /**
  * Landing screen after sign-in. Every figure is read from the server (open bills, today's sales, low-stock items) and is withheld by the
  * server for people who may not see it; setup progress comes from the company's real onboarding state. Nothing here is sample data.
+ *
+ * The "Finish setting up" list opens the set-up WIZARD at the step in the row (`/onboarding?step=`), not the real screens, so the tracker stays with the owner (FND-422). The optional Price Checker row is
+ * labelled optional and never counts; the card goes when the required steps are done (the server's `isComplete`).
  */
 @Component({
     selector: 'zp-dashboard',
@@ -76,11 +79,11 @@ interface DashboardSummary {
           <h2 id="setup-heading" class="font-bold">Finish setting up ({{ progress()?.percent }}%)</h2>
         </div>
         <ul class="mt-3 space-y-2">
-          @for (s of progress()?.steps ?? []; track s.step) {
+          @for (s of setupSteps(); track s.step) {
             <li class="flex items-center justify-between gap-3 text-sm" [attr.data-testid]="'step-' + s.step">
-              <span>{{ s.completed ? 'Done:' : 'To do:' }} {{ label(s.step) }}</span>
+              <span>{{ s.completed ? 'Done:' : s.optional ? 'Optional:' : 'To do:' }} {{ label(s.step) }}</span>
               @if (s.completed) { <zp-status-badge tone="success">Complete</zp-status-badge> }
-              @else { <a [routerLink]="route(s.step)" class="btn-primary text-sm">Open</a> }
+              @else { <a routerLink="/onboarding" [queryParams]="{ step: s.step }" class="text-sm" [class]="s.optional ? 'btn-outline' : 'btn-primary'">Open</a> }
             </li>
           }
         </ul>
@@ -100,6 +103,9 @@ export class DashboardComponent implements OnInit {
   protected readonly quickAccess = computed<NavDefinition[]>(() => APP_NAV.filter((n) => n.quickAccess && this.auth.hasAnyPermission(permissionsOf(n))
     && this.access.canShow(n) && !this.auth.locked()));
   protected readonly canSetUp = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.SETTINGS_COMPANY_MANAGE));
+  /** The optional Price Checker row is for a person who may set it up in a company whose plan has the look-up (and may change it); it never counts towards the percentage, which is the server's. */
+  private readonly canPriceChecker = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.PRICE_LOOKUP_MANAGE) && this.auth.accessModeFor(FEATURES.PRICE_LOOKUP) === 'full');
+  protected readonly setupSteps = computed(() => (this.progress()?.steps ?? []).filter((s) => s.step !== 'PriceChecker' || this.canPriceChecker()));
 
   async ngOnInit(): Promise<void> {
     try {
@@ -108,10 +114,6 @@ export class DashboardComponent implements OnInit {
   }
 
   protected label(step: string): string {
-    return ({ Company: 'Company details', Branding: 'Brand your workspace', Staff: 'Invite staff and set roles', Subscription: 'Choose a plan and payment method' } as Record<string, string>)[step] ?? step;
-  }
-
-  protected route(step: string): string {
-    return ({ Branding: '/onboarding', Staff: '/app/staff', Subscription: '/app/subscription' } as Record<string, string>)[step] ?? '/app/dashboard';
+    return ({ Company: 'Company details', Branding: 'Brand your workspace', Staff: 'Invite staff and set roles', Subscription: 'Choose a plan and payment method', PriceChecker: 'Set up the Price Checker (optional)' } as Record<string, string>)[step] ?? step;
   }
 }

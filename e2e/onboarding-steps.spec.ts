@@ -5,6 +5,10 @@ import { registerViaUi } from './helpers';
  * The set-up wizard carries on past the brand. "Set up staff & roles" and "Choose your plan" on the "Your brand is live" panel open the
  * staff and plan steps INSIDE the wizard (the real Staff & roles and Subscription screens in their embedded form), so an owner is never
  * thrown out into the application frame with no way to choose a plan or go through the other options. Leaving is the owner's choice.
+ *
+ * Since 2026-12-25 a company whose plan has the price look-up and a person who holds `pricelookup.manage` (the owner) also has an OPTIONAL fifth step, the Price Checker (e2e/price-checker-kiosk.spec.ts): the
+ * steps are counted "of 5", and the optional one never counts towards the percentage or towards finishing. A step named in the address (`/onboarding?step=Staff`, which the dashboard's checklist uses) is
+ * opened only when it is open.
  */
 
 /** Registers, publishes the starter brand and stops on the "Your brand is live" panel. */
@@ -22,6 +26,18 @@ test.describe('Set-up wizard: staff and plan are steps inside it', () => {
     await expect(page.getByTestId('wizard-step-Subscription')).toHaveCount(0);
   });
 
+  test('a step named in the address opens only when it is open: before the brand is published the wizard starts at the brand', async ({ page }) => {
+    await registerViaUi(page);
+    await page.goto('/onboarding?step=Staff');
+    await expect(page.getByTestId('wizard-step-Branding')).toBeVisible();
+    await expect(page.getByTestId('panel-staff')).toHaveCount(0);
+    await expect(page.getByTestId('save-continue')).toBeVisible();                       // the brand editor, as ever
+    await expect(page.getByText('Step 2 of 5: Brand')).toBeVisible();
+    await page.goto('/onboarding?step=PriceChecker');
+    await expect(page.getByTestId('panel-pricechecker')).toHaveCount(0);
+    await expect(page.getByTestId('save-continue')).toBeVisible();
+  });
+
   test('from "Your brand is live" the owner sets up staff and chooses a plan without leaving the wizard', async ({ page }) => {
     await brandIsLive(page);
     await expect(page.getByTestId('progress-percent')).toHaveText('50% complete');
@@ -30,7 +46,7 @@ test.describe('Set-up wizard: staff and plan are steps inside it', () => {
     await page.getByTestId('go-staff').click();
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId('panel-staff')).toBeVisible();
-    await expect(page.getByText('Step 3 of 4: Staff & roles')).toBeVisible();
+    await expect(page.getByText('Step 3 of 5: Staff & roles')).toBeVisible();
     await expect(page.getByTestId('tab-staff')).toBeVisible();
     await expect(page.getByTestId('tab-roles')).toBeVisible();
     await expect(page.getByTestId('tab-activity')).toHaveCount(0);
@@ -50,7 +66,7 @@ test.describe('Set-up wizard: staff and plan are steps inside it', () => {
     await page.getByTestId('staff-next').click();
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId('panel-plan')).toBeVisible();
-    await expect(page.getByText('Step 4 of 4: Plan')).toBeVisible();
+    await expect(page.getByText('Step 4 of 5: Plan')).toBeVisible();
     await expect(page.getByTestId('plan-name')).toHaveText('Enterprise Lounge');
     await expect(page.getByTestId('usage')).toHaveCount(0);
     await expect(page.getByTestId('billing-table')).toHaveCount(0);
@@ -68,9 +84,12 @@ test.describe('Set-up wizard: staff and plan are steps inside it', () => {
     await expect(page.getByTestId('progress-percent')).toHaveText('100% complete');
 
     await expect(page.getByTestId('finish-setup')).toHaveText('Finish and go to the dashboard');
+    // The optional Price Checker step is not done and never counts: 100% and a finished set-up without it, and it is offered from here.
+    await expect(page.getByTestId('wizard-step-PriceChecker')).toContainText('Optional');
+    await expect(page.getByTestId('plan-next')).toHaveText('Next: the Price Checker (optional)');
     await page.getByTestId('finish-setup').click();
     await expect(page).toHaveURL(/\/app\/dashboard$/);
-    await expect(page.getByTestId('setup-checklist')).toHaveCount(0);   // nothing is left to set up
+    await expect(page.getByTestId('setup-checklist')).toHaveCount(0);   // nothing REQUIRED is left to set up: the optional step does not keep the list on screen
   });
 
   test('a step can be skipped, the tracker moves between steps, and a reload resumes at the first step not done', async ({ page }) => {
@@ -79,7 +98,7 @@ test.describe('Set-up wizard: staff and plan are steps inside it', () => {
     // Straight to the plan from the brand panel, back to staff with the tracker, then skip staff.
     await page.getByTestId('go-subscription').click();
     await expect(page.getByTestId('panel-plan')).toBeVisible();
-    await expect(page.getByText('Step 4 of 4: Plan')).toBeVisible();
+    await expect(page.getByText('Step 4 of 5: Plan')).toBeVisible();
     await page.getByTestId('plan-back').click();
     await expect(page.getByTestId('panel-staff')).toBeVisible();
     await page.getByTestId('wizard-step-Branding').click();
@@ -91,7 +110,7 @@ test.describe('Set-up wizard: staff and plan are steps inside it', () => {
     // Nothing was finished, so a fresh load opens at step 3 (the first not done), and still inside the wizard.
     await page.reload();
     await expect(page).toHaveURL(/\/onboarding$/);
-    await expect(page.getByText('Step 3 of 4: Staff & roles')).toBeVisible();
+    await expect(page.getByText('Step 3 of 5: Staff & roles')).toBeVisible();
     await expect(page.getByTestId('panel-staff')).toBeVisible();
 
     // Skipping the rest leaves for the dashboard, which lists what is still to do.
