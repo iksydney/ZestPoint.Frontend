@@ -7,11 +7,15 @@ import { money, quantity } from '../../core/receipt/receipt-render';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BranchContextService } from '../../core/services/branch-context.service';
+import { KioskService } from '../../core/services/kiosk.service';
 import { LookupDeviceService } from '../../core/services/lookup-device.service';
 import { PriceLookupApi } from '../../core/services/price-lookup.service';
 import { IconName } from '../../shared/ui/icon-paths';
+import { KioskTapComponent } from '../../shared/ui/kiosk-tap.component';
 import { BranchPickerComponent } from '../../shared/ui/ops-chrome.components';
 import { ZpIconComponent } from '../../shared/ui/zp-icon.component';
+import { KioskRestoreComponent } from './kiosk-restore.component';
+import { PriceCheckerSetupComponent } from './price-checker-setup.component';
 import { LookupPictureComponent } from './price-lookup-picture.component';
 
 type Phase = 'start' | 'loading' | 'item' | 'list' | 'notfound' | 'error';
@@ -22,7 +26,7 @@ interface Problem { readonly words: string; readonly detail: string | null; read
 /** How long a shopper's screen keeps an answer with nobody touching it, and how long it keeps a "not found" (owner's decision, 2026-12-23). */
 const IDLE_ANSWER_MS = 20_000;
 const IDLE_NOT_FOUND_MS = 8_000;
-/** Press and hold the title this long to sign a shopper-facing device out. */
+/** Press and hold the title this long to sign a shopper-facing device out (or, on a Price Checker that hides the other screens, to open "Bring the screens back"). */
 const HOLD_SIGN_OUT_MS = 2_000;
 const STAFF_OFF_WORDS = 'Stock details are not switched on for this company.';
 const STAFF_FAILED_WORDS = 'Stock details could not be loaded.';
@@ -52,21 +56,27 @@ const AVAILABILITY: Readonly<Record<Exclude<PriceLookupAvailability, 'not_tracke
  * The staff view (also `pricelookup.staff`) keeps its answer, has an ordinary Sign out, and asks the server for the item's staff panel (a route of its own) AFTER the card is up: the price never waits on the panel, and a panel that
  * cannot be had (refused, no connection) is simply not drawn. On a look-up-only device (LookupDeviceService) the customer view has no visible way out: pressing and holding the title for two
  * seconds signs out, and a hidden button that appears when it is reached with Tab does the same for a keyboard.
+ *
+ * A customer-view device whose company hides the other screens (KIOSK MODE, KioskService; owner's decisions 2026-12-25) goes further: a "Tap to start" screen takes it full screen, there is no way to sign out,
+ * and pressing and holding the title for two seconds opens "Bring the screens back", where a person who may set the Price Checker up types one pair of their details (staff code and PIN, or e-mail and password).
+ * The staff view and every account with other screens are never changed by it. A person who holds `pricelookup.manage` finds a small set-up panel at the foot of the screen (not on a hidden device).
  */
 @Component({
   selector: 'zp-price-lookup',
-  imports: [BranchPickerComponent, LookupPictureComponent, TenantTimePipe, ZpIconComponent],
+  imports: [BranchPickerComponent, KioskRestoreComponent, KioskTapComponent, LookupPictureComponent, PriceCheckerSetupComponent, TenantTimePipe, ZpIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6" data-testid="price-lookup" [attr.data-mode]="staffRight() ? 'staff' : 'customer'">
+    <zp-kiosk-tap />
+    @if (restoreOpen()) { <zp-kiosk-restore (closed)="restoreOpen.set(false)" /> }
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 p-3 sm:p-6" data-testid="price-lookup" [attr.data-mode]="staffRight() ? 'staff' : 'customer'" [attr.data-kiosk]="kiosk.active() ? 'on' : 'off'">
       <header class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="select-none text-xl font-bold sm:text-2xl" style="touch-action: none; -webkit-touch-callout: none" data-testid="lookup-title"
+        <h1 class="relative z-[60] select-none text-xl font-bold sm:text-2xl" style="touch-action: none; -webkit-touch-callout: none" data-testid="lookup-title"
             (pointerdown)="holdStart()" (pointerup)="holdEnd()" (pointerleave)="holdEnd()" (pointercancel)="holdEnd()" (contextmenu)="$event.preventDefault()">Price Look-up</h1>
         <div class="flex flex-wrap items-center gap-3">
           @if (staffRight()) { <span class="app-badge app-badge-primary px-3 py-1 text-sm" data-testid="lookup-mode">Staff view</span> }
           <zp-branch-picker />
           @if (signOutButton()) { <button type="button" class="btn-outline min-h-[56px] px-5 text-base" data-testid="lookup-sign-out" (click)="signOut()">Sign out</button> }
-          @if (signOutByHold()) { <button type="button" class="btn-outline sr-only text-base focus:not-sr-only focus:min-h-[56px] focus:px-5" data-testid="lookup-sign-out-keyboard" (click)="signOut()">Sign out</button> }
+          @if (signOutByHold() && !kiosk.active()) { <button type="button" class="btn-outline sr-only text-base focus:not-sr-only focus:min-h-[56px] focus:px-5" data-testid="lookup-sign-out-keyboard" (click)="signOut()">Sign out</button> }
         </div>
       </header>
 
@@ -261,6 +271,8 @@ const AVAILABILITY: Readonly<Record<Exclude<PriceLookupAvailability, 'not_tracke
           </ul>
         </nav>
       }
+
+      @if (canManage() && !kiosk.active()) { <zp-price-checker-setup /> }
     </div>
   `
 })
@@ -270,6 +282,7 @@ export class PriceLookupComponent {
   private readonly branches = inject(BranchContextService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly device = inject(LookupDeviceService);
+  protected readonly kiosk = inject(KioskService);
 
   protected readonly money = money;
   protected readonly quantity = quantity;
@@ -285,6 +298,8 @@ export class PriceLookupComponent {
   protected readonly total = signal(0);
   protected readonly listTitle = signal('');
   protected readonly moreBusy = signal(false);
+  /** "Bring the screens back" is open (a Price Checker that hides the other screens, after the title was held). */
+  protected readonly restoreOpen = signal(false);
   protected readonly categories = signal<readonly PriceLookupCategoryDto[]>([]);
   protected readonly activeCategory = signal<string | null>(null);
   protected readonly detail = signal<string | null>(null);
@@ -300,6 +315,8 @@ export class PriceLookupComponent {
   /** On a look-up-only device the staff view has an ordinary Sign out; the customer view hides it behind a long press on the title (and a Tab-reachable button). */
   protected readonly signOutButton = computed(() => this.device.lookupOnly() && this.staffRight());
   protected readonly signOutByHold = computed(() => this.device.lookupOnly() && !this.staffRight());
+  /** The person may set the Price Checker up: the small set-up panel is for them. The server refuses anybody else. */
+  protected readonly canManage = computed(() => this.auth.hasPermission(SCREEN_PERMISSIONS.PRICE_LOOKUP_MANAGE));
 
   private seq = 0;
   private again: (() => void) | null = null;
@@ -325,7 +342,9 @@ export class PriceLookupComponent {
         if (branch) void this.loadCategories(branch);
       });
     });
-    this.destroyRef.onDestroy(() => this.clearTimers());
+    // A shopper's device asks whether the company hides the other screens (and goes on asking while there is no connection); anybody else's look-up is never touched by it.
+    this.kiosk.begin();
+    this.destroyRef.onDestroy(() => { this.clearTimers(); this.kiosk.end(); });
   }
 
   // ---- What the person does -------------------------------------------------------------------
@@ -416,11 +435,17 @@ export class PriceLookupComponent {
     void this.auth.logout();
   }
 
-  /** Press and hold the title: signs a look-up-only customer device out after two seconds. Does nothing anywhere else. */
+  /**
+   * Press and hold the title: signs a look-up-only customer device out after two seconds, or, on one whose company hides the other screens, opens "Bring the screens back" (there is no sign-out there: the
+   * device is released by a person's details, not by a shopper's finger). Does nothing anywhere else.
+   */
   protected holdStart(): void {
     if (!this.signOutByHold()) return;
     this.holdEnd();
-    this.holdTimer = setTimeout(() => { this.holdTimer = null; this.signOut(); }, HOLD_SIGN_OUT_MS);
+    this.holdTimer = setTimeout(() => {
+      this.holdTimer = null;
+      if (this.kiosk.active()) this.restoreOpen.set(true); else this.signOut();
+    }, HOLD_SIGN_OUT_MS);
   }
 
   protected holdEnd(): void {
