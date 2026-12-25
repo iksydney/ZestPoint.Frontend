@@ -126,7 +126,12 @@ export const SCREEN_PERMISSIONS = {
    * (price now, special, pack sizes, in stock or not); `staff` is added for the staff view (exact quantity on hand, bins, other branches). Keep in sync.
    */
   PRICE_LOOKUP_USE: 'pricelookup.use',
-  PRICE_LOOKUP_STAFF: 'pricelookup.staff'
+  PRICE_LOOKUP_STAFF: 'pricelookup.staff',
+  /**
+   * Set the Price Checker up (who uses it, and whether a shopper's device shows only the look-up) and bring the other screens back on such a device by typing the details of someone who holds it
+   * (owner's decisions, 2026-12-25). Held by the owner and a new company's Company Administrator, and never by the two ready-made Price Checker roles. Mirrors the backend Permissions.PriceLookup.Manage: keep in sync.
+   */
+  PRICE_LOOKUP_MANAGE: 'pricelookup.manage'
 } as const;
 
 export type ScreenPermission = (typeof SCREEN_PERMISSIONS)[keyof typeof SCREEN_PERMISSIONS];

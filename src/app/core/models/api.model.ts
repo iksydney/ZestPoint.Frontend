@@ -20,7 +20,8 @@ export type EnterpriseTypeCode =
 
 export type EnterpriseCategory = 'Retail' | 'Hospitality' | 'Group' | 'Other';
 export type BrandingColorScheme = 'Light' | 'Dark' | 'System';
-export type OnboardingStep = 'Company' | 'Branding' | 'Staff' | 'Subscription';
+/** Mirrors the backend OnboardingStep (serialised as its name). `PriceChecker` is the one OPTIONAL step (owner's decision, 2026-12-25): it never counts towards `percent` or `isComplete`. */
+export type OnboardingStep = 'Company' | 'Branding' | 'Staff' | 'Subscription' | 'PriceChecker';
 
 export interface EnterpriseTypeDto {
   readonly id: string;
@@ -122,6 +123,8 @@ export interface OnboardingStepDto {
   readonly step: OnboardingStep;
   readonly key: string;
   readonly completed: boolean;
+  /** True only for the Price Checker step: it can be done or skipped and the server's `percent` and `isComplete` ignore it. */
+  readonly optional: boolean;
 }
 
 export interface OnboardingProgressDto {
