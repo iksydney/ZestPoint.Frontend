@@ -77,6 +77,7 @@ const AVAILABILITY: Readonly<Record<Exclude<PriceLookupAvailability, 'not_tracke
           <zp-branch-picker />
           @if (signOutButton()) { <button type="button" class="btn-outline min-h-[56px] px-5 text-base" data-testid="lookup-sign-out" (click)="signOut()">Sign out</button> }
           @if (signOutByHold() && !kiosk.active()) { <button type="button" class="btn-outline sr-only text-base focus:not-sr-only focus:min-h-[56px] focus:px-5" data-testid="lookup-sign-out-keyboard" (click)="signOut()">Sign out</button> }
+          @if (signOutByHold() && kiosk.active()) { <button type="button" class="btn-outline sr-only text-base focus:not-sr-only focus:min-h-[56px] focus:px-5" data-testid="lookup-restore-keyboard" (click)="restoreOpen.set(true)">Bring the screens back</button> }
         </div>
       </header>
 

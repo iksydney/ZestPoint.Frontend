@@ -114,6 +114,6 @@ export class DashboardComponent implements OnInit {
   }
 
   protected label(step: string): string {
-    return ({ Company: 'Company details', Branding: 'Brand your workspace', Staff: 'Invite staff and set roles', Subscription: 'Choose a plan and payment method', PriceChecker: 'Set up the Price Checker (optional)' } as Record<string, string>)[step] ?? step;
+    return ({ Company: 'Company details', Branding: 'Brand your workspace', Staff: 'Invite staff and set roles', Subscription: 'Choose a plan and payment method', PriceChecker: 'Set up the Price Checker' } as Record<string, string>)[step] ?? step;
   }
 }

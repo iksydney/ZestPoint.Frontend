@@ -65,10 +65,14 @@ async function device(browser: Browser, who: Registered, code: string, pin: stri
 /** The device's own memory that it is a Price Checker that hides the other screens. */
 const flagOf = (page: Page): Promise<{ slug: string; hide: boolean } | null> => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null') as { slug: string; hide: boolean } | null, FLAG);
 
-/** Gives the one touch that "Tap to start" asks for, when it is on screen (it covers the page until somebody touches it). */
+/**
+ * Gives the one touch that "Tap to start" asks for, when it is on screen (it covers the page until somebody touches it). A page that has only just loaded has not drawn it yet, so it is waited for a moment:
+ * a check made at once would pass by and the overlay would then take the next click.
+ */
 async function tapIfAsked(page: Page): Promise<void> {
   const tap = page.getByTestId('kiosk-tap');
-  if (await tap.isVisible()) await tap.click();
+  try { await tap.waitFor({ state: 'visible', timeout: 4_000 }); } catch { return; }   // not asked (the page is already full screen, or not a hidden device)
+  await tap.click();
 }
 
 /** Press and hold the title for two full seconds (a shorter press does nothing). */
@@ -288,6 +292,16 @@ test.describe('Price Checker: a shopper\'s device that hides the other screens',
     await page.getByTestId('kiosk-restore-cancel').click();
     await expect(page.getByTestId('kiosk-restore')).toHaveCount(0);
     await expect(page.getByTestId('price-lookup')).toHaveAttribute('data-kiosk', 'on');
+
+    // A person at a keyboard has the same way in: a button that is out of sight until Tab reaches it (the hold is a pointer's gesture), and Escape closes the window again.
+    const keyboardWay = page.getByTestId('lookup-restore-keyboard');
+    await keyboardWay.focus();
+    await expect(keyboardWay).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('kiosk-restore')).toBeVisible();
+    await expect(page.getByTestId('kiosk-restore-code')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('kiosk-restore')).toHaveCount(0);
 
     // Another address, typed or bookmarked, is brought back to the look-up.
     await page.goto('/app/dashboard');
