@@ -45,14 +45,14 @@ export const FIRST_DAY: Chapter = {
       shot('register-type', 'Registration, step 1: the type of business.', 'The first step of registering a business in ZestPoint, asking what type of business is being registered, with a search box and the three steps shown above.')
     ]),
     section('fd-brand', '2. Choose your brand', [
-      p('The next screen is a set-up wizard with four steps: Company (done by registration), **Brand**, **Staff & roles** and **Plan**. Brand is first.'),
+      p('The next screen is a set-up wizard with four steps: Company (done by registration), **Brand**, **Staff & roles** and **Plan**. Brand is first. If your plan includes **Price Look-up**, there is also an optional fifth step, **Price Checker**, after Plan (see **For the owner**, **A price look-up screen for the shop floor**).'),
       steps(
         'On the **Identity** tab, type your company name and a short name, and add a tagline if you like. Add a logo; without one, ZestPoint makes a tile from your initials.',
         'On the **Colours** tab, pick a **Theme preset**. Every preset meets the contrast rules for easy reading. A preset with a dark background gives a dark ZestPoint, and a light one gives a light ZestPoint. Change any colour and the theme becomes your own.',
         'The **Type & receipt** tab is for the writing on your receipts.',
         'Press **Preview theme** to see it on sample screens, then **Save and continue**. If a colour pair is too hard to read, ZestPoint tells you which and will not save until you fix it.'
       ),
-      p('When it is saved, the wizard tells you your brand is live and offers the next two steps on the same screen, so you do not have to leave it. **Staff & roles** is where you add the people who will use ZestPoint and give them roles. **Plan** is where you choose a plan and, if you like, save a payment method. Press **Skip for now** to leave either one for later; **Go to the dashboard** leaves the wizard, and the **Finish setting up** list on the dashboard shows what is left.'),
+      p('When it is saved, the wizard tells you your brand is live and offers the next two steps on the same screen, so you do not have to leave it. **Staff & roles** is where you add the people who will use ZestPoint and give them roles. **Plan** is where you choose a plan and, if you like, save a payment method. Press **Skip for now** to leave either one for later; **Go to the dashboard** leaves the wizard, and the **Finish setting up** list on the dashboard shows what is left. Each row of that list has an **Open** button that takes you back into the wizard at that step, with its tracker, so the steps are done in the one place. The optional Price Checker step is listed there too, marked **Optional**; it never counts towards the percentage, and the list goes away once Brand, Staff & roles and Plan are done.'),
       tip('Your logo and colours also appear on receipts and, on the phone, in the app. You can change them later under **Admin**, **Set-up**, **Branding**.'),
       shot('onboarding-brand', 'The Brand step of the set-up wizard, with a theme preset chosen.', 'The brand step of the ZestPoint set-up wizard on its Colours tab, with a theme preset list and colour fields on the left and a live preview on the right.')
     ]),
