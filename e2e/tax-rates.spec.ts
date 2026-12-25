@@ -14,7 +14,8 @@ import { fits } from './phone-helpers';
 async function ownerInApp(page: Page, type?: string): Promise<Registered> {
   const who = await registerViaUi(page, type ? { type } : {});
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
 }

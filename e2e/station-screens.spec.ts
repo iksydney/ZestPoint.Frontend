@@ -12,7 +12,8 @@ import { choose, contrastOf, registerViaUi, openPos } from './helpers';
 async function ownerWithKitchen(page: Page): Promise<void> {
   await registerViaUi(page, { type: 'Nightclub', barManMethod: true });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.goto('/app/settings/stations');
   await expect(page.getByTestId('station-screen-Bar')).toHaveText('Bar Orders');
@@ -199,7 +200,8 @@ test.describe('Each station is shown on one screen', () => {
     test.slow();
     await registerViaUi(page, { type: 'Nightclub', barManMethod: true });
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     await page.goto('/app/settings/stations');
 
@@ -305,7 +307,8 @@ test.describe('The new parts in both themes and on a phone', () => {
     test.slow();
     await registerViaUi(page, { type: 'Nightclub', barManMethod: true });                       // a dark theme; only the Bar exists, and it is on Bar Orders
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     const canvas = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas-rgb').trim());
     expect(Number(canvas.split(/\s+/)[0]), `the theme under test is dark (canvas ${canvas})`).toBeLessThan(80);
@@ -354,7 +357,8 @@ test.describe('The new parts in both themes and on a phone', () => {
     test.slow();
     await registerViaUi(page, { type: 'Restaurant' });                                          // a light theme; the stations are switched on in Settings
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     const canvas = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas-rgb').trim());
     expect(Number(canvas.split(/\s+/)[0]), `the theme under test is light (canvas ${canvas})`).toBeGreaterThan(180);

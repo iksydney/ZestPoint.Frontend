@@ -16,7 +16,8 @@ import { api } from './till-tax-helpers';
 async function barWithDemoData(page: Page): Promise<{ slug: string }> {
   const who = await registerViaUi(page, { type: 'Nightclub', barManMethod: true });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.goto('/app/settings/operations');
   await page.getByTestId('seed-demo').click();

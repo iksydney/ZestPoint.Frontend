@@ -9,7 +9,8 @@ test.describe('Laybys', () => {
   test('a bill is put on layby, a deposit is taken, and it is cancelled with authorisation less the fee', async ({ page }) => {
     const who = await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     // The company keeps 10% of what was paid when a layby is cancelled; the deposit and the days stay as they come (20%, 90 days).

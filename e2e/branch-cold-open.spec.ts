@@ -16,7 +16,8 @@ import { Registered, newContext, registerViaUi } from './helpers';
 async function ownerAtStaff(page: Page): Promise<Registered> {
   const who = await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
 }

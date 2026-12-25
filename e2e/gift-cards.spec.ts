@@ -19,7 +19,8 @@ test.describe('Gift cards', () => {
     test.slow();
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     // The company says how long a card lasts.

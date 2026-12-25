@@ -22,7 +22,8 @@ const ONE_BILL = /\/api\/v1\/orders\/[0-9a-f-]{36}$/;
 async function ownerWithCola(page: Page): Promise<void> {
   await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.goto('/app/inventory/items');
   await page.getByTestId('item-new').click();

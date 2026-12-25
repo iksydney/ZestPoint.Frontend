@@ -1,5 +1,5 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -25,13 +25,16 @@ const LEDGER_LABEL: Record<string, string> = {
  * Subscription, billing and access for the company: plan and status, what each module is doing and why, usage against the plan's limits,
  * payment method, plan changes, billing history and the entitlement ledger. Reachable while the workspace is restricted, so a company can
  * always pay its way out. Every figure comes from the server; nothing here decides what a company may do.
+ * Inside the set-up wizard (`embedded`) only the plan, the payment method and the plans are shown; the wizard supplies the heading.
  */
 @Component({
     selector: 'zp-subscription',
     imports: [CurrencyPipe, DecimalPipe, FormsModule, StatusBadgeComponent, TenantTimePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-    <div class="mb-4"><h1 class="text-2xl font-bold">Subscription</h1><p class="mt-1 text-sm text-ink/80">Your plan, what it includes, and how to pay for it. Times are shown in your company's time zone.</p></div>
+    @if (!embedded()) {
+      <div class="mb-4"><h1 class="text-2xl font-bold">Subscription</h1><p class="mt-1 text-sm text-ink/80">Your plan, what it includes, and how to pay for it. Times are shown in your company's time zone.</p></div>
+    }
     @if (error()) { <p class="sys-alert sys-alert-danger mb-3" role="alert" data-testid="sub-error">{{ error() }}</p> }
 
     @if (sub(); as s) {
@@ -79,7 +82,7 @@ const LEDGER_LABEL: Record<string, string> = {
       </section>
     }
 
-    @if (state(); as st) {
+    @if (!embedded() && state(); as st) {
       <section class="mb-4 grid gap-4 lg:grid-cols-2">
         <div class="app-card" aria-label="Usage">
           <h2 class="font-semibold">Usage against your plan</h2>
@@ -133,6 +136,7 @@ const LEDGER_LABEL: Record<string, string> = {
       </div>
     </section>
 
+    @if (!embedded()) {
     <section class="mb-6"><h2 class="mb-2 text-lg font-semibold">Billing history</h2>
       <div class="app-card overflow-x-auto p-0"><table class="app-table" data-testid="billing-table"><thead><tr><th>Date</th><th>Description</th><th class="text-right">Amount</th><th>Status</th></tr></thead>
         <tbody>@for (b of billing(); track b.id) { <tr><td class="whitespace-nowrap">{{ b.occurredAtUtc | tenantTime }}</td><td>{{ b.description }} <!-- @if (b.isDemo) { <zp-status-badge tone="warning">Demo</zp-status-badge> } (real money flow later, FND-027) -->@if (b.failureReason) { <span class="block text-xs text-danger">{{ b.failureReason }}</span> }</td>
@@ -150,6 +154,7 @@ const LEDGER_LABEL: Record<string, string> = {
       <ul class="space-y-2" data-testid="notices">@for (n of notices(); track n.id) {
         <li class="app-card" [class.opacity-60]="n.readAtUtc"><p class="font-medium">{{ n.title }}</p><p class="text-sm text-ink/80">{{ n.body }}</p><p class="text-xs text-ink/60">{{ n.dateCreated | tenantTime }}</p></li> }
         @empty { <li class="text-sm text-ink/70">No notices.</li> }</ul></section>
+    }
   `
 })
 export class SubscriptionComponent implements OnInit {
@@ -158,6 +163,8 @@ export class SubscriptionComponent implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
+
+  readonly embedded = input(false);
 
   protected readonly sub = signal<SubscriptionDto | null>(null);
   protected readonly state = signal<EntitlementStateDto | null>(null);

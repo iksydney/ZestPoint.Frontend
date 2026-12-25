@@ -9,7 +9,8 @@ test.describe('Consignment out', () => {
   test('goods go out to an agent, some are sold on a bill at the agreed price and one comes back', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     // The demonstration data gives the branch stock to send (48 tins of beans).
     await page.goto('/app/settings/operations');

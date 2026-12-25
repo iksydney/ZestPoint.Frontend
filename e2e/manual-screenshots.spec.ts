@@ -152,7 +152,8 @@ test.describe('The manual\'s pictures', () => {
     await registerViaUi(page, { name: 'Harbour Lounge', type: 'Lounge', barManMethod: true });
     await shoot(page, 'onboarding-brand', async () => { await page.getByTestId('tab-colors').click(); await expect(page.getByTestId('preset-select')).toBeVisible(); });
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas-rgb').trim()), { timeout: 15_000 }).not.toBe('11 18 32');   // the company's own (light) colours have been applied
     const canvas = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--canvas-rgb').trim());

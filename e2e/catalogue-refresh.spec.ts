@@ -18,7 +18,8 @@ const PRODUCTS = '**/api/v1/catalog/products**';
 async function ownerWithCola(page: Page): Promise<Registered> {
   const who = await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.goto('/app/inventory/items');
   await page.getByTestId('item-new').click();

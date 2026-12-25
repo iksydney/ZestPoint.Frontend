@@ -12,7 +12,8 @@ import { Registered, choose, newContext, registerViaUi, startShiftWhenAsked, ope
 async function shopWithDemoData(page: Page): Promise<Registered> {
   const who = await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.goto('/app/settings/operations');
   await page.getByTestId('seed-demo').click();
