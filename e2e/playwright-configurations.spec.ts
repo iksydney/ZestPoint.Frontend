@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import defaultConfig from '../playwright.config';
 import emailConfig from '../playwright.email.config';
+import consoleMockConfig from '../playwright.console-mock.config';
 import manualProviderConfig from '../playwright.manual-provider.config';
 import seoConfig from '../playwright.seo.config';
 import strictConfig from '../playwright.strict.config';
@@ -19,6 +20,7 @@ type Matcher = RegExp | string | readonly (RegExp | string)[] | undefined;
 interface Cfg { testMatch?: Matcher; testIgnore?: Matcher }
 const CONFIGS: Record<string, Cfg> = {
   'playwright.config.ts': defaultConfig as Cfg,
+  'playwright.console-mock.config.ts': consoleMockConfig as Cfg,
   'playwright.email.config.ts': emailConfig as Cfg,
   'playwright.manual-provider.config.ts': manualProviderConfig as Cfg,
   'playwright.seo.config.ts': seoConfig as Cfg,
@@ -58,6 +60,12 @@ test.describe('Every spec belongs to exactly one Playwright configuration (FND-3
     expect(runnersOf('e2e/platform-security-strict.spec.ts')).toEqual(['playwright.strict.config.ts']);
     expect(runnersOf('e2e/platform-operators-strict.spec.ts')).toEqual(['playwright.strict.config.ts']);
     expect(runnersOf('e2e/platform-audit-strict.spec.ts')).toEqual(['playwright.strict.config.ts']);
+    expect(runnersOf('e2e/platform-reset-mock.spec.ts')).toEqual(['playwright.console-mock.config.ts']);
+    expect(runnersOf('e2e/platform-operators-mock.spec.ts')).toEqual(['playwright.console-mock.config.ts']);
+    expect(runnersOf('e2e/platform-security-email-mock.spec.ts')).toEqual(['playwright.console-mock.config.ts']);
+    expect(runnersOf('e2e/platform-security-tour-mock.spec.ts')).toEqual(['playwright.console-mock.config.ts']);
+    expect(runnersOf('e2e/platform-guide-mock.spec.ts')).toEqual(['playwright.console-mock.config.ts']);
+    expect(runnersOf('e2e/platform-security-tour.spec.ts')).toEqual(['playwright.config.ts']);
     expect(runnersOf('e2e/platform-session.spec.ts')).toEqual(['playwright.config.ts']);
     expect(runnersOf('e2e/till-rows.spec.ts')).toEqual(['playwright.config.ts']);
   });

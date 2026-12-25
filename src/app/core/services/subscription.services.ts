@@ -5,12 +5,12 @@ import {
   AccessCatalogDto, AccessGrantResultDto, AccessTreeDto, BulkAccessRequest, BulkAccessResultDto, ExpiringGrantDto, SetAccessRuleRequest
 } from '../models/access.model';
 import { ApiEnvelope } from '../models/api.model';
-import type { PlatformSecondFactorKind, PlatformSignInAnswer, PlatformSignInStepDto } from '../models/platform-security.model';
+import type { PlatformEmailCodeSentDto, PlatformSecondFactorKind, PlatformSignInAnswer, PlatformSignInStepDto } from '../models/platform-security.model';
 import {
   BillingEventDto, EntitlementStateDto, FeatureModuleDto, ItemDefault, LedgerEntryDto, ModeName, NotificationDto, NotificationSummaryDto, PagedResult, PlanDto, PlatformOverviewDto,
   PlatformSessionDto, PlatformTenantDetailDto, PlatformTenantListItemDto, SavePlanRequest, SubscriptionDto, SubscriptionStatus
 } from '../models/subscription.model';
-import { toApiError, unwrap } from './api.util';
+import { Said, toApiError, unwrap, unwrapWithMessage } from './api.util';
 import { CSRF_HEADERS } from './auth.service';
 
 const q = (filter: object): HttpParams => {
@@ -110,6 +110,12 @@ export class PlatformAuthService {
   readonly token = computed(() => this._session()?.accessToken ?? null);
   readonly permissions = computed(() => new Set(this._session()?.permissions ?? []));
 
+  /**
+   * The server's own words when it refused to restore a sign-in because of the ADDRESS the browser comes from (HTTP 403 `address_not_allowed`; the host keeps a list of addresses the console may be
+   * used from). It is not a sign-out and not an expired session: the cookie is still good from a listed address, so the sign-in screen says this and nothing else. Null when there is nothing to say.
+   */
+  readonly addressRefusal = signal<string | null>(null);
+
   constructor() {
     try {
       this.channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(SIGN_OUT_CHANNEL);
@@ -155,9 +161,38 @@ export class PlatformAuthService {
     return this.step('enrol/acknowledge', { ticket });
   }
 
-  /** The step "second_factor": the six digits of the authenticator app, or one recovery code. */
+  /** The step "second_factor": the six digits of the authenticator app, one recovery code, or the six digits sent to the operator's e-mail address. */
   verifySecondFactor(ticket: string, kind: PlatformSecondFactorKind, code: string): Observable<PlatformSignInAnswer> {
     return this.step('second-factor/verify', { ticket, kind, code });
+  }
+
+  /**
+   * The step "enrolment_code": the one-time code an administrator gave the person after resetting their second step (eight characters; the server accepts it in lower case and with dashes or
+   * spaces too). The answer is the next step, `enrol_factor`.
+   */
+  submitEnrolmentCode(ticket: string, code: string): Observable<PlatformSignInAnswer> {
+    return this.step('enrolment-code', { ticket, code });
+  }
+
+  /**
+   * The step "second_factor", for the e-mailed code: asks the server to send one. The ticket is NOT used up by this call (the code is checked by `verifySecondFactor` with kind `email`). The answer
+   * says where it went (the address hidden), when it stops working and from when another may be asked for.
+   */
+  beginEmailCode(ticket: string): Observable<Said<PlatformEmailCodeSentDto>> {
+    return this.http.post<ApiEnvelope<PlatformEmailCodeSentDto>>('/api/v1/platform/auth/second-factor/begin', { ticket, kind: 'email' }).pipe(unwrapWithMessage());
+  }
+
+  /** "Forgot your password?": asks for a link to be sent. The server answers the same, in the same words, whether or not the address belongs to an operator; the answer's sentence is returned as it is. */
+  forgot(email: string): Observable<string | null> {
+    return this.http.post<ApiEnvelope<unknown>>('/api/v1/platform/auth/forgot', { email }).pipe(unwrapWithMessage(), map((said) => said.message));
+  }
+
+  /**
+   * Chooses the new password with the one-use token of the e-mailed link. It does NOT sign anyone in: the person signs in with the new password, and the sign-in asks for the second step as always.
+   * A password the server refuses (400, with the reason) leaves the link good; a link that has expired or was used (401) does not.
+   */
+  reset(token: string, newPassword: string): Observable<void> {
+    return this.http.post<ApiEnvelope<unknown>>('/api/v1/platform/auth/reset', { token, newPassword }).pipe(unwrap(), map(() => undefined));
   }
 
   /** Every step of the sign-in answers with `{ step, ... }`: the last one carries the session itself (and sets the refresh cookie), the others the next ticket. */
@@ -207,6 +242,7 @@ export class PlatformAuthService {
   }
 
   private adopt(session: PlatformSessionDto): void {
+    this.addressRefusal.set(null);
     this._session.set(session);
     this.scheduleRefresh(session.accessTokenExpiresAtUtc);
   }
@@ -230,10 +266,17 @@ export class PlatformAuthService {
         this.adopt(session);
         return true;
       } catch (err) {
+        const e = toApiError(err);
         // No connection is not a sign-out: keep what we have and try again shortly.
-        if (toApiError(err).status === 0 && this._session()) {
+        if (e.status === 0 && this._session()) {
           if (this.refreshTimer) clearTimeout(this.refreshTimer);
           this.refreshTimer = setTimeout(() => void this.refresh(), 30_000);
+          return false;
+        }
+        // The address the browser comes from is not on the host's list. The server ends nothing (the cookie is still good from a listed address), so neither does this: it only keeps the server's
+        // words for the sign-in screen, and it does not try again by itself (a refusal that repeats every minute would be a loop).
+        if (e.status === 403 && e.code === 'address_not_allowed') {
+          this.addressRefusal.set(e.message);
           return false;
         }
         this.clear();

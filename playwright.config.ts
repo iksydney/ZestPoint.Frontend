@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 import { apiProject, e2eConnectionString } from './e2e/e2e-database';
-import { EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, SEO_STACK_SPECS, STRICT_STACK_SPECS } from './e2e/spec-stacks';
+import { EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, MOCK_STACK_SPECS, SEO_STACK_SPECS, STRICT_STACK_SPECS } from './e2e/spec-stacks';
 
 /**
  * End-to-end tests drive the REAL stack: the Angular dev server (proxying /api) and the ASP.NET Core API against a
@@ -12,7 +12,7 @@ const WEB_PORT = 4300;
 
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: [EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, SEO_STACK_SPECS, STRICT_STACK_SPECS], // the Strict sign-in specs need a server set to Strict with a database of its own (playwright.strict.config.ts), the e-mail console specs change the server-wide mail routing (playwright.email.config.ts), the offline card spec needs the record-only payment provider (playwright.manual-provider.config.ts), the public site's search-engine specs run on a build of the website and need no API (playwright.seo.config.ts): see e2e/spec-stacks.ts; npm run e2e:all runs every configuration
+  testIgnore: [EMAIL_STACK_SPECS, MANUAL_PROVIDER_SPECS, MOCK_STACK_SPECS, SEO_STACK_SPECS, STRICT_STACK_SPECS], // the mocked-API console specs start nothing but the website (playwright.console-mock.config.ts), the Strict sign-in specs need a server set to Strict with a database of its own (playwright.strict.config.ts), the e-mail console specs change the server-wide mail routing (playwright.email.config.ts), the offline card spec needs the record-only payment provider (playwright.manual-provider.config.ts), the public site's search-engine specs run on a build of the website and need no API (playwright.seo.config.ts): see e2e/spec-stacks.ts; npm run e2e:all runs every configuration
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },

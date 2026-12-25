@@ -196,6 +196,16 @@ export interface PlatformOperatorListItemDto extends PlatformOperatorDto {
   /** The operator has never signed in. */
   waitingForFirstSignIn: boolean;
   factors: PlatformOperatorFactorDto[];
+  /** The password an Administrator handed over stops working at this moment if the operator has not chosen their own by then (a server set to strict enforces it). Absent or null: none is waiting. */
+  initialPasswordExpiresAtUtc?: string | null;
+  /** A link to choose a password was e-mailed and has not been used or run out. */
+  resetPending?: boolean;
+  /** An Administrator reset the operator's second step and the one-time set-up code has not been used or run out. */
+  factorsResetPending?: boolean;
 }
-export interface CreateOperatorRequest { displayName: string; email: string; role: PlatformRole; initialPassword: string }
+/** How a new operator gets in: with a password the Administrator types and hands over (`password`, the call as it always was) or with an e-mailed link to choose their own (`link`). */
+export type OperatorDelivery = 'password' | 'link';
+export interface CreateOperatorRequest { displayName: string; email: string; role: PlatformRole; initialPassword?: string; delivery?: OperatorDelivery }
+/** The answer of resetting an operator's second step: the one-time set-up code (shown once; keep it on the screen only while the dialog is open), when it runs out, and the operator's row as it is now. */
+export interface PlatformFactorsResetDto { enrolmentCode: string; expiresAtUtc: string; operator: PlatformOperatorListItemDto }
 export interface UpdateOperatorRequest { role: PlatformRole; isActive: boolean }

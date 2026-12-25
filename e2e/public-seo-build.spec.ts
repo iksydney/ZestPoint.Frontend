@@ -240,7 +240,7 @@ test.describe('The host: what each address answers (W15)', () => {
       expect(res.status(), `${sample(priv)} (${priv}) answers`).toBe(200);
       expect(await res.text(), `${sample(priv)} is the client shell`).toBe(shell);
     }
-    for (const path of ['/app', '/platform', '/platform/overview', '/app/pos/till', '/r/abc123']) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+    for (const path of ['/app', '/platform', '/platform/overview', '/platform/forgot', '/platform/reset', '/app/pos/till', '/r/abc123']) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   });
 
   test('an address that is nothing at all is answered 404 with the noindex page, not 200 and not a redirect to the home page', async ({ request }) => {

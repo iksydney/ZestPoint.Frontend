@@ -3,10 +3,10 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, map, tap } from 'rxjs';
 import { ApiEnvelope } from '../models/api.model';
 import type {
-  PlatformAuditFiltersDto, PlatformAuditPageDto, PlatformAuditQuery, PlatformSecurityChangeDto, PlatformSecurityDto, PlatformStepUpBeginDto, PlatformStepUpResultDto, PlatformStepUpVerifyRequest,
-  PlatformTotpBeginDto
+  PlatformAuditFiltersDto, PlatformAuditPageDto, PlatformAuditQuery, PlatformEmailBeginDto, PlatformSecurityChangeDto, PlatformSecurityDto, PlatformStepUpBeginDto, PlatformStepUpResultDto,
+  PlatformStepUpVerifyRequest, PlatformTotpBeginDto
 } from '../models/platform-security.model';
-import { unwrap } from './api.util';
+import { Said, unwrap, unwrapWithMessage } from './api.util';
 import { PlatformAuthService } from './subscription.services';
 
 const q = (filter: object): HttpParams => {
@@ -46,6 +46,19 @@ export class PlatformSecurityApi {
   /** Confirms the app with a code it shows. The first authenticator that works also makes the ten recovery codes (in the answer, once). */
   totpConfirm(ticket: string, code: string, label: string): Observable<PlatformSecurityChangeDto> {
     return this.http.post<ApiEnvelope<PlatformSecurityChangeDto>>('/api/v1/platform/security/totp/confirm', { ticket, code, label }).pipe(unwrap(), tap((c) => this.platform.adoptToken(c.accessToken, c.accessTokenExpiresAtUtc)));
+  }
+
+  /**
+   * Starts setting up the e-mailed code (needs a recent proof): the server e-mails a six-digit code to the operator's own address. The answer holds the one-use ticket (kept in memory and sent back with
+   * the code), the address with most of it hidden, and when the code stops working; the server's sentence ("A code is on its way.") comes with it.
+   */
+  emailBegin(): Observable<Said<PlatformEmailBeginDto>> {
+    return this.http.post<ApiEnvelope<PlatformEmailBeginDto>>('/api/v1/platform/security/email/begin', {}).pipe(unwrapWithMessage());
+  }
+
+  /** Finishes it with the code from the e-mail. The e-mailed code is an extra second step: it adds no recovery codes. */
+  emailConfirm(ticket: string, code: string): Observable<PlatformSecurityChangeDto> {
+    return this.http.post<ApiEnvelope<PlatformSecurityChangeDto>>('/api/v1/platform/security/email/confirm', { ticket, code }).pipe(unwrap(), tap((c) => this.platform.adoptToken(c.accessToken, c.accessTokenExpiresAtUtc)));
   }
 
   removeFactor(id: string): Observable<PlatformSecurityChangeDto> {

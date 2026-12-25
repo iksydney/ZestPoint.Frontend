@@ -90,6 +90,7 @@ test.describe('The operator console tours of the Security and Audit screens', ()
     const security = PLATFORM_TOURS.find((t) => t.key === PLATFORM_SECURITY_TOUR)!;
     await expect(page.getByTestId('tour-progress')).toHaveText(`1 of ${security.steps.length}`, { timeout: 20_000 });
     expect(await walk(page, PLATFORM_SECURITY_TOUR)).toEqual(security.steps.map((s) => s.id));
+    expect(security.steps.map((s) => s.id), 'the e-mailed code and the address list (batch C) are steps of the tour').toEqual(expect.arrayContaining(['email', 'allowlist']));
 
     // Audit: a different tour for a different screen.
     await page.getByTestId('nav-audit').click();
