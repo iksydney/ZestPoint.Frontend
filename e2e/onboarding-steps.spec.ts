@@ -51,14 +51,14 @@ test.describe('Set-up wizard: staff and plan are steps inside it', () => {
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByTestId('panel-plan')).toBeVisible();
     await expect(page.getByText('Step 4 of 4: Plan')).toBeVisible();
-    await expect(page.getByTestId('plan-name')).toHaveText('Enterprise Lounge');
+    await expect(page.getByTestId('plan-name')).toHaveText('Premium');   // a new company's trial starts on the fullest plan the ladder offers to a customer
     await expect(page.getByTestId('usage')).toHaveCount(0);
     await expect(page.getByTestId('billing-table')).toHaveCount(0);
 
     // Choosing a plan asks for a confirmation, which the wizard has to host itself (it is outside the application frame).
-    await page.getByTestId('choose-cocktail-pro').click();
+    await page.getByTestId('choose-pro').click();
     await page.getByTestId('confirm-ok').click();
-    await expect(page.getByTestId('plan-name')).toHaveText('Cocktail Pro');
+    await expect(page.getByTestId('plan-name')).toHaveText('Pro');
     await expect(page.getByTestId('progress-percent')).toHaveText('75% complete');   // a trial plan on its own does not finish the step
 
     await page.getByTestId('pm-token').fill('tok_ok');

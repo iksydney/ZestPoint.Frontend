@@ -1,4 +1,3 @@
-import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -8,8 +7,10 @@ import { ItemDefault, ModeName, PlanDto, SavePlanRequest } from '../../core/mode
 import { toApiError } from '../../core/services/api.util';
 import { PlatformApi, PlatformAuthService } from '../../core/services/subscription.services';
 import { PLATFORM_PERMISSIONS } from '../../core/models/support.model';
+import { formatMinor } from '../../core/pricing/pricing.logic';
 import { DialogComponent, ToastService } from '../../shared/ui/feedback';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
+import { PlatformPriceBookComponent } from './platform-price-book.component';
 
 const MODULES = Object.values(FEATURES) as string[];
 
@@ -27,20 +28,29 @@ const blank = (): SavePlanRequest => ({
 /** Plans are configuration, not code: price, interval, modules, limits, reminder/grace timing and the restriction policy. Saving updates every company on the plan. */
 @Component({
     selector: 'zp-platform-plans',
-    imports: [CurrencyPipe, FormsModule, DialogComponent, StatusBadgeComponent],
+    imports: [FormsModule, DialogComponent, PlatformPriceBookComponent, StatusBadgeComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-    <div class="mb-4 flex items-center justify-between"><h1 class="text-2xl font-bold">Plans</h1>@if (platform.can(perms.BILLING_MANAGE)) { <button type="button" class="btn-primary" data-testid="new-plan" (click)="openPlan(null)">New plan</button> }</div>
+    <div class="mb-4 flex items-center justify-between"><h1 class="text-2xl font-bold">Plans</h1>@if (platform.can(perms.BILLING_MANAGE) && tab() === 'plans') { <button type="button" class="btn-primary" data-testid="new-plan" (click)="openPlan(null)">New plan</button> }</div>
+    <div class="mb-4 inline-flex overflow-hidden rounded-lg border border-ink/20" role="group" aria-label="Plans or prices">
+      <button type="button" class="min-h-11 px-4 text-sm font-semibold" [class]="tab() === 'plans' ? 'bg-primary text-on-primary' : 'bg-panel text-ink hover:bg-ink/10'" [attr.aria-pressed]="tab() === 'plans'" data-testid="plans-tab-plans" (click)="tab.set('plans')">Plans</button>
+      <button type="button" class="min-h-11 border-l border-ink/20 px-4 text-sm font-semibold" [class]="tab() === 'pricing' ? 'bg-primary text-on-primary' : 'bg-panel text-ink hover:bg-ink/10'" [attr.aria-pressed]="tab() === 'pricing'" data-testid="plans-tab-pricing" (click)="tab.set('pricing')">Pricing</button>
+    </div>
+    @if (tab() === 'pricing') { <zp-platform-price-book /> } @else {
     @if (error()) { <p class="sys-alert sys-alert-danger mb-3" role="alert">{{ error() }}</p> }
     <div class="app-card overflow-x-auto p-0"><table class="app-table" data-testid="plans-table"><thead><tr><th>Plan</th><th class="text-right">Price</th><th>Limits (branches / staff / orders / paid messages)</th><th>Timing</th><th>Support promise</th><th>Modules</th><th></th></tr></thead>
       <tbody>@for (p of plans(); track p.id) {
         <tr [attr.data-testid]="'plan-row-' + p.code"><td class="font-medium">{{ p.name }}<span class="block text-xs font-normal text-ink/60">{{ p.code }}</span> @if (!p.isActive) { <zp-status-badge tone="danger">Inactive</zp-status-badge> }@if (!p.isPublic) { <zp-status-badge tone="warning">Hidden</zp-status-badge> }</td>
-          <td class="text-right">{{ p.priceMinor / 100 | currency: p.currencyCode }}<span class="block text-xs text-ink/60">per {{ p.interval === 'Yearly' ? 'year' : 'month' }}</span></td>
+          <td class="text-right" [attr.data-testid]="'plan-price-' + p.code">
+            @if (p.isQuoteOnly) { Quote only<span class="block text-xs text-ink/60">priced with each company</span> }
+            @else if (priceList(p).length) { @for (t of priceList(p); track t) { <span class="block">{{ t }}</span> }<span class="block text-xs text-ink/60">per month (edit on the Pricing tab)</span> }
+            @else { {{ money(p.priceMinor, p.currencyCode) }}<span class="block text-xs text-ink/60">per {{ p.interval === 'Yearly' ? 'year' : 'month' }}</span> }</td>
           <td class="text-sm">{{ p.maxBranches ?? '&infin;' }} / {{ p.maxStaff ?? '&infin;' }} / {{ p.maxMonthlyOrders ?? '&infin;' }} / {{ p.monthlyMessageAllowance || 'none' }}</td>
           <td class="text-sm">trial {{ p.trialDays }}d, remind {{ p.warningDays }}d, grace {{ p.graceDays }}d<span class="block text-xs text-ink/60">{{ p.restrictionPolicy === 'PerModule' ? 'per-module restriction' : 'locked except billing' }}</span></td>
           <td class="text-sm" [attr.data-testid]="'plan-support-' + p.code">{{ promiseText(p) }}</td>
           <td class="text-sm">{{ p.features.length }} of {{ allModules.length }}</td>
           <td class="text-right">@if (platform.can(perms.BILLING_MANAGE)) { <button type="button" class="btn-outline px-2 py-1 text-sm" [attr.data-testid]="'edit-plan-' + p.code" (click)="openPlan(p)">Edit</button> }</td></tr> }</tbody></table></div>
+    }
 
     <zp-dialog [open]="open()" [title]="editingId() ? 'Edit plan' : 'New plan'" [wide]="true" (closed)="open.set(false)">
       <form class="space-y-4" (submit)="$event.preventDefault(); save()">
@@ -48,7 +58,7 @@ const blank = (): SavePlanRequest => ({
           <div><label class="app-label" for="p-code">Code</label><input id="p-code" class="app-input" data-testid="plan-code" [disabled]="!!editingId()" [ngModel]="f().code" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ code: $event })" />@if (fe()['code']) { <p class="app-error" role="alert">{{ fe()['code'] }}</p> }</div>
           <div class="sm:col-span-2"><label class="app-label" for="p-name">Name</label><input id="p-name" class="app-input" data-testid="plan-name" [ngModel]="f().name" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ name: $event })" /></div>
           <div class="sm:col-span-3"><label class="app-label" for="p-desc">Description</label><input id="p-desc" class="app-input" [ngModel]="f().description" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ description: $event })" /></div>
-          <div><label class="app-label" for="p-price">Price (minor units, e.g. cents)</label><input id="p-price" type="number" min="0" class="app-input" data-testid="plan-price" [ngModel]="f().priceMinor" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ priceMinor: +$event })" /></div>
+          <div><label class="app-label" for="p-price">Price (minor units, e.g. cents)</label><input id="p-price" type="number" min="0" class="app-input" data-testid="plan-price" [ngModel]="f().priceMinor" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ priceMinor: +$event })" aria-describedby="p-price-hint" /><p id="p-price-hint" class="app-hint">The older single price. The plans on sale are priced on the Pricing tab.</p></div>
           <div><label class="app-label" for="p-cur">Currency</label><input id="p-cur" class="app-input uppercase" maxlength="3" [ngModel]="f().currencyCode" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ currencyCode: $event })" /></div>
           <div><label class="app-label" for="p-int">Billing interval</label><select id="p-int" class="app-input" [ngModel]="f().interval" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ interval: $event })"><option value="Monthly">Monthly</option><option value="Yearly">Yearly</option></select></div>
           <div><label class="app-label" for="p-mb">Max branches (blank = unlimited)</label><input id="p-mb" type="number" min="1" class="app-input" [ngModel]="f().maxBranches" [ngModelOptions]="{ standalone: true }" (ngModelChange)="patch({ maxBranches: $event ? +$event : null })" /></div>
@@ -128,6 +138,8 @@ export class PlatformPlansComponent implements OnInit {
   protected readonly perms = PLATFORM_PERMISSIONS;
   private readonly toast = inject(ToastService);
 
+  /** Plans, or the price book (the prices of everything ZestPoint sells). */
+  protected readonly tab = signal<'plans' | 'pricing'>('plans');
   protected readonly allModules = MODULES;
   protected readonly days = DAYS;
   protected readonly fromTimes = FROM_TIMES;
@@ -172,6 +184,9 @@ export class PlatformPlansComponent implements OnInit {
     try { this.plans.set(await firstValueFrom(this.api.plans())); } catch (err) { this.error.set(toApiError(err).message); }
   }
 
+  protected money(minor: number, currency: string): string { return formatMinor(minor, currency); }
+  /** The plan's monthly price in each currency it is sold in ("₦10,000", "$7"), from the price book. */
+  protected priceList(p: PlanDto): readonly string[] { return Object.entries(p.prices ?? {}).filter(([, minor]) => minor > 0).map(([code, minor]) => formatMinor(minor, code)); }
   protected patch(p: Partial<SavePlanRequest>): void { this.f.update((v) => ({ ...v, ...p })); }
   protected hasDay(bit: number): boolean { return (this.f().supportDays & bit) !== 0; }
   protected toggleDay(bit: number): void { this.f.update((v) => ({ ...v, supportDays: v.supportDays ^ bit })); }

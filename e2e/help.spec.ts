@@ -267,6 +267,21 @@ test.describe('The manual content (no browser)', () => {
     expect(chapter('not-yet'), 'the photo viewer is not listed as missing').not.toMatch(/photo[^.]*(cannot|not yet)[^.]*phone|phone[^.]*photo[^.]*(cannot|not yet)/i);
     expect(text, 'no sentence says the phone cannot show what a stock take difference is worth').not.toMatch(/phone[^.]*(does not|cannot)[^.]*what a stock take difference is worth/i);
   });
+
+  test('the manual says what the plans and pricing change built: five plans, build your own, naira and US dollars, yearly with two months free, an agreed price, and the limits that are left', () => {
+    const text = manualPlainText();
+    const chapter = (id: string): string => (MANUAL.find((c) => c.id === id)?.sections ?? []).map((s) => `${s.title} ${s.blocks.map(textOf).join(' ')}`).join(' ');
+    expect(chapter('owner'), 'the owner chapter names the five plans').toContain('**Essential**, **Plus**, **Pro**, **Premium** and **Enterprise**');
+    expect(chapter('owner'), 'and building your own').toContain('**build your own**');
+    expect(chapter('owner'), 'an agreed price is named').toContain('**Agreed price**');
+    expect(chapter('first-day'), 'registration shows the plan').toContain('Your plan');
+    // The names of the plans that were sold for bars alone are gone, and the old yearly claim with them.
+    for (const old of ['Express Bar', 'Cocktail Pro', 'Enterprise Lounge']) expect(text, `the manual no longer names ${old}`).not.toContain(old);
+    expect(text, 'the old yearly discount is gone').not.toMatch(/20 ?%[^.]*(year|annual)|(year|annual)[^.]*20 ?%/i);
+    // What is not built stays listed as not built (Hard stop 9).
+    expect(chapter('not-yet'), 'only naira and US dollars').toMatch(/naira and US dollars/i);
+    expect(chapter('not-yet'), 'a real payment provider is not there yet').toMatch(/payment provider/i);
+  });
 });
 
 /**
@@ -308,7 +323,8 @@ const TOUR_IN_MANUAL: Readonly<Record<string, { readonly section: string; readon
   'ledger.entries': { section: 'acc-entries', screen: 'Ledger Entries' },
   'ledger.lock': { section: 'acc-lock', screen: 'Period Lock' },
   'ledger.report.balance': { section: 'acc-statements', screen: 'Balance Sheet' },
-  'ledger.report.statement': { section: 'acc-statements', screen: 'Account Statement' }
+  'ledger.report.statement': { section: 'acc-statements', screen: 'Account Statement' },
+  'subscription': { section: 'owner-subscription', screen: 'Subscription' }
 };
 
 const textOf = (b: Block): string => {

@@ -44,7 +44,7 @@ export const TERMS_SECTIONS: readonly LegalSectionData[] = [
     title: 'Subscriptions and payment',
     html: `
       <ul>
-        <li>Plans (for example Express Bar, Cocktail Pro and Enterprise Lounge) and billing periods (monthly or annual) are those shown at sign-up or in your order form. Fees exclude applicable taxes.</li>
+        <li>Plans (Essential, Plus, Pro, Premium and Enterprise, or a plan you build yourself from modules, branches and staff) and billing periods (monthly or yearly) are those shown at sign-up, on the Pricing page or in your order form. Fees are shown in naira or US dollars and exclude applicable taxes.</li>
         <li>Fees are billed in advance and renew automatically unless cancelled before the renewal date. Annual plans are non-refundable except where required by law.</li>
         <li>We may change prices on at least 30 days&apos; written notice, effective from your next renewal.</li>
         <li>Overdue amounts may accrue interest at the lower of 1.5% per month or the maximum permitted by law.</li>

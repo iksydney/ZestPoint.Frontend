@@ -101,7 +101,7 @@ test.describe('The prerendered pages, as a crawler reads them (W15)', () => {
     const home = parsePage(pageHtml(SEO_PAGES.home)).jsonLd[0] as { '@graph': { '@type': string; featureList?: string[]; offers?: unknown; parentOrganization?: { name: string } }[] };
     const software = home['@graph'].find((b) => b['@type'] === 'SoftwareApplication');
     expect(software?.featureList?.length).toBeGreaterThanOrEqual(8);
-    expect(software?.offers, 'the plans are examples until the final prices are published: no offer is claimed').toBeUndefined();
+    expect(software?.offers, 'the prices are the operator's live price book (naira and US dollars, monthly and yearly), so no fixed offer is claimed in structured data').toBeUndefined();
   });
 
   test('no page puts a placeholder fact (phone, address) in its tags or structured data, and no private screen leaks into a public page\'s head', () => {

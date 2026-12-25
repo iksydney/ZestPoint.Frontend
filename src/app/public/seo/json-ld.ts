@@ -5,8 +5,8 @@ import { LOGO_PATH, SITE_NAME, SeoPage, absoluteUrl } from './seo.model';
 /**
  * Structured data (schema.org JSON-LD) for a page, built from facts that are true today.
  *
- * What is NOT here, on purpose: no `aggregateRating`, no `review`, no `offers` or price (the Pricing page's figures are examples until final pricing is
- * published), no `telephone`, no `address` (SITE.phone and SITE.address are still PLACEHOLDERS in site.ts and must never reach a search engine).
+ * What is NOT here, on purpose: no `aggregateRating`, no `review`, no `offers` or price (the prices are the platform operator's live price book, in two currencies,
+ * and an `Offer` written here would go stale the day an operator edits it), no `telephone`, no `address` (SITE.phone and SITE.address are still PLACEHOLDERS in site.ts and must never reach a search engine).
  * Only the fields named below are read from SITE. e2e/public-seo-sources.spec.ts fails if a block contains PLACEHOLDER, "0000" or a bracketed address fragment.
  * No Angular import: the specs read this file in plain Node.
  */

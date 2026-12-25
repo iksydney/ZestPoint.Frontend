@@ -435,6 +435,16 @@ export const TOURS: readonly TourDefinition[] = [
       { id: 'account', target: '[data-testid="filter-account-field"]', title: 'Choose the account', body: 'Type its code or name. Chart of Accounts has a Statement link on every account that opens this with the account chosen.' },
       { id: 'period', target: '[data-testid="filter-from"]', title: 'Choose the period', body: 'Pick the dates, and one branch if you like, then press Apply.' }
     ]
+  },
+  {
+    key: 'subscription', nav: 'subscription', title: 'Your subscription', version: 1,
+    steps: [
+      { id: 'what', target: '[data-testid="current-plan"]', title: 'Your plan', body: 'The plan you are on, what you pay and how often, and when the period ends. A company on a free trial pays nothing until the trial ends. The buttons are for the people who may manage the subscription.' },
+      { id: 'breakdown', target: '[data-testid="plan-breakdown"]', title: 'What you pay for', body: 'Open this to see the price line by line: the plan, and any extra branches, staff packs, message packs or modules you added. If ZestPoint agreed a special price with you, it says so here.' },
+      { id: 'interval', target: '[data-testid="plan-interval"]', title: 'Monthly or yearly', body: 'Yearly is paid once a year and costs less than twelve monthly payments: the switch says how many months are free. The plan prices below follow it.' },
+      { id: 'cards', target: '[data-testid="plan-cards"]', title: 'Ready-made plans', body: 'Each plan with its price in your currency and what it includes. Your own plan says Your plan. Choosing another first asks ZestPoint what it would cost and when it would start, and nothing changes until you confirm.' },
+      { id: 'customise', target: '[data-testid="customise-open"]', optional: true, title: 'Build your own', body: 'Customise opens the builder: start from a plan or from nothing, then add branches, staff packs, message packs and modules. You see the price, and when it would start, before you confirm. A change that would put you over a limit you already use is refused, and the page says why.' }
+    ]
   }
 ];
 

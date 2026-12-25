@@ -1,4 +1,3 @@
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -8,11 +7,13 @@ import {
   BillingEventDto, EntitlementStateDto, FeatureModuleDto, LedgerEntryDto, ModeName, NotificationDto, PlanDto, SubscriptionDto
 } from '../../core/models/subscription.model';
 import { TenantTimePipe } from '../../core/pipes/tenant-time.pipe';
+import { describeSelection, formatMinor, monthsFreeText } from '../../core/pricing/pricing.logic';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { SubscriptionApi } from '../../core/services/subscription.services';
 import { ConfirmService, ToastService } from '../../shared/ui/feedback';
 import { StatusBadgeComponent } from '../../shared/ui/ui-kit.components';
+import { PlanChangeComponent } from './plan-change.component';
 
 const LEDGER_LABEL: Record<string, string> = {
   TrialStarted: 'Trial started', TrialEnded: 'Trial ended', FeatureActivated: 'Module activated', PlanUpgraded: 'Plan upgraded', PlanDowngraded: 'Plan downgraded',
@@ -29,7 +30,7 @@ const LEDGER_LABEL: Record<string, string> = {
  */
 @Component({
     selector: 'zp-subscription',
-    imports: [CurrencyPipe, DecimalPipe, FormsModule, StatusBadgeComponent, TenantTimePipe],
+    imports: [FormsModule, PlanChangeComponent, StatusBadgeComponent, TenantTimePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
     @if (!embedded()) {
@@ -43,19 +44,35 @@ const LEDGER_LABEL: Record<string, string> = {
           <div>
             <p class="text-xs font-medium uppercase tracking-wide text-ink/70">Current plan</p>
             <h2 class="text-xl font-bold" data-testid="plan-name">{{ s.plan.name }}</h2>
-            <p class="text-sm text-ink/80">{{ s.plan.priceMinor / 100 | currency: s.plan.currencyCode }} per {{ s.plan.interval === 'Yearly' ? 'year' : 'month' }}</p>
+            <p class="text-sm text-ink/80" data-testid="plan-price">{{ money(s.priceMinor, s.currencyCode) }} {{ s.interval === 'Yearly' ? 'a year' : 'a month' }}@if (s.priceIsNegotiated) { <span class="app-badge app-badge-primary ml-1" data-testid="price-agreed">Agreed price</span> }</p>
+            <p class="text-xs text-ink/70" data-testid="plan-billing">Billed {{ s.interval === 'Yearly' ? 'yearly' : 'monthly' }} in {{ s.currencyCode }}@if (s.selection && s.interval === 'Yearly' && s.quote && s.quote.monthsFree > 0) { <span> · {{ monthsFree(s.quote.monthsFree) }}</span> }</p>
           </div>
           <zp-status-badge [tone]="tone(s.status)"><span data-testid="sub-status">{{ statusLabel(s.status) }}</span></zp-status-badge>
         </div>
+        @if (s.quote; as q) {
+          <details class="mt-3 text-sm" data-testid="plan-breakdown">
+            <summary class="cursor-pointer font-medium">What you pay for</summary>
+            <table class="mt-2 w-full text-sm"><caption class="sr-only">What you pay for, line by line</caption>
+              <tbody>@for (l of q.lines; track $index) { <tr class="border-b border-ink/10"><th scope="row" class="py-1 pr-2 text-left font-normal">{{ l.label }}@if (l.quantity > 1) { <span class="text-ink/70"> × {{ l.quantity }}</span> }</th><td class="py-1 text-right tabular-nums">{{ money(l.totalMinor, q.currencyCode) }}</td></tr> }</tbody>
+              @if (!s.priceIsNegotiated) {
+                <tfoot>
+                  <tr><th scope="row" class="py-1 pr-2 text-left font-semibold">Total a month</th><td class="py-1 text-right font-semibold tabular-nums" data-testid="breakdown-monthly">{{ money(q.monthlyMinor, q.currencyCode) }}</td></tr>
+                  @if (s.interval === 'Yearly') { <tr><th scope="row" class="py-1 pr-2 text-left font-semibold">Charged once a year</th><td class="py-1 text-right font-semibold tabular-nums" data-testid="breakdown-period">{{ money(q.periodMinor, q.currencyCode) }}</td></tr> }
+                </tfoot>
+              }
+            </table>
+            <p class="mt-1 text-xs text-ink/70">@if (s.priceIsNegotiated) { The price you pay was agreed with ZestPoint. } @else if (s.interval === 'Yearly') { A year is charged as {{ 12 - q.monthsFree }} months, so {{ monthsFree(q.monthsFree).toLowerCase() }}. } @else { This is what is charged each month. }</p>
+          </details>
+        }
         <p class="mt-3 text-sm" data-testid="period-line">{{ periodLine(s) }}</p>
-        @if (s.pendingPlan) { <p class="mt-1 text-sm" data-testid="pending-plan">Switching to <strong>{{ s.pendingPlan.name }}</strong> on {{ s.currentPeriodEndUtc | tenantTime: 'date' }}.</p> }
+        @if (s.pendingPlan || s.pendingSelection) { <p class="mt-1 text-sm" data-testid="pending-plan">Switching to <strong>{{ pendingName(s) }}</strong> on {{ s.currentPeriodEndUtc | tenantTime: 'date' }}.</p> }
         @if (s.cancelAtPeriodEnd) { <p class="mt-1 text-sm">Set to end on {{ s.currentPeriodEndUtc | tenantTime: 'date' }}.</p> }
 
         @if (canManage()) {
           <div class="mt-4 flex flex-wrap gap-2">
-            @if (s.status !== 'Active') { <button type="button" class="btn-primary" data-testid="pay-now" [disabled]="busy()" (click)="payNow()">{{ s.status === 'Trialing' ? 'Start paid plan now' : 'Pay now' }}</button> }
-            @if (s.cancelAtPeriodEnd) { <button type="button" class="btn-outline" data-testid="resume" [disabled]="busy()" (click)="resume()">Keep my subscription</button> }
-            @else if (s.status === 'Active' || s.status === 'Trialing' || s.status === 'PastDue') { <button type="button" class="btn-outline" data-testid="cancel-sub" [disabled]="busy()" (click)="cancel()">Cancel at the end of the period</button> }
+            @if (s.status !== 'Active') { <button type="button" class="btn-primary !min-h-11" data-testid="pay-now" [disabled]="busy()" (click)="payNow()">{{ s.status === 'Trialing' ? 'Start paid plan now' : 'Pay now' }}</button> }
+            @if (s.cancelAtPeriodEnd) { <button type="button" class="btn-outline !min-h-11" data-testid="resume" [disabled]="busy()" (click)="resume()">Keep my subscription</button> }
+            @else if (s.status === 'Active' || s.status === 'Trialing' || s.status === 'PastDue') { <button type="button" class="btn-outline !min-h-11" data-testid="cancel-sub" [disabled]="busy()" (click)="cancel()">Cancel at the end of the period</button> }
           </div>
         }
       </section>
@@ -101,7 +118,7 @@ const LEDGER_LABEL: Record<string, string> = {
             @for (m of st.modules; track m.key) {
               <li class="flex items-start justify-between gap-2 py-2" [attr.data-testid]="'module-' + m.key">
                 <div class="min-w-0"><p class="font-medium">{{ m.name }}</p>
-                  @if (!m.includedInPlan && m.mode === 'None') { <p class="text-xs text-ink/70" data-testid="module-upgrade">Not in your plan. {{ upgradeHint(m.key) }}</p> }
+                  @if (!m.includedInPlan && m.mode === 'None') { <p class="text-xs text-ink/70" data-testid="module-upgrade">Not in your plan. {{ m.available ? upgradeHint(m.key) : 'It is coming soon.' }}</p> }
                   @if (m.source === 'Override') { <p class="text-xs text-ink/70">Set by the platform{{ m.validUntilUtc ? ' until ' : '' }}{{ m.validUntilUtc | tenantTime: 'date' }}. {{ m.reason }}</p> }
                   @if (m.includedInPlan && m.mode !== 'Full') { <p class="text-xs text-ink/70">{{ m.mode === 'ReadOnly' ? 'Read-only while your account is restricted.' : 'Locked while your account is restricted.' }}</p> }</div>
                 <zp-status-badge [tone]="modeTone(m.mode)">{{ modeLabel(m.mode) }}</zp-status-badge>
@@ -112,35 +129,13 @@ const LEDGER_LABEL: Record<string, string> = {
       </section>
     }
 
-    <section id="plans" class="mb-6" aria-label="Plans">
-      <h2 class="mb-2 text-lg font-semibold">Plans</h2>
-      <div class="grid gap-3 md:grid-cols-3">
-        @for (p of plans(); track p.id) {
-          <article class="app-card flex flex-col" [class.ring-2]="p.code === sub()?.plan?.code" [class.ring-primary]="p.code === sub()?.plan?.code" [attr.data-testid]="'plan-' + p.code">
-            <h3 class="text-lg font-bold">{{ p.name }}</h3>
-            <p class="text-sm text-ink/80">{{ p.description }}</p>
-            <p class="mt-2 text-2xl font-bold">{{ p.priceMinor / 100 | currency: p.currencyCode }}<span class="text-sm font-normal text-ink/70"> / {{ p.interval === 'Yearly' ? 'year' : 'month' }}</span></p>
-            <ul class="mt-2 space-y-0.5 text-sm">
-              <li>{{ p.maxBranches ?? 'Unlimited' }} branch(es)</li><li>{{ p.maxStaff ?? 'Unlimited' }} staff</li><li>{{ p.maxMonthlyOrders === null ? 'Unlimited' : (p.maxMonthlyOrders | number) }} orders a month</li>
-              @if (p.monthlyMessageAllowance) { <li>{{ p.monthlyMessageAllowance | number }} SMS and WhatsApp messages a month</li> }
-            </ul>
-            <ul class="mt-2 flex-1 space-y-0.5 text-sm">
-              @for (f of p.features; track f.featureKey) { <li>&#10003; {{ moduleName(f.featureKey) }}</li> }
-            </ul>
-            @if (canManage()) {
-              @if (p.code === sub()?.plan?.code && sub()?.status === 'Active' && !sub()?.pendingPlan) { <p class="mt-3 text-center text-sm font-semibold">Your plan</p> }
-              @else { <button type="button" class="btn-primary mt-3" [attr.data-testid]="'choose-' + p.code" [disabled]="busy()" (click)="choose(p)">{{ actionLabel(p) }}</button> }
-            }
-          </article>
-        }
-      </div>
-    </section>
+    @if (sub(); as s) { <zp-plan-change [sub]="s" [canManage]="canManage()" (changed)="refreshAll()" /> }
 
     @if (!embedded()) {
     <section class="mb-6"><h2 class="mb-2 text-lg font-semibold">Billing history</h2>
       <div class="app-card overflow-x-auto p-0"><table class="app-table" data-testid="billing-table"><thead><tr><th>Date</th><th>Description</th><th class="text-right">Amount</th><th>Status</th></tr></thead>
         <tbody>@for (b of billing(); track b.id) { <tr><td class="whitespace-nowrap">{{ b.occurredAtUtc | tenantTime }}</td><td>{{ b.description }} <!-- @if (b.isDemo) { <zp-status-badge tone="warning">Demo</zp-status-badge> } (real money flow later, FND-027) -->@if (b.failureReason) { <span class="block text-xs text-danger">{{ b.failureReason }}</span> }</td>
-          <td class="text-right">{{ b.amountMinor / 100 | currency: b.currencyCode }}</td><td><zp-status-badge [tone]="b.status === 'Paid' ? 'success' : b.status === 'Failed' ? 'danger' : 'primary'">{{ b.status }}</zp-status-badge></td></tr> }
+          <td class="text-right">{{ money(b.amountMinor, b.currencyCode) }}</td><td><zp-status-badge [tone]="b.status === 'Paid' ? 'success' : b.status === 'Failed' ? 'danger' : 'primary'">{{ b.status }}</zp-status-badge></td></tr> }
           @empty { <tr><td colspan="4" class="py-6 text-center text-ink/70">No billing activity yet.</td></tr> }</tbody></table></div></section>
 
     <section class="mb-6"><h2 class="mb-2 text-lg font-semibold">Access history</h2>
@@ -204,7 +199,7 @@ export class SubscriptionComponent implements OnInit {
   }
 
   /** After any billing action the banner, nav and route guards must follow the new state, so the session snapshot is re-read. */
-  private async refreshAll(): Promise<void> {
+  protected async refreshAll(): Promise<void> {
     await this.auth.reload();
     await this.load();
   }
@@ -236,18 +231,19 @@ export class SubscriptionComponent implements OnInit {
     }
   }
 
+  protected money(minor: number, currency: string): string { return formatMinor(minor, currency); }
+  protected monthsFree(n: number): string { return monthsFreeText(n); }
+  protected pendingName(s: SubscriptionDto): string {
+    const p = s.pendingSelection;
+    if (!p) return s.pendingPlan?.name ?? '';
+    const per = p.selection.interval === 'Yearly' ? 'year' : 'month';
+    return `${describeSelection(p.selection, null, s.pendingPlan?.name)} (${formatMinor(p.periodMinor, p.currencyCode)} a ${per})`;
+  }
+
   protected upgradeHint(key: string): string {
     const current = this.sub()?.plan.code;
     const better = this.plans().filter((p) => p.code !== current && p.features.some((f) => f.featureKey === key)).map((p) => p.name);
-    return better.length ? `Included in ${better.join(' and ')}.` : 'Ask us about adding it.';
-  }
-
-  protected actionLabel(p: PlanDto): string {
-    const s = this.sub();
-    if (!s) return 'Choose';
-    if (s.status !== 'Active' && s.status !== 'Trialing') return `Subscribe to ${p.name}`;
-    if (p.code === s.plan.code) return s.status === 'Trialing' ? 'Keep this plan' : 'Stay on this plan';
-    return p.priceMinor > s.plan.priceMinor ? `Upgrade to ${p.name}` : `Switch to ${p.name}`;
+    return better.length ? `Included in ${better.join(' and ')}, or add it under Change your plan.` : 'You can add it under Change your plan, or ask us about it.';
   }
 
   // ---- actions ----
@@ -262,19 +258,6 @@ export class SubscriptionComponent implements OnInit {
       this.error.set(toApiError(err).message);
       await this.refreshAll().catch(() => undefined);
     } finally { this.busy.set(false); }
-  }
-
-  protected async choose(p: PlanDto): Promise<void> {
-    const s = this.sub();
-    const paid = !!s && s.status !== 'Trialing' && p.priceMinor > 0;
-    const ok = await this.confirm.ask({
-      title: this.actionLabel(p),
-      message: paid && p.priceMinor >= (s?.plan.priceMinor ?? 0)
-        ? `${p.name} costs ${(p.priceMinor / 100).toFixed(2)} ${p.currencyCode} and starts now. It will be charged to your saved payment method.`
-        : s?.status === 'Trialing' ? `You can try ${p.name} for the rest of your trial at no charge.` : `${p.name} will start at the end of your current period. Nothing is charged today.`,
-      confirmLabel: 'Confirm'
-    });
-    if (ok) await this.act(() => firstValueFrom(this.api.changePlan(p.code)), `Plan: ${p.name}.`);
   }
 
   protected async saveMethod(): Promise<void> {

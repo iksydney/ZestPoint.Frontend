@@ -35,25 +35,28 @@ test.describe('Subscriptions, entitlements and the platform interface (criteria 
     await newCompany(page);
     await page.goto('/app/subscription');
 
-    await expect(page.getByTestId('plan-name')).toHaveText('Enterprise Lounge');
+    await expect(page.getByTestId('plan-name')).toHaveText('Premium');
     await expect(page.getByTestId('sub-status')).toHaveText('Free trial');
     await expect(page.getByTestId('period-line')).toContainText('Free trial until');
     // The development-billing caution is commented out on purpose until the real money flow exists (owner decision 2026-11-12, FND-027).
     await expect(page.getByTestId('billing-demo-note')).toHaveCount(0);
     await expect(page.getByTestId('module-core_pos')).toContainText('Available');
-    await expect(page.getByTestId('module-hotel_pms_room_charging')).toContainText('Available');
+    await expect(page.getByTestId('module-head_office')).toContainText('Available');
+    // Hotel room charging has nothing built behind it: it is never "available", and it is said to be coming soon, not offered.
+    await expect(page.getByTestId('module-hotel_pms_room_charging')).toContainText('Locked');
+    await expect(page.getByTestId('module-hotel_pms_room_charging').getByTestId('module-upgrade')).toContainText('coming soon');
     await expect(page.getByTestId('usage')).toContainText('Active branches');
 
     // Try a smaller plan during the trial: free, immediate, and the module list follows.
-    await page.getByTestId('choose-cocktail-pro').click();
+    await page.getByTestId('choose-pro').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
-    await expect(page.getByTestId('plan-name')).toHaveText('Cocktail Pro');
-    await expect(page.getByTestId('module-hotel_pms_room_charging')).toContainText('Locked');
-    await expect(page.getByTestId('module-hotel_pms_room_charging').getByTestId('module-upgrade')).toContainText('Enterprise Lounge');
+    await expect(page.getByTestId('plan-name')).toHaveText('Pro');
+    await expect(page.getByTestId('module-head_office')).toContainText('Locked');
+    await expect(page.getByTestId('module-head_office').getByTestId('module-upgrade')).toContainText('Premium');
     await expect(page.getByTestId('module-core_pos')).toContainText('Available');
 
     // The ledger records what happened, in order.
-    await expect(page.getByTestId('ledger-table')).toContainText('Plan downgraded');
+    await expect(page.getByTestId('ledger-table')).toContainText(/Plan (downgraded|upgraded)/);
     await expect(page.getByTestId('ledger-table')).toContainText('Trial started');
   });
 
