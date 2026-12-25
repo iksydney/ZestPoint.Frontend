@@ -216,7 +216,8 @@ test.describe('Registering from a plan link', () => {
     const who = await registerViaUi(page, { query: 'plan=pro&interval=yearly&branches=2' });
     expect(who.email).toBeTruthy();
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     await page.goto('/app/subscription');
@@ -259,7 +260,8 @@ test.describe('Registering from a plan link', () => {
   test('registering with no plan link works as before: a free trial of the fullest plan', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await page.goto('/app/subscription');
     await expect(page.getByTestId('plan-name')).toHaveText('Premium');
     await expect(page.getByTestId('sub-status')).toHaveText('Free trial');
@@ -270,7 +272,8 @@ test.describe('The Subscription screen: change plan and customise', () => {
   test('shows the price breakdown, offers the five plans in the company\'s currency and Enterprise is "Talk to us"', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await page.goto('/app/subscription');
 
     await expect(page.getByTestId('plan-price')).toContainText('₦');
@@ -289,7 +292,8 @@ test.describe('The Subscription screen: change plan and customise', () => {
   test('customise: start from nothing, tick a module, see the price and that it is free during the trial, then apply', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await page.goto('/app/subscription');
 
     await page.getByTestId('customise-open').click();
@@ -314,7 +318,8 @@ test.describe('The Subscription screen: change plan and customise', () => {
   test('a module the plan does not include is offered under Change your plan and an unbuilt one says it is coming soon', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await page.goto('/app/subscription');
     await page.getByTestId('choose-essential').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
@@ -330,7 +335,8 @@ test.describe('The platform console: the price book and an agreed price', () => 
     // A company that subscribes to Plus before the price changes.
     await registerViaUi(page, { query: 'plan=plus' });
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await page.goto('/app/subscription');
     await expect(page.getByTestId('plan-name')).toHaveText('Plus');
     const before = await page.getByTestId('plan-price').innerText();
@@ -397,7 +403,8 @@ test.describe('The platform console: the price book and an agreed price', () => 
     test.slow();
     const who = await registerViaUi(page, { query: 'plan=pro' });
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
 
     const operator = await newContext(browser);
     await operatorSignIn(operator.page);
