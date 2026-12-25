@@ -12,7 +12,8 @@ import { PASSWORD, Registered, newContext, registerViaUi, openPos } from './help
 async function ownerInApp(page: Page, opts: { type?: string; barManMethod?: boolean; demo?: boolean } = {}): Promise<Registered> {
   const who = await registerViaUi(page, { type: opts.type, barManMethod: opts.barManMethod });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   if (opts.demo) {
     await page.goto('/app/settings/operations');

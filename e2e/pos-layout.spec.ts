@@ -46,7 +46,8 @@ test.describe('The till: open bills header', () => {
     test.slow();
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     await page.setViewportSize({ width: 1280, height: 800 });

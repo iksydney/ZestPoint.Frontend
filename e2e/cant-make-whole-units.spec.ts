@@ -60,7 +60,8 @@ const BEANS = 'Demo Canned Beans 400g';   // the till's product takes the stock 
 async function ownerInApp(page: Page, opts: { type: string; barManMethod?: boolean; demo?: boolean }): Promise<Registered> {
   const who = await registerViaUi(page, { type: opts.type, barManMethod: opts.barManMethod });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   if (opts.demo) {
     await page.goto('/app/settings/operations');

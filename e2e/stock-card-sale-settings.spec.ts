@@ -15,7 +15,8 @@ interface ItemJson { id: string; name: string; stockPerSale: number | null; isFa
 async function ownerInApp(page: Page): Promise<Registered> {
   const who = await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   expect((await putSettings(page, { useFavouriteItems: true })).status).toBe(200);   // the company uses favourite items, so the card has the box
   return who;

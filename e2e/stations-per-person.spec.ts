@@ -12,7 +12,8 @@ import { PASSWORD, Registered, newContext, registerViaUi } from './helpers';
 async function companyWithStation(page: Page, station: string): Promise<Registered> {
   const who = await registerViaUi(page, { type: 'Nightclub', barManMethod: true });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.locator('[data-nav="setup.admin"]').click();
   await page.locator('[data-testid="hub-list"] [data-nav="pos.stations"]').click();

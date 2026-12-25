@@ -10,7 +10,8 @@ import { Registered, newContext, pick, registerViaUi, openPos } from './helpers'
 async function barWithDemoData(page: Page, barManMethod = true): Promise<Registered> {
   const who = await registerViaUi(page, { type: 'Nightclub', barManMethod });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.goto('/app/settings/operations');
   await page.getByTestId('seed-demo').click();
@@ -272,7 +273,8 @@ test.describe('Bar man method', () => {
     const market = await newContext(browser);
     await registerViaUi(market.page, { type: 'Supermarket' });
     await market.page.getByTestId('save-continue').click();
-    await market.page.getByTestId('go-staff').click();
+    await expect(market.page.getByTestId('brand-done')).toBeVisible();
+    await market.page.goto('/app/staff');
     await market.page.goto('/app/settings/operations');
     await expect(market.page.getByTestId('settings-save')).toBeVisible();
     await expect(market.page.getByTestId('bar-man-section')).toBeVisible();

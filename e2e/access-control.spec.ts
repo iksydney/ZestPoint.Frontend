@@ -10,7 +10,8 @@ const inDays = (n: number): string => new Date(Date.now() + n * 86_400_000).toIS
 async function newCompany(page: Page, name?: string) {
   const who = await registerViaUi(page, name ? { name } : {});
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
 }

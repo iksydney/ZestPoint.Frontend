@@ -36,7 +36,8 @@ test.describe('Messages: an e-mail that is being tried again says so', () => {
   test('a waiting e-mail says how often it was tried and that it is tried again by itself; no other row says it', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     const soon = new Date(Date.now() + 7 * 60_000);
@@ -73,7 +74,8 @@ test.describe('Messages: an e-mail that is being tried again says so', () => {
   test('the time is in the person\'s own clock, with the day when it is not today, and "any moment now" when it has passed', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     const tomorrow = new Date(Date.now() + 26 * 3_600_000);

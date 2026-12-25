@@ -102,7 +102,8 @@ test.describe('Price look-up', () => {
     const page = await context.newPage();
     const who = await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     // The items, through the real file import (a price, a barcode and opening stock are columns of it)...

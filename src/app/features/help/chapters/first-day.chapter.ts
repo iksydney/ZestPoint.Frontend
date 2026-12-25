@@ -52,6 +52,7 @@ export const FIRST_DAY: Chapter = {
         'The **Type & receipt** tab is for the writing on your receipts.',
         'Press **Preview theme** to see it on sample screens, then **Save and continue**. If a colour pair is too hard to read, ZestPoint tells you which and will not save until you fix it.'
       ),
+      p('When it is saved, the wizard tells you your brand is live and offers the next two steps on the same screen, so you do not have to leave it. **Staff & roles** is where you add the people who will use ZestPoint and give them roles. **Plan** is where you choose a plan and, if you like, save a payment method. Press **Skip for now** to leave either one for later; **Go to the dashboard** leaves the wizard, and the **Finish setting up** list on the dashboard shows what is left.'),
       tip('Your logo and colours also appear on receipts and, on the phone, in the app. You can change them later under **Admin**, **Set-up**, **Branding**.'),
       shot('onboarding-brand', 'The Brand step of the set-up wizard, with a theme preset chosen.', 'The brand step of the ZestPoint set-up wizard on its Colours tab, with a theme preset list and colour fields on the left and a live preview on the right.')
     ]),
