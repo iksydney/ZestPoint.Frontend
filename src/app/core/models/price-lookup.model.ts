@@ -80,3 +80,38 @@ export interface PriceLookupCategoryDto {
   readonly name: string;
   readonly itemCount: number;
 }
+
+// ---- The Price Checker's set-up, and a device that shows only the look-up (owner's decisions, 2026-12-25) ----------------------------------------------------------------------------------------------
+
+/** Who the Price Checker is for, as chosen in the set-up. Mirrors the backend PriceCheckerAudience; keep in sync. Hiding the other screens is only ever for `customers` or `both`. */
+export type PriceCheckerAudience = 'customers' | 'staff' | 'both';
+
+/** Whether a shopper's Price Checker shows only the look-up: the company's choice (GET `kiosk`, read with the look-up right alone). Mirrors PriceCheckerKioskDto. */
+export interface PriceCheckerKioskDto {
+  readonly hideScreens: boolean;
+}
+
+/** PUT `setup` (needs `pricelookup.manage`). `audience` may be left out (the server then counts it as customers): the switch on the look-up screen only flips the hiding. Mirrors PriceCheckerSetupRequest. */
+export interface PriceCheckerSetupRequest {
+  audience?: PriceCheckerAudience;
+  hideScreens: boolean;
+}
+
+/** One pair, typed now, of someone who holds `pricelookup.manage`: a staff code and PIN, or an e-mail and password. Same shape as a void's authoriser. */
+export interface PriceCheckerCredentials {
+  staffCode?: string;
+  pin?: string;
+  email?: string;
+  password?: string;
+}
+
+/** POST `kiosk/restore`: the device's own branch and the one pair. Mirrors PriceCheckerRestoreRequest; never signs anyone in. */
+export interface PriceCheckerRestoreRequest {
+  branchId: string;
+  authorizer: PriceCheckerCredentials;
+}
+
+export interface PriceCheckerRestoreResultDto {
+  /** The name of the person whose details were accepted. */
+  readonly restoredBy: string;
+}

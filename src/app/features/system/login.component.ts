@@ -7,8 +7,10 @@ import { BrandingDto } from '../../core/models/api.model';
 import { toApiError } from '../../core/services/api.util';
 import { AuthService } from '../../core/services/auth.service';
 import { BrandingApiService } from '../../core/services/domain.services';
+import { KioskService } from '../../core/services/kiosk.service';
 import { themeVariables } from '../../core/theme/theme-tokens';
 import { BrandMarkComponent } from '../../shared/ui/brand-mark.component';
+import { KioskTapComponent } from '../../shared/ui/kiosk-tap.component';
 
 const SLUG_KEY = 'zp.lastVenue';
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -21,12 +23,41 @@ type Mode = 'password' | 'pin';
  * Sign-in. Venue first: once a valid venue is typed its published theme (logo or initials, colours) is fetched and the
  * screen re-themes, scoped to this page. Owners and administrators use email + password; floor staff use venue + staff
  * code + PIN. Error messages never reveal which part was wrong.
+ *
+ * A device that remembers it is a Price Checker that hides the other screens (KioskService) shows only the Price Checker sign-in instead: the company it was set up for, a staff code and PIN, and nothing else,
+ * with no registration, no e-mail and password and no other links. A manager may still sign in there with their own code. It asks for full screen on the first touch.
  */
 @Component({
     selector: 'zp-login',
-    imports: [FormsModule, RouterLink, BrandMarkComponent],
+    imports: [FormsModule, RouterLink, BrandMarkComponent, KioskTapComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
+    @if (kioskSignIn()) {
+      <main class="grid min-h-screen place-items-center p-4 text-ink" [style]="vars()" style="background-color: rgb(var(--canvas-rgb)); font-family: var(--font-app)" data-testid="kiosk-login">
+        <zp-kiosk-tap />
+        <div class="w-full max-w-sm">
+          <div class="mb-5 flex flex-col items-center gap-2 text-center">
+            <zp-brand-mark [logoUrl]="venue()?.logoUrl ?? null" [initials]="venue()?.initialsFallback ?? 'ZP'" [name]="venue()?.companyName ?? 'ZestPoint'" [size]="72" />
+            <h1 class="text-3xl font-bold" data-testid="kiosk-login-title">Price Checker</h1>
+            @if (venue()?.companyName) { <p class="text-lg text-ink/80" data-testid="kiosk-login-company">{{ venue()!.companyName }}</p> }
+          </div>
+          <form class="app-card space-y-4" (ngSubmit)="submit()" novalidate>
+            <p class="text-base text-ink/80">Sign in with the staff code and PIN this Price Checker was given.</p>
+            <div>
+              <label class="app-label" for="k-code">Staff code</label>
+              <input id="k-code" class="app-input min-h-[56px] text-lg uppercase" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="e.g. BHL-007" [ngModel]="staffCode()" (ngModelChange)="staffCode.set($event)" name="code" data-testid="login-code" />
+            </div>
+            <div>
+              <label class="app-label" for="k-pin">PIN</label>
+              <input id="k-pin" type="password" inputmode="numeric" class="app-input min-h-[56px] text-lg" autocomplete="off" maxlength="12" [ngModel]="pin()" (ngModelChange)="pin.set($event)" name="pin" data-testid="login-pin" />
+            </div>
+            @if (hint()) { <p class="text-sm text-ink/80" role="status" data-testid="login-hint">{{ hint() }}</p> }
+            @if (error()) { <p class="app-error" role="alert" data-testid="login-error">{{ error() }}</p> }
+            <button type="submit" class="btn-primary min-h-[56px] w-full text-lg" [disabled]="busy() || !ready()" data-testid="login-submit">{{ busy() ? 'Signing in...' : 'Sign in' }}</button>
+          </form>
+        </div>
+      </main>
+    } @else {
     <main class="grid min-h-screen place-items-center p-4 text-ink" [style]="vars()" style="background-color: rgb(var(--canvas-rgb)); font-family: var(--font-app)">
       <div class="w-full max-w-sm">
         <div class="mb-5 flex flex-col items-center gap-2 text-center">
@@ -35,6 +66,7 @@ type Mode = 'password' | 'pin';
           @if (venue()?.tagline) { <p class="text-sm text-ink/80">{{ venue()!.tagline }}</p> }
         </div>
 
+        @if (restoredNote) { <p class="sys-alert sys-alert-success mb-3 text-sm" role="status" data-testid="login-restored">{{ restoredNote }}</p> }
         <form class="app-card space-y-4" (ngSubmit)="submit()" novalidate>
           <div>
             <label class="app-label" for="l-slug">Venue address</label>
@@ -94,6 +126,7 @@ type Mode = 'password' | 'pin';
         <p class="mt-2 text-center text-sm text-ink/80">Trouble signing in? <a routerLink="/status" class="font-semibold text-ink underline" data-testid="login-status-link">Check the system status</a></p>
       </div>
     </main>
+    }
   `
 })
 export class LoginComponent {
@@ -102,9 +135,15 @@ export class LoginComponent {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly kiosk = inject(KioskService);
 
-  protected readonly slug = signal(this.remembered());
-  protected readonly mode = signal<Mode>('password');
+  /** This device is a Price Checker that hides the other screens: only its own sign-in is offered (see the note above). */
+  protected readonly kioskSignIn = signal(this.kiosk.flagged());
+  /** One line, once, after somebody brought the screens back on this device. */
+  protected readonly restoredNote = this.kiosk.takeRestoredNote();
+
+  protected readonly slug = signal(this.kiosk.deviceSlug() ?? this.remembered());
+  protected readonly mode = signal<Mode>(this.kioskSignIn() ? 'pin' : 'password');
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly staffCode = signal('');

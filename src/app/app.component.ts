@@ -5,6 +5,7 @@ import { BusyIndicatorComponent } from './shared/ui/busy-indicator.component';
 import { AuthService } from './core/services/auth.service';
 import { ThemeService } from './core/services/theme.service';
 import { InstallService } from './core/services/install.service';
+import { KioskService } from './core/services/kiosk.service';
 
 @Component({
     selector: 'zp-root',
@@ -16,6 +17,8 @@ export class AppComponent {
   private readonly theme = inject(ThemeService);
   /** Created now, not when the shell opens: the browser may offer to install before anyone has signed in. */
   private readonly install = inject(InstallService);
+  /** Created now too: a device that remembers it is a Price Checker keeps itself at its sign-in from the very first page (core/services/kiosk.service.ts). */
+  private readonly kiosk = inject(KioskService);
 
   constructor() {
     // Going to a screen that still has to be fetched shows the loading mark too.
