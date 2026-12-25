@@ -60,7 +60,8 @@ test.describe('Item boxes in a company with more than 500 items (FND-209)', () =
     // A night club with the bar man method has the stations that Store Issues needs.
     await registerViaUi(page, { type: 'Nightclub', barManMethod: true });
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     await newItem(page, LATE, { price: '100', serials: true });
     await newItem(page, 'Zulu Dish', { price: '2000', portions: '8' });

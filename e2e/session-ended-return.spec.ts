@@ -19,7 +19,8 @@ const COLLEAGUE = 'Tunde Bello';
 async function companyWithColleague(page: Page): Promise<{ slug: string; code: string }> {
   const who = await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.getByTestId('add-staff').click();
   await page.getByTestId('new-name').fill(COLLEAGUE);

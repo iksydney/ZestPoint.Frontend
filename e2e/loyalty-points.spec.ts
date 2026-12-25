@@ -19,7 +19,8 @@ test.describe('Spending loyalty points', () => {
     test.slow();
     const who = await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     // The company says what a point is worth (2.00) and the least that may be spent at once (10 points).

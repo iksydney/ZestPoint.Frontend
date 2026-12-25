@@ -16,7 +16,8 @@ import { choose, contrastOf, newContext, openPos, registerViaUi, startShiftWhenA
 async function ownerAtStaff(page: Page, opts: { type?: string; barManMethod?: boolean } = {}) {
   const who = await registerViaUi(page, opts);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
 }

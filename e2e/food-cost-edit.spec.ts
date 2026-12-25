@@ -15,7 +15,8 @@ const CHIN = 'Chin chin';         // price 300, cost 60, never below 250: 20.0%,
 async function ownerInApp(page: Page, type = 'Bar'): Promise<Registered> {
   const who = await registerViaUi(page, { type });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
 }

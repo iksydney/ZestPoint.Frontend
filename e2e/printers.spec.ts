@@ -9,7 +9,8 @@ import { registerViaUi } from './helpers';
 async function ownerInApp(page: Page) {
   const who = await registerViaUi(page, { type: 'Bar' });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
 }
@@ -116,7 +117,8 @@ test.describe('Printers', () => {
     test.slow();
     await registerViaUi(page, { type: 'Nightclub', barManMethod: true });                  // the bar method is on: a Bar station exists
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     await openPrinters(page);
 

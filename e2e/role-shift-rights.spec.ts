@@ -20,7 +20,8 @@ const perm = (page: Page, key: string) => page.getByTestId(`perm-${key}`);
 async function ownerAtRoles(page: Page, type?: string): Promise<void> {
   await registerViaUi(page, type ? { type } : {});
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.getByTestId('tab-roles').click();
   await expect(page.getByTestId('role-editor')).toBeVisible();
@@ -214,7 +215,8 @@ test.describe('The role form and the shift rights', () => {
     // The owner makes a role that may manage roles and take orders, but holds no shift right itself, and gives it to a member of staff.
     const who = await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     await page.getByTestId('tab-roles').click();
     await newRole(page, 'Role keeper');

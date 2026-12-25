@@ -14,7 +14,8 @@ const name = (n: number): string => `Bulk Item ${String(n).padStart(3, '0')}`;
 async function ownerInApp(page: Page): Promise<void> {
   await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
 }
 

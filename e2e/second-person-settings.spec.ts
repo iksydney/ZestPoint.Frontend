@@ -151,7 +151,8 @@ test.describe('The untaken-order notice of a station and the daily summary after
     test.setTimeout(300_000);
     await registerViaUi(page, { type: 'Nightclub', barManMethod: true });
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     const stationPuts = recordBodies(page, 'PUT', '/api/v1/stations');
 

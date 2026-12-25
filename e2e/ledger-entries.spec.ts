@@ -15,7 +15,8 @@ const REASON = 'Entered from the accountant\'s workbook';
 async function ownerInApp(page: Page): Promise<Registered> {
   const who = await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   return who;
 }
@@ -632,7 +633,8 @@ test.describe('The ledger screens look right', () => {
     const who = await registerViaUi(light.page, { type: 'Restaurant' });                // a restaurant is light
     expect(who.slug).toBeTruthy();
     await light.page.getByTestId('save-continue').click();
-    await light.page.getByTestId('go-staff').click();
+    await expect(light.page.getByTestId('brand-done')).toBeVisible();
+    await light.page.goto('/app/staff');
     await lookAtThem(light.page, 'light');
     await light.context.close();
   });

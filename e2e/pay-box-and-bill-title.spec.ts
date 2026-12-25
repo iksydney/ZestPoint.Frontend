@@ -15,7 +15,8 @@ import { openPos, registerViaUi } from './helpers';
 async function ownerWithSoda(page: Page): Promise<void> {
   await registerViaUi(page);
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
   await page.goto('/app/inventory/items');
   await page.getByTestId('item-new').click();

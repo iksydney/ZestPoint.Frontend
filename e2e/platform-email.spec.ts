@@ -306,7 +306,8 @@ test.describe('The operator console E-mail screen', () => {
     // A company raises a ticket.
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
     shared.subject = `Receipt printer ${RUN}`;
     shared.reply = `Please restart the printer and tell us what you see (${RUN}).`;
@@ -515,7 +516,8 @@ test.describe('The operator console E-mail screen', () => {
     const company = await newContext(browser);
     await registerViaUi(company.page);
     await company.page.getByTestId('save-continue').click();
-    await company.page.getByTestId('go-staff').click();
+    await expect(company.page.getByTestId('brand-done')).toBeVisible();
+    await company.page.goto('/app/staff');
     await expect(company.page).toHaveURL(/\/app\/staff$/);
     const companyToken = await company.page.evaluate(async () => {
       const r = await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'ZestPoint' } });

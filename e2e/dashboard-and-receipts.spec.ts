@@ -49,7 +49,8 @@ test.describe('Branded receipts and a live dashboard (criteria 10, 35)', () => {
   test('the dashboard shows real sales and open tabs, and setup steps complete when they are really done', async ({ page }) => {
     await registerViaUi(page);
     await page.getByTestId('save-continue').click();
-    await page.getByTestId('go-staff').click();
+    await expect(page.getByTestId('brand-done')).toBeVisible();
+    await page.goto('/app/staff');
     await expect(page).toHaveURL(/\/app\/staff$/);
 
     await page.goto('/app/dashboard');

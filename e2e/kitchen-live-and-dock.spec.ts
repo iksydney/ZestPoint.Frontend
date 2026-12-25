@@ -23,7 +23,8 @@ interface Company { slug: string }
 async function company(page: Page): Promise<Company> {
   const who = await registerViaUi(page, { type: 'Nightclub', barManMethod: true });
   await page.getByTestId('save-continue').click();
-  await page.getByTestId('go-staff').click();
+  await expect(page.getByTestId('brand-done')).toBeVisible();
+  await page.goto('/app/staff');
   await expect(page).toHaveURL(/\/app\/staff$/);
 
   await page.goto('/app/settings/stations');
