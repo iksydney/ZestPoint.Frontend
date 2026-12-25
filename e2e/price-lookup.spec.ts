@@ -151,6 +151,10 @@ test.describe('Price look-up', () => {
     await expect(page.getByTestId('main-nav')).toBeVisible();              // an ordinary account keeps its menu
     await expect(page.getByTestId('lookup-mode')).toHaveText('Staff view');
     await expect(page.getByTestId('lookup-sign-out')).toHaveCount(0);       // and its ordinary way to sign out
+    // The owner may set the Price Checker up, so the small set-up panel is at the foot of the screen; the owner's account is never a hidden device.
+    await expect(page.getByTestId('pc-setup')).toBeVisible();
+    await expect(page.getByTestId('price-lookup')).toHaveAttribute('data-kiosk', 'off');
+    await expect(page.getByTestId('kiosk-tap')).toHaveCount(0);
   });
 
   test('the customer screen opens on the look-up with no menu, reads a scan, shows the price in words and numbers and never asks for a quantity', async ({ browser }) => {
@@ -162,6 +166,10 @@ test.describe('Price look-up', () => {
     await expect(page).toHaveURL(LOOKUP);
     await expect(page.getByTestId('kiosk-frame')).toBeVisible();
     await expect(page.getByTestId('price-lookup')).toHaveAttribute('data-mode', 'customer');
+    // The company has not said that shoppers' devices hide the other screens, so this is the look-up it always was: no full screen, no set-up panel, and the hold on the title still signs out.
+    await expect(page.getByTestId('price-lookup')).toHaveAttribute('data-kiosk', 'off');
+    await expect(page.getByTestId('kiosk-tap')).toHaveCount(0);
+    await expect(page.getByTestId('pc-setup')).toHaveCount(0);
     await expect(page.getByTestId('lookup-start')).toContainText('Scan an item');
     for (const id of ['main-nav', 'nav-open', 'header-search', 'help-menu', 'breadcrumb', 'user-name', 'sign-out', 'lookup-mode', 'lookup-sign-out']) await expect(page.getByTestId(id), id).toHaveCount(0);
 

@@ -58,6 +58,7 @@ async function walk(page: Page, tour: TourDefinition): Promise<string[]> {
 
 test.describe('Guided tours', () => {
   test('a new person is shown round on first sign-in and on each main screen once, and it is remembered on their account', async ({ page, browser }) => {
+    test.setTimeout(240_000);                                                              // FND-424: this one walks the whole application, which takes more than the default minute
     await toursOn(page);
     const who = await ownerInApp(page);
     const app = TOURS.find((t) => t.key === 'app')!;

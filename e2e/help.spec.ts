@@ -284,6 +284,40 @@ test.describe('The manual content (no browser)', () => {
   });
 });
 
+test.describe('The manual: the Price Checker that hides the other screens (no browser)', () => {
+  test('the manual says what the Price Checker programme built, and says what is not proved or not possible', () => {
+    const chapter = (id: string): string => (MANUAL.find((c) => c.id === id)?.sections ?? []).map((s) => `${s.title} ${s.blocks.map(textOf).join(' ')}`).join(' ');
+    // The wizard has an optional fifth step, and the checklist on the dashboard reopens the wizard.
+    expect(chapter('first-day'), 'the wizard has an optional fifth step').toContain('there is also an optional fifth step, **Price Checker**, after Plan');
+    expect(chapter('first-day'), 'a row of the checklist reopens the wizard at its step').toContain('Each row of that list has an **Open** button that takes you back into the wizard at that step');
+    expect(chapter('first-day'), 'the optional step is marked and never counts').toContain('it never counts towards the percentage, and the list goes away once Brand, Staff & roles and Plan are done');
+    // The question, who is asked, what yes does, and how the screens come back.
+    const owner = chapter('owner');
+    expect(owner, 'who will use it').toContain('**Who will use the Price Checker?**: **Customers**, **Staff** or **Both**');
+    expect(owner, 'the hiding question is only for customers').toContain('Only when customers are among them it asks **Hide the other screens on the Price Checker?**');
+    expect(owner, 'the next step after saving').toContain('add a person with the role **Price Checker (customer)**');
+    expect(owner, 'full screen needs a touch').toContain('a big **Tap to start** screen asks for one touch, because a browser goes full screen only from a touch');
+    expect(owner, 'nothing else is shown and there is no sign-out').toContain('no menu, no search for other screens, no Help, no bell, and no way to sign out');
+    expect(owner, 'the device remembers it').toContain('**The device remembers it.**');
+    expect(owner, 'two ways to bring the screens back, one pair').toContain('a staff code and PIN, or an e-mail and password, of someone who holds the right to set the Price Checker up at this branch');
+    expect(owner, 'a hidden Price Checker has no sign-out: the hold opens the restore window').toContain('there is no sign-out at all: the hold opens **Bring the screens back** instead');
+    expect(owner, 'pinning can be left unless the phone is managed').toContain('a person can leave it by holding Back and Overview');
+    expect(chapter('troubleshooting'), 'the hold does not sign a hidden device out').toContain('where the company hides the other screens, the hold opens **Bring the screens back** instead');
+    expect(chapter('not-yet'), 'a Price Checker phone that restarts with no signal asks for a PIN').toContain('A Price Checker phone that restarts with no signal asks for a PIN');
+    expect(owner, 'a keyboard has a way in too').toContain('press Tab until the hidden **Bring the screens back** button shows');
+    expect(owner, 'a wrong pair changes nothing').toContain('the window says so in one line and the Price Checker stays as it was');
+    expect(owner, 'the set-up panel on the look-up screen').toContain('**Shoppers\' price checkers show only the look-up**');
+    expect(owner, 'the phone does the same its own way').toContain('in place of **Tap to start** the app hides the phone\'s own bars and pins itself to the screen');
+    // Honesty: what is not proved, and what the website cannot do.
+    expect(owner, 'screen pinning has not been tried on a real phone, and it is not a lock').toContain('Screen pinning and the hidden bars have not been tried on a real phone yet.');
+    expect(owner).toContain('Pinning is not a lock');
+    expect(chapter('not-yet'), 'the limit chapter lists it too').toContain('neither has been tried on a real phone yet');
+    expect(chapter('not-yet'), 'the website cannot stop Esc, closing the tab or the address bar').toContain('a person at a keyboard can still leave full screen with the Esc key (it asks again), close the tab or use the browser\'s address bar');
+    expect(chapter('troubleshooting'), 'a row for Tap to start').toContain('A screen that says **Tap to start**');
+    expect(chapter('troubleshooting'), 'a row for the details not being right').toContain('says the details are not right');
+  });
+});
+
 /**
  * Where the manual describes the screen of each guided tour (FND-154). A tour is the sign that a screen is one of the main ones, and the owner's rule is that the manual
  * follows every screen: a new tour with no place here fails the test below, and so does a place that does not name the screen (a section moved, renamed or never written).
