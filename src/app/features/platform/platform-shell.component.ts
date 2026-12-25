@@ -68,6 +68,9 @@ export class PlatformShellComponent implements OnInit {
     if (admin && s.mode === 'relaxed') out.push({ id: 'relaxed', text: 'This server is set to relaxed: a second step is asked only of operators who have set one up. Strict is the safe setting once everyone has one.', link: '/platform/guide', linkText: 'Read about it in the guide.' });
     if (admin && s.noSecondStepYet && s.factors.length > 0) out.push({ id: 'others-second-step', text: 'At least one active operator has no second step yet.', link: '/platform/operators', linkText: 'See who, on the Operators screen.' });
     if (admin && s.bootstrapPasswordStillSet) out.push({ id: 'bootstrap-password', text: 'The first operator\'s password is still in the server\'s settings. It is not needed any more: ask the person who runs the server to remove the setting Platform__BootstrapPassword.', link: '/platform/guide', linkText: 'Read about it in the guide.' });
+    // The two notes about the server's own settings for an Administrator, shown only when they are so: the address list only reports, and e-mail cannot be sent (so no link and no e-mailed code goes out).
+    if (admin && s.allowListReportOnly) out.push({ id: 'allow-list-report-only', text: 'The list of addresses operators may sign in from only reports for now: a sign-in from an address that is not on it is written down and still allowed.', link: '/platform/security', linkText: 'See what this server does.' });
+    if (admin && s.emailDelivers === false) out.push({ id: 'email-not-delivering', text: 'This server cannot send e-mail now, so reset links, activation links and e-mailed codes are not sent.', link: '/platform/email', linkText: 'See the E-mail screen.' });
     return out;
   });
 

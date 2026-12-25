@@ -3,11 +3,11 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiEnvelope } from '../models/api.model';
 import {
-  AssignTicketRequestDto, CreateOperatorRequest, CreateTicketRequest, CrmListItemDto, CrmNoteKind, CrmProfileDto, CrmStage, PagedResult, PlatformOperatorDto, PlatformOperatorListItemDto, PlatformTicketReplyRequest,
+  AssignTicketRequestDto, CreateOperatorRequest, CreateTicketRequest, CrmListItemDto, CrmNoteKind, CrmProfileDto, CrmStage, PagedResult, PlatformFactorsResetDto, PlatformOperatorDto, PlatformOperatorListItemDto, PlatformTicketReplyRequest,
   PlatformUserAction, PlatformUserActionResultDto, PlatformUserListItemDto, MembershipStatus, ResponseReportDto, SaveCrmProfileRequest, SupportPromiseDto, SupportSummaryDto, TicketDetailDto, TicketListItemDto, TicketPriority,
   TicketReplyRequest, TicketStatus, UpdateOperatorRequest
 } from '../models/support.model';
-import { unwrap } from './api.util';
+import { Said, unwrap, unwrapWithMessage } from './api.util';
 
 const q = (filter: object): HttpParams => {
   let params = new HttpParams();
@@ -129,8 +129,19 @@ export class PlatformSupportApi {
     return this.http.post<ApiEnvelope<unknown>>(`/api/v1/platform/operators/${id}/sign-out`, {}).pipe(unwrap(), map(() => undefined));
   }
 
-  createOperator(body: CreateOperatorRequest): Observable<PlatformOperatorDto> {
-    return this.http.post<ApiEnvelope<PlatformOperatorDto>>('/api/v1/platform/operators', body).pipe(unwrap());
+  /** Adds an operator. The server's own sentence comes with the answer (it differs for a handed-over password and for an e-mailed link). */
+  createOperator(body: CreateOperatorRequest): Observable<Said<PlatformOperatorDto>> {
+    return this.http.post<ApiEnvelope<PlatformOperatorDto>>('/api/v1/platform/operators', body).pipe(unwrapWithMessage());
+  }
+
+  /** E-mails the operator a fresh link to choose a password (it works once and stops working in 24 hours). The Administrator never sees the link. */
+  sendOperatorReset(id: string): Observable<Said<PlatformOperatorListItemDto>> {
+    return this.http.post<ApiEnvelope<PlatformOperatorListItemDto>>(`/api/v1/platform/operators/${id}/send-reset`, {}).pipe(unwrapWithMessage());
+  }
+
+  /** Ends every second step and recovery code of the operator and their password, and answers with the one-time set-up code (shown once). Needs a reason of 5 to 500 characters. */
+  resetOperatorFactors(id: string, reason: string): Observable<PlatformFactorsResetDto> {
+    return this.http.post<ApiEnvelope<PlatformFactorsResetDto>>(`/api/v1/platform/operators/${id}/reset-factors`, { reason }).pipe(unwrap());
   }
 
   updateOperator(id: string, body: UpdateOperatorRequest): Observable<PlatformOperatorDto> {

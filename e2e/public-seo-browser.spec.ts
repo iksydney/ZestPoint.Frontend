@@ -227,7 +227,7 @@ test.describe('The search-engine tags follow the visitor (W15)', () => {
 
   test('every private address says noindex, nofollow and carries no public tag, whether it is opened directly or through the host\'s rewrite', async ({ page }) => {
     await watch(page);
-    const addresses = ['/login', '/accept-invite', '/onboarding', '/forbidden', '/restricted', '/upgrade', '/status', '/gift-card', '/manual-print', '/r/some-key', '/rs/some-key', '/t/some-key', '/po/some-key', '/app/dashboard', '/platform/login'];
+    const addresses = ['/login', '/accept-invite', '/onboarding', '/forbidden', '/restricted', '/upgrade', '/status', '/gift-card', '/manual-print', '/r/some-key', '/rs/some-key', '/t/some-key', '/po/some-key', '/app/dashboard', '/platform/login', '/platform/forgot', '/platform/reset'];
     for (const path of addresses) {
       const res = await page.goto(path);
       expect(res?.status(), `${path} is answered by the client shell`).toBe(200);

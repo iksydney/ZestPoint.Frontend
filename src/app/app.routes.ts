@@ -253,6 +253,18 @@ export const routes: Routes = [
     title: 'Platform sign in | ZestPoint',
     loadComponent: () => import('./features/platform/platform-login.component').then((m) => m.PlatformLoginComponent)
   },
+  // The two pages the operator's e-mailed links and the sign-in's "Forgot your password?" open. They are outside the console's guard (nobody is signed in) and, like every screen without an entry in the
+  // SEO list, they are marked noindex and are not prerendered.
+  {
+    path: 'platform/forgot',
+    title: 'Forgot your password | ZestPoint platform',
+    loadComponent: () => import('./features/platform/platform-forgot.component').then((m) => m.PlatformForgotComponent)
+  },
+  {
+    path: 'platform/reset',
+    title: 'Choose a new password | ZestPoint platform',
+    loadComponent: () => import('./features/platform/platform-reset.component').then((m) => m.PlatformResetComponent)
+  },
   {
     path: 'platform',
     canActivate: [platformGuard],

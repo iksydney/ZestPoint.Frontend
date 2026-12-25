@@ -1,4 +1,4 @@
-import type { TourDefinition } from './tours';
+import type { TourDefinition, TourStep } from './tours';
 
 /**
  * The guided tours of the operator console (/platform). They are kept apart from the company tours in tours.ts on purpose: that file is read by the backend's NavigationLayoutParityTests, which
@@ -14,6 +14,16 @@ export const PLATFORM_EMAIL_TOUR = 'platform-email';
 export const PLATFORM_SECURITY_TOUR = 'platform-security';
 export const PLATFORM_AUDIT_TOUR = 'platform-audit';
 
+/** The two boxes version 2 of the Security tour added (the e-mailed code and the address list): they are steps of the tour and the whole of what a person who took version 1 is shown. */
+const SECURITY_EMAIL_STEP: TourStep = {
+  id: 'email', target: '[data-testid="sec-email"]', title: 'The e-mailed code',
+  body: 'An extra second step: a six-digit code sent to your e-mail address when you sign in, asked for beside your authenticator app. It never replaces the app (you need one as well), and Administrators do not use it. When you can set it up a button is here; when you cannot, this box says why in the server\'s own words.'
+};
+const SECURITY_ALLOWLIST_STEP: TourStep = {
+  id: 'allowlist', target: '[data-testid="sec-allowlist"]', title: 'Where operators can sign in from',
+  body: 'This box says whether the server limits the addresses operators can sign in from and, when it does, whether your own address is on the list. The list is a setting of the server, kept by the person who runs it: it cannot be changed on this screen.'
+};
+
 export const PLATFORM_TOURS: readonly TourDefinition[] = [
   {
     key: PLATFORM_EMAIL_TOUR, title: 'The E-mail screen', version: 1,
@@ -28,11 +38,14 @@ export const PLATFORM_TOURS: readonly TourDefinition[] = [
     ]
   },
   {
-    key: PLATFORM_SECURITY_TOUR, title: 'Your sign-in and security', version: 1,
+    key: PLATFORM_SECURITY_TOUR, title: 'Your sign-in and security', version: 2,
+    changes: [{ version: 2, steps: [SECURITY_EMAIL_STEP, SECURITY_ALLOWLIST_STEP] }],
     steps: [
       { id: 'what', target: '[data-testid="sec-status"]', title: 'Your own account', body: 'This screen is about your own sign-in and nobody else\'s. The first box says how this server is set: on a strict server every operator needs a second step to sign in, and on a relaxed one a second step is asked only of operators who have set one up. It also says whether this server can set up an authenticator app, and how long ago you last confirmed it is you.' },
       { id: 'factors', target: '[data-testid="sec-factors"]', title: 'Your second step', body: 'Your second step is a code from an authenticator app on your phone, typed after your password. The apps you have set up are listed here with when each was last used. Remove takes one away; on a strict server the last one cannot be removed, because you could not sign in without it.' },
       { id: 'add', target: '[data-testid="sec-add-totp"]', title: 'Add an authenticator app', body: 'This opens a picture to scan with an authenticator app and, under it, the same key as text. Give the device a name, type the six digits the app shows now, and it is added. The first one you add also makes your ten recovery codes. Adding one needs you to confirm it is you first: the screen asks for a code (or, on a relaxed server with no app yet, your password) and carries on.' },
+      SECURITY_EMAIL_STEP,
+      SECURITY_ALLOWLIST_STEP,
       { id: 'recovery', target: '[data-testid="sec-recovery"]', title: 'Recovery codes', body: 'Ten single-use codes for the day you lose your phone: each takes the place of one code from the app. They are shown once, when they are made, and never again, so keep them somewhere safe. This box says how many are still unused; Make new recovery codes retires the old ones and shows ten new ones.' },
       { id: 'password', target: '[data-testid="sec-password"]', title: 'Your password', body: 'Change your password here: type the one you have now, then the new one twice (at least 12 characters). Changing it signs you out of every other place you are signed in. This one stays.' },
       { id: 'sessions', target: '[data-testid="sec-sessions"]', title: 'Where you are signed in', body: 'Every place you are signed in to the platform, with the browser, the address, how you signed in and when. Sign out ends one of them at once; Sign out everywhere else ends all but this one. If a line is not you, end it and change your password.' }
