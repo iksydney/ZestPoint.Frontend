@@ -41,7 +41,8 @@ export const FIRST_DAY: Chapter = {
         '**Your account.** Your name, the e-mail you will sign in with, and a password of at least 10 characters with a capital letter, a small letter and a number. Tick the terms and press the button to create your company.'
       ),
       careful('Your time zone matters. A day\'s sales, the daily summary and a shift\'s business date all follow it.'),
-      p('You are the owner, and you hold every right. A new company starts on a free trial; **Admin**, then **Subscription** shows your plan.'),
+      p('**Your plan** sits at the top of the page, above the three steps. If you came from the website\'s Pricing page it already says the plan you chose, for example "Pro, yearly, 2 extra branches", with its price. Press **Change plan** to pick another, or **Choose a plan** if you came straight here: start from a ready-made plan or from nothing and add the modules, branches, staff and messages you want. The price is worked out for exactly what you pick, in naira if your country is Nigeria and in US dollars if it is anywhere else. Leave it alone and your trial starts on ZestPoint\'s own trial plan, and you choose your plan before the trial ends. Either way nothing is charged during the trial.'),
+      p('You are the owner, and you hold every right. A new company starts on a free trial; **Admin**, then **Subscription** shows your plan and lets you change it.'),
       shot('register-type', 'Registration, step 1: the type of business.', 'The first step of registering a business in ZestPoint, asking what type of business is being registered, with a search box and the three steps shown above.')
     ]),
     section('fd-brand', '2. Choose your brand', [

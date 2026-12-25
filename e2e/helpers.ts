@@ -56,14 +56,14 @@ export async function answerBarManQuestionIfAsked(page: Page, use = false): Prom
   if (await page.getByTestId('bar-man-question').count()) await page.getByTestId(use ? 'bar-man-yes' : 'bar-man-no').check();
 }
 
-/** Walks the real registration flow in the browser and lands on the onboarding wizard. */
-export async function registerViaUi(page: Page, opts: { name?: string; type?: string; barManMethod?: boolean } = {}): Promise<Registered> {
+/** Walks the real registration flow in the browser and lands on the onboarding wizard. `query` is what a plan link on the pricing page adds to /register (for example `plan=pro&interval=yearly`). */
+export async function registerViaUi(page: Page, opts: { name?: string; type?: string; barManMethod?: boolean; query?: string } = {}): Promise<Registered> {
   const id = unique();
   const name = opts.name ?? `E2E Venue ${id}`;
   const email = `owner-${id}@example.com`;
   const type = opts.type ?? 'Bar';
 
-  await page.goto('/register');
+  await page.goto(opts.query ? `/register?${opts.query}` : '/register');
   await pick(page, 'enterprise-type', type);
   if (opts.barManMethod !== undefined) await answerBarManQuestion(page, opts.barManMethod); // the caller needs a bar-type business
   else await answerBarManQuestionIfAsked(page);

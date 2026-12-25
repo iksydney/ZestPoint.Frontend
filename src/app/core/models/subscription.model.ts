@@ -3,6 +3,7 @@
  * (ZestPoint.Data/ViewModel/SubscriptionModels.cs); change both together (constitution Article 4). Enums travel as names.
  */
 import type { AccessSummaryDto, PlanRuleDto } from './access.model';
+import type { PlanSelectionDto, QuoteDto } from './pricing.model';
 import { PagedResult } from './staff.model';
 
 export type { PagedResult };
@@ -55,6 +56,10 @@ export interface PlanDto {
   restrictionPolicy: RestrictionPolicy;
   isActive: boolean;
   isPublic: boolean;
+  /** Priced by quote only (Enterprise): a company cannot pick it, the operator assigns it and sets the agreed price. */
+  isQuoteOnly?: boolean;
+  /** The plan's monthly price in each currency it is sold in, in minor units (read only here: prices are edited in the price book). */
+  prices?: Record<string, number>;
   sortOrder: number;
   features: PlanFeatureDto[];
   /** Screens and actions the plan allows or withdraws beneath its modules. */
@@ -86,6 +91,8 @@ export interface SavePlanRequest {
   restrictionPolicy: RestrictionPolicy;
   isActive: boolean;
   isPublic: boolean;
+  /** Sent back as it was read: a plan edited here must not lose its quote-only mark. */
+  isQuoteOnly?: boolean;
   sortOrder: number;
   features: PlanFeatureDto[];
   rules: PlanRuleDto[];
@@ -109,6 +116,27 @@ export interface SubscriptionDto {
   paymentMethodLabel: string | null;
   billingIsDemo: boolean;
   billingProvider: string;
+  /** How often the company pays. */
+  interval: BillingInterval;
+  /** The currency the company pays in (set from its country: NGN for Nigeria, USD for everywhere else). */
+  currencyCode: string;
+  /** What one period costs, in minor units: a snapshot the server worked out, and what a renewal charges. */
+  priceMinor: number;
+  /** An operator agreed this price with the company; a change of selection by the company clears it (the quote says so). */
+  priceIsNegotiated: boolean;
+  /** What the company picked, and what it pays for it line by line. Null for a subscription older than plan selections. */
+  selection: PlanSelectionDto | null;
+  quote: QuoteDto | null;
+  /** A lower selection that starts at the end of the paid period, with the price quoted when it was chosen. */
+  pendingSelection: PendingSelectionDto | null;
+}
+
+/** Mirrors PendingSelectionDto (backend): a scheduled lower selection. */
+export interface PendingSelectionDto {
+  selection: PlanSelectionDto;
+  currencyCode: string;
+  periodMinor: number;
+  takesEffectAtUtc: string;
 }
 
 export interface ModuleAccessDto {

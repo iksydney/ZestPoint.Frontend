@@ -28,10 +28,11 @@ src/app/
     guards/                auth, landing, onboarding, screen-rbac, subscription-gate, workspace-lock, platform
     interceptors/          jwt (bearer + one refresh retry; platform token for /api/v1/platform), api-base-url
     models/                api.model (session), rbac.model (permission + module keys), staff.model, ops.model (POS/inventory),
-                           subscription.model (plans, entitlements, platform) - all mirror backend DTOs
+                           subscription.model (plans, entitlements, platform), pricing.model (selection, quote, catalogue, price book) - all mirror backend DTOs
     services/              auth (session in memory), session-scope (who is signed in; empties every store when that changes, section 21), theme, branch-context, pos-store (offline-first POS state), sync-agent,
                            offline-db (Dexie), ops.services / staff.services / subscription.services / domain.services (API clients)
     offline/order-calc.ts  local mirror of the server's order maths (display only while offline; the server recomputes)
+    pricing/               pricing.logic (money text from minor units, a plan selection to and from a link, tier-card words), pricing.fallback (the standard list, shown only until the live one arrives), plan-builder (the one builder the pricing page, registration and the Subscription screen share). A price is never worked out here: the server quotes every selection
     offline/till-tax.ts    what the till reads of tax when it prices a line itself: the rate in force at the device's own time, a package's shares, the branch's rounding rule (section 30)
     tax-math.ts            the exact tax engine (BigInt fractions, no floating point): a port of the backend's Ratio/TaxMath/OrderCalculator/TaxRateRules that order-calc.ts runs on (section 27)
     hardware/scale.ts      scale abstraction: Web Bluetooth adapter, demonstration adapter; manual entry is a form
@@ -43,7 +44,7 @@ src/app/
     registration/ onboarding/ branding/ system/ shell/        entry flows, theme editor with live preview, login, app frame, dashboard
     pos-billing/ inventory/ catalog/ settings/                 point of sale, inventory console (stock, purchasing, audits, usage and variance), catalogue and recipes, operations settings
     staff-rbac/ subscription/ platform/                        staff, roles and audit; subscription and billing; operator interface
-  public/                  marketing site (self-contained, `.zp-public` styles). The home page's sample POS screen shows illustrative prices in the visitor's currency: `currency.ts` picks it from the browser's time zone, then language (nothing is sent anywhere), `PublicCurrencyService` remembers a manual pick, and `pages/hero-scenes.data.ts` holds the per-currency amounts in whole minor units. The pricing cards stay in USD on purpose: they are the plan prices, not an illustration
+  public/                  marketing site (self-contained, `.zp-public` styles). The home page's sample POS screen shows illustrative prices in the visitor's currency: `currency.ts` picks it from the browser's time zone, then language (nothing is sent anywhere), `PublicCurrencyService` remembers a manual pick, and `pages/hero-scenes.data.ts` holds the per-currency amounts in whole minor units. The pricing cards are not an illustration: they are the live plan prices from `GET /api/v1/public/pricing` in naira or US dollars (`PublicPricingService`; the static `core/pricing/pricing.fallback.ts` shows only until the live list arrives, and the builder is offered only once it has)
 ```
 
 ## 4. Routing and guard order

@@ -3,6 +3,7 @@
  * Keep in sync with the backend; see constitution Article 4.
  */
 
+import type { PlanSelectionDto } from './pricing.model';
 import type { EntitlementStateDto } from './subscription.model';
 
 /** Standard response envelope returned by every endpoint. */
@@ -54,6 +55,8 @@ export interface RegisterCompanyRequest {
   adminFullName: string;
   adminEmail: string;
   adminPassword: string;
+  /** The plan picked on the pricing page (a tier, or build your own, with extras): never a price. Absent: the server starts the trial on its trial plan. */
+  selection?: PlanSelectionDto | null;
 }
 
 /** The business types offered the bar man method. Mirrors BarOrderRules.BarTypes in the API (ZestPoint.Service/Domain); keep in sync. */

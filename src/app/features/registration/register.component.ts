@@ -2,11 +2,15 @@ import { isPlatformBrowser } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, filter, map, of, switchMap, tap } from 'rxjs';
 import {
   BAR_MAN_METHOD_TYPES, EnterpriseTypeCode, EnterpriseTypeDto, RegisterCompanyRequest
 } from '../../core/models/api.model';
+import { PlanSelectionDto, PricingCatalogDto, PricingCurrency, QuoteDto } from '../../core/models/pricing.model';
+import { PlanBuilderComponent } from '../../core/pricing/plan-builder.component';
+import { describeSelection, formatMinor, isSellablePlan, newSelection, parseSelectionQuery, tidySelection, tierList } from '../../core/pricing/pricing.logic';
+import { PricingApi } from '../../core/services/pricing.services';
 import {
   CHECKOUT_STYLE_LABELS, COUNTRIES, CURRENCIES, MODULE_LABELS, WALLET_CURRENCIES, browserTimeZone, timeZones
 } from '../../core/models/reference-data';
@@ -95,7 +99,7 @@ interface Draft {
  */
 @Component({
     selector: 'zp-register',
-    imports: [FormsModule, RouterLink, SearchSelectComponent, BrandMarkComponent, ThemeToggleComponent],
+    imports: [FormsModule, RouterLink, SearchSelectComponent, BrandMarkComponent, ThemeToggleComponent, PlanBuilderComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     // The page is prerendered for search engines, but a returning visitor's saved progress (and the browser's own time zone) is only known in the browser,
     // so the browser draws this page afresh instead of re-using the prerendered markup.
@@ -126,6 +130,37 @@ interface Draft {
       </ol>
 
       @if (formError()) { <p class="sys-alert sys-alert-danger mt-4" role="alert">{{ formError() }}</p> }
+
+      <section class="app-card mt-4" aria-labelledby="r-plan-heading" data-testid="register-plan">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="r-plan-heading" class="text-xs font-semibold uppercase tracking-wide text-ink/70">Your plan</h2>
+            @if (planSel(); as sel) {
+              <p class="font-semibold" data-testid="register-plan-summary">{{ planSummary() }}</p>
+              <p class="text-xs text-ink/70">Your free trial runs on this plan and nothing is charged during it. {{ pricingCurrency() === 'NGN' ? 'Prices are in naira, because your country is Nigeria.' : 'Prices are in US dollars. A company in Nigeria pays in naira.' }} You can change your plan at any time under Admin, Subscription.</p>
+            } @else {
+              <p class="text-sm" data-testid="register-plan-none">You start on a free trial and choose your plan before it ends. You can also choose one now.</p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="btn-outline !min-h-11" data-testid="register-plan-change" aria-controls="r-plan-panel" [attr.aria-expanded]="planOpen()" (click)="togglePlan()">{{ planOpen() ? 'Close' : planSel() ? 'Change plan' : 'Choose a plan' }}</button>
+            @if (planSel()) { <button type="button" class="btn-ghost !min-h-11" data-testid="register-plan-clear" (click)="clearPlan()">Start the trial without choosing</button> }
+          </div>
+        </div>
+        @if (planNote()) { <p class="sys-alert sys-alert-warning mt-3" role="status" data-testid="register-plan-note">{{ planNote() }} @if (planNoteContact()) { <a routerLink="/contact" class="underline">Talk to us</a> }</p> }
+        @if (planError()) { <p class="sys-alert sys-alert-danger mt-3" role="alert" data-testid="register-plan-error">{{ planError() }}</p> }
+        @if (planOpen()) {
+          <div id="r-plan-panel" class="mt-4" data-testid="register-plan-panel">
+            @if (planCatalog(); as c) {
+              @if (planSel(); as sel) {
+                <zp-plan-builder theme="app" prefix="rp" [catalog]="c" [selection]="sel" (selectionChange)="planSel.set($event)" [quoteFn]="planQuoteFn()" />
+              }
+            } @else if (planLoadError()) {
+              <div class="space-y-2" role="alert"><p class="sys-alert sys-alert-danger">{{ planLoadError() }}</p><button type="button" class="btn-outline" data-testid="register-plan-retry" (click)="retryPlans()">Try again</button></div>
+            } @else { <p class="text-sm text-ink/70" role="status">Loading the plans…</p> }
+          </div>
+        }
+      </section>
 
       <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section class="app-card space-y-4">
@@ -359,6 +394,8 @@ export class RegisterComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly publicTheme = inject(PublicThemeService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly route = inject(ActivatedRoute);
+  private readonly pricingApi = inject(PricingApi);
 
   protected readonly steps = STEPS;
   protected readonly countryOptions: SelectOption[] = COUNTRIES.map((c) => ({ value: c.code, label: c.name }));
@@ -371,6 +408,37 @@ export class RegisterComponent {
   protected readonly d = signal<Draft>(this.restoreDraft());
   protected readonly step = computed(() => this.d().step);
   protected readonly stepIndex = computed(() => STEPS.findIndex((s) => s.key === this.d().step));
+
+  /**
+   * The plan the pricing page handed over in the link (`?plan=pro&interval=yearly...`), read defensively, and what the person makes of it here. The server checks it again and
+   * works out every price: this page only previews. The currency of the preview follows the country on the form (naira for Nigeria, dollars elsewhere), as the server's does.
+   */
+  protected readonly planSel = signal<PlanSelectionDto | null>(parseSelectionQuery((name) => this.route.snapshot.queryParamMap.get(name)));
+  protected readonly planOpen = signal(false);
+  protected readonly planCatalog = signal<PricingCatalogDto | null>(null);
+  protected readonly planLoadError = signal<string | null>(null);
+  protected readonly planNote = signal<string | null>(null);
+  protected readonly planNoteContact = signal(false);
+  protected readonly summaryQuote = signal<QuoteDto | null>(null);
+  private readonly planAttempt = signal(0);
+  protected readonly pricingCurrency = computed<PricingCurrency>(() => (this.d().countryCode === 'NG' ? 'NGN' : 'USD'));
+  protected readonly planQuoteFn = computed(() => {
+    const currency = this.pricingCurrency();
+    return (s: PlanSelectionDto) => this.pricingApi.publicQuote(s, currency);
+  });
+  protected readonly planSummary = computed(() => {
+    const sel = this.planSel();
+    const c = this.planCatalog();
+    if (!sel) return '';
+    const q = this.summaryQuote();
+    const what = describeSelection(sel, c);
+    return q ? `${what}: ${formatMinor(q.periodMinor, q.currencyCode)} a ${q.interval === 'Yearly' ? 'year' : 'month'}` : what;
+  });
+  /** A refusal the server gave about the plan, shown beside the plan and not only as a count of problems at the top. */
+  protected readonly planError = computed(() => {
+    const key = Object.keys(this.errors()).find((k) => k.toLowerCase().startsWith('selection'));
+    return key ? this.errors()[key] ?? null : null;
+  });
 
   protected readonly password = signal('');
   protected readonly confirm = signal('');
@@ -503,7 +571,72 @@ export class RegisterComponent {
     ).subscribe((state) => this.slugState.set(state));
 
     this.destroyRef.onDestroy(() => this.revokeLogo());
+
+    // The plan on offer, in the currency of the country on the form: asked for in the browser only (the prerender has no server), again when the country moves between
+    // Nigeria and anywhere else. A plan the catalogue does not sell is dropped with a plain note, so the person is never signed up for something that cannot be priced.
+    // It is asked for only when a plan came with the link or the person opens the plan chooser: a visitor who registers with no plan costs the public price list nothing.
+    if (this.isBrowser) {
+      toObservable(computed(() => ({ currency: this.pricingCurrency(), attempt: this.planAttempt(), needed: this.planSel() !== null || this.planOpen() }))).pipe(
+        filter((x) => x.needed),
+        distinctUntilChanged((x, y) => x.currency === y.currency && x.attempt === y.attempt),
+        switchMap(({ currency }) => {
+          this.planLoadError.set(null);
+          return this.pricingApi.catalog(currency).pipe(catchError((e: unknown) => { this.planLoadError.set(toApiError(e).message); return of(null); }));
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe((catalog) => {
+        this.planCatalog.set(catalog);
+        if (catalog) { this.reconcilePlan(catalog); if (this.planOpen()) this.startPlanIfNone(catalog); }
+      });
+
+      // The one-line price in the summary: the server's quote of what is picked (a moment after the last change).
+      toObservable(computed(() => ({ sel: this.planSel(), currency: this.pricingCurrency(), ready: this.planCatalog() !== null }))).pipe(
+        debounceTime(200),
+        switchMap(({ sel, currency, ready }) => (sel && ready ? this.pricingApi.publicQuote(sel, currency).pipe(catchError(() => of(null))) : of(null))),
+        takeUntilDestroyed(this.destroyRef)
+      ).subscribe((quote) => this.summaryQuote.set(quote));
+    }
   }
+
+  // ---- The plan --------------------------------------------------------------------------------
+
+  private reconcilePlan(catalog: PricingCatalogDto): void {
+    const sel = this.planSel();
+    if (!sel) return;
+    if (!isSellablePlan(catalog, sel.planCode)) {
+      const quoteOnly = catalog.plans.some((p) => p.code === sel.planCode && p.quoteOnly);
+      this.planSel.set(null);
+      this.planNote.set(quoteOnly ? 'That plan is priced with you, so it cannot be picked here. Choose another plan, or start the free trial and talk to us.' : 'That plan is not on offer. Choose another, or start the free trial and choose later.');
+      this.planNoteContact.set(quoteOnly);
+      return;
+    }
+    const tidy = tidySelection(sel, catalog);
+    if (JSON.stringify(tidy) !== JSON.stringify(sel)) this.planSel.set(tidy);
+  }
+
+  protected togglePlan(): void {
+    if (this.planOpen()) { this.planOpen.set(false); return; }
+    this.planNote.set(null);
+    this.planNoteContact.set(false);
+    const c = this.planCatalog();
+    if (c) this.startPlanIfNone(c);
+    this.planOpen.set(true);
+  }
+
+  /** Choosing with nothing picked yet starts from the cheapest ready-made plan, which the person can change in the builder. */
+  private startPlanIfNone(catalog: PricingCatalogDto): void {
+    if (this.planSel()) return;
+    const first = tierList(catalog).find((p) => !p.quoteOnly);
+    if (first) this.planSel.set(newSelection(first.code));
+  }
+
+  protected clearPlan(): void {
+    this.planSel.set(null);
+    this.planOpen.set(false);
+    this.summaryQuote.set(null);
+  }
+
+  protected retryPlans(): void { this.planAttempt.update((n) => n + 1); }
 
   protected loadTypes(): void {
     this.loadError.set(null);
@@ -619,7 +752,9 @@ export class RegisterComponent {
       customEnterpriseType: d.type === 'Other' ? d.customType.trim() : null,
       businessEmail: d.businessEmail.trim(), businessPhone: d.businessPhone.trim(), countryCode: d.countryCode,
       currencyCode: d.currencyCode, walletCurrencies: d.walletCurrencies.filter((c) => c !== d.currencyCode), timeZoneId: d.timeZoneId, primaryLocation: d.primaryLocation.trim(),
-      adminFullName: d.adminFullName.trim(), adminEmail: d.adminEmail.trim(), adminPassword: this.password()
+      adminFullName: d.adminFullName.trim(), adminEmail: d.adminEmail.trim(), adminPassword: this.password(),
+      // What was picked, never a price: the server prices it, and starts the trial on it. Nothing picked: the server's own trial plan.
+      selection: this.planSel()
     };
 
     this.submitting.set(true);

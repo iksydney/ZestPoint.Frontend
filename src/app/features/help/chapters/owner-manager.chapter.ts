@@ -37,7 +37,7 @@ export const OWNER: Chapter = {
         ['**Period Lock**', 'Close the books up to a date. Only you can open a closed period again', '**Finance**, **Set-up**'],
         ['**Staff**', 'People, roles and the activity log', '**Admin**'],
         ['**Settings**, **Tax Rates**, **Branches**, **Branding**, **Messages**', 'How you trade', '**Admin**, **Set-up**'],
-        ['**Subscription**, **Support**', 'Your plan and invoices; ask ZestPoint for help', '**Admin**']
+        ['**Subscription**, **Support**', 'Your plan and what you pay, changing it or building your own, and invoices; ask ZestPoint for help', '**Admin**']
       ])
     ]),
     section('owner-money', 'Where the money is', [
@@ -111,6 +111,18 @@ export const OWNER: Chapter = {
       p('By default only head office sets prices. In **Settings** you can tick **Branch managers may set their own branch\'s prices and what it sells**.'),
       p('**Adding a branch.** Open **Admin**, **Set-up**, **Branches** and press **Add branch**. A new branch is not visible to your staff until you give it to them: the people who worked at "every branch" are switched to the branches they had (you, the owner, still see everything), and a window asks **Who works at** the new branch. Add people who already work for you, or create new people for it. A person sees only the branches they work at: the branch menu, the reports and the till show only those.'),
       careful('Someone who works at only some branches cannot give a branch they do not work at, nor "All branches". That keeps a new branch from reaching people the person who made it cannot see.')
+    ]),
+    section('owner-subscription', 'Your plan, what you pay and changing it', [
+      p('**Admin**, **Subscription** shows the plan your company is on, what you pay and how often, and when the period ends. Press **What you pay for** to see the price line by line: the plan, then any extra branches, staff packs, message packs or modules you added.'),
+      p('ZestPoint has five plans: **Essential**, **Plus**, **Pro**, **Premium** and **Enterprise**, each with more than the one before it. You can also **build your own**: start from nothing, or from a plan, and add the modules, branches, staff and messages you need. **Enterprise** is priced with you, so its button says **Talk to us**. A company registered in Nigeria pays in naira and every other company pays in US dollars. You can pay monthly or yearly, and a year costs less than twelve monthly payments: the screen says how many months are free. The prices themselves are not printed in this manual because ZestPoint can change them; the **Subscription** screen and the Pricing page on the website always show the current ones.'),
+      steps(
+        'Open **Admin**, **Subscription**. Under **Change your plan** choose **Monthly** or **Yearly**.',
+        'Press the plan you want, or press **Customise** to start from a plan or from nothing, add branches, staff packs and message packs, and tick the modules you want. A module your starting point already has is ticked and cannot be added twice, and a module marked **Coming soon** cannot be bought.',
+        'Before anything changes, ZestPoint tells you what the new plan would cost and when it would start, and you press **Confirm**. A change that costs more starts now and the new period is charged now. A change that costs the same or less starts when the period you have paid for ends. During the free trial a change is free and starts at once.'
+      ),
+      careful('A change that would put you over a limit you already use, for example fewer branches than you have open, is refused, and the screen says why. Close or remove what is over the limit first.'),
+      p('A plan you already pay for keeps the price you agreed. When ZestPoint changes its prices, the new prices apply to the next plan you pick, not to the one you are on. A company that agreed a special price with ZestPoint sees **Agreed price** beside it; if it moves to another plan, the list price for that plan replaces the agreed one, and the screen says so before you press **Confirm**.'),
+      p('Only a person who may manage the subscription sees the buttons that change it. The rest of the screen is for anyone who may view it.')
     ]),
     section('owner-price-lookup', 'A price look-up screen for the shop floor', [
       p('**Price Look-up** (on **Sell**) shows an item\'s price in very large print. Someone holds the item\'s barcode under a scanner, or types its name, and ZestPoint shows the price, any special price with the price it was and the day it ends, what tax is in the price, and, in words, whether the item is in stock. When the item has a picture on its stock card, the picture is shown with it; an item with none shows a plain box. Every figure is the one ZestPoint holds: nothing on the screen is worked out again. It needs a connection.'),

@@ -199,7 +199,7 @@ export const NAV_HELP: Readonly<Record<string, string>> = {
   'dailysummary': 'Whether the daily summary is sent, at what time (or an hour after the last shift closes), and to whom: staff or anyone with an e-mail address or a number, for every branch or one.',
   'messages': 'What the system has sent to your people in the app, by e-mail, SMS or WhatsApp, whether it arrived, when a waiting e-mail will be tried again, and what is left of the paid messages.',
   'branding': 'Your name, logo and colours, on screen and on receipts.',
-  'subscription': 'Your plan, what it includes and your invoices.',
+  'subscription': 'Your plan and what you pay for it, changing it or building your own, what it includes and your invoices.',
   'support': 'Ask ZestPoint for help and follow your requests.'
 };
 

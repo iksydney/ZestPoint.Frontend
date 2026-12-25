@@ -41,6 +41,7 @@ export default defineConfig({
         Database__MigrateOnStartup: 'true', // creates zestpoint_e2e on the first run and brings it up to date on later ones
         RateLimiting__AuthPerMinute: '100000',
         RateLimiting__GlobalPerMinute: '100000',
+        RateLimiting__PublicReadPerMinute: '100000', // the public price list and quote (30 a minute for one address in real use) are read by many specs from this one address
         Cors__AllowedOrigins__0: `http://localhost:${WEB_PORT}`,
         Storage__RootPath: 'App_Data/e2e-uploads',
         Subscriptions__WorkerEnabled: 'false', // the tests change subscription state through the platform interface and read it back immediately

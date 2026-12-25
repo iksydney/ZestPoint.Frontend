@@ -71,7 +71,7 @@ export const SEO_PAGES = {
     path: '/pricing',
     title: 'Pricing | ZestPoint POS Plans for Bars, Restaurants, Shops',
     description:
-      'See the example ZestPoint plans for bars, restaurants and shops, from one branch to many, with monthly or annual billing. Start a free trial or book a demo.',
+      'See the ZestPoint plans for bars, restaurants and shops, from one branch to many, or build your own, with monthly or yearly billing. Start a free trial.',
     keywords: ['POS pricing', 'POS system cost', 'point of sale plans', 'restaurant POS pricing', 'bar POS pricing', 'free trial'],
     indexable: true,
     imageAlt: 'ZestPoint plans for bars, restaurants and shops',

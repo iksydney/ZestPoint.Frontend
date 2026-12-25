@@ -190,7 +190,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         id: 'pricing',
         question: 'How much does ZestPoint cost?',
         answer:
-          'The Pricing page shows example plans, Express Bar, Cocktail Pro and Enterprise Lounge, priced per branch per month in US dollars with an annual option. They are illustrative until final pricing is published, so book a demo to get a quote.'
+          'ZestPoint has five plans, Essential, Plus, Pro, Premium and Enterprise, and you can also build your own from the modules, branches and staff you need. The Pricing page shows the current prices, in naira or US dollars, a month or a year, and a year costs less than twelve monthly payments. Enterprise is priced with you, so talk to us for a quote. A new company starts on a free trial.'
       },
       {
         id: 'not-built',
