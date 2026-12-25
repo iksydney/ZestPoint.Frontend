@@ -285,6 +285,11 @@ test.describe('The manual: the Price Checker that hides the other screens (no br
     expect(owner, 'nothing else is shown and there is no sign-out').toContain('no menu, no search for other screens, no Help, no bell, and no way to sign out');
     expect(owner, 'the device remembers it').toContain('**The device remembers it.**');
     expect(owner, 'two ways to bring the screens back, one pair').toContain('a staff code and PIN, or an e-mail and password, of someone who holds the right to set the Price Checker up at this branch');
+    expect(owner, 'a hidden Price Checker has no sign-out: the hold opens the restore window').toContain('there is no sign-out at all: the hold opens **Bring the screens back** instead');
+    expect(owner, 'pinning can be left unless the phone is managed').toContain('a person can leave it by holding Back and Overview');
+    expect(chapter('troubleshooting'), 'the hold does not sign a hidden device out').toContain('where the company hides the other screens, the hold opens **Bring the screens back** instead');
+    expect(chapter('not-yet'), 'a Price Checker phone that restarts with no signal asks for a PIN').toContain('A Price Checker phone that restarts with no signal asks for a PIN');
+    expect(owner, 'a keyboard has a way in too').toContain('press Tab until the hidden **Bring the screens back** button shows');
     expect(owner, 'a wrong pair changes nothing').toContain('the window says so in one line and the Price Checker stays as it was');
     expect(owner, 'the set-up panel on the look-up screen').toContain('**Shoppers\' price checkers show only the look-up**');
     expect(owner, 'the phone does the same its own way').toContain('in place of **Tap to start** the app hides the phone\'s own bars and pins itself to the screen');
